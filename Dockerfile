@@ -15,6 +15,6 @@ ARG INSTALL_WATSONX=false
 RUN if [ "$INSTALL_WATSONX" = "true" ]; then pip install --no-cache-dir -r requirements-watsonx.txt; fi
 COPY backend/app ./app
 COPY --from=frontend-build /web/dist ./static
-ENV PYTHONPATH=/app DATABASE_URL=sqlite:////data/traceroot.db
+ENV PYTHONPATH=/app DATABASE_URL=sqlite:////app/traceroot.db
 EXPOSE 8000
 CMD ["uvicorn","app.main:app","--host","0.0.0.0","--port","8000"]
