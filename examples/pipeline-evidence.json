@@ -1,0 +1,58 @@
+[
+  {
+    "evidence_id": "ev-cf2ddc7b04",
+    "source_name": "execution",
+    "source_type": "pipeline_run",
+    "resource_ref": "orders-ingest",
+    "event_timestamp": "2026-12-19T11:44:00Z",
+    "retrieved_at": "2026-12-19T11:52:54.390879Z",
+    "excerpt": "Latest run status: FAILED; task stopped at extract stage; retry count exceeded.",
+    "content_hash": "97985a6adde3bc8294cad356df01465bced37754ea80b9beec9c0bfd46fb3f74",
+    "source_reference": null,
+    "redaction_status": "checked",
+    "simulated": true,
+    "prompt_injection_detected": false
+  },
+  {
+    "evidence_id": "ev-0846709c7c",
+    "source_name": "logs",
+    "source_type": "application_log",
+    "resource_ref": "orders-ingest",
+    "event_timestamp": "2026-12-19T11:48:00Z",
+    "retrieved_at": "2026-12-19T11:52:54.390900Z",
+    "excerpt": "Worker exited after upstream read timeout; run_id=run-demo-42.",
+    "content_hash": "1e31825a94a62e7bcb3d9e5ed2fa5771f4c2a7025e97b196c8cb53d12feea52e",
+    "source_reference": null,
+    "redaction_status": "checked",
+    "simulated": true,
+    "prompt_injection_detected": false
+  },
+  {
+    "evidence_id": "ev-74e66016ac",
+    "source_name": "metrics",
+    "source_type": "metric",
+    "resource_ref": "orders-ingest",
+    "event_timestamp": "2026-12-19T11:52:00Z",
+    "retrieved_at": "2026-12-19T11:52:54.390917Z",
+    "excerpt": "Successful row throughput fell to 0 while queue depth rose above baseline.",
+    "content_hash": "50977acc7df330d84fc716848c41b35f5101a0c1b24ee274b1afdea4be672a60",
+    "source_reference": null,
+    "redaction_status": "checked",
+    "simulated": true,
+    "prompt_injection_detected": false
+  },
+  {
+    "evidence_id": "ev-e0bd6a94f6",
+    "source_name": "history",
+    "source_type": "execution_history",
+    "resource_ref": "orders-ingest",
+    "event_timestamp": "2026-12-19T11:56:00Z",
+    "retrieved_at": "2026-12-19T11:52:54.390932Z",
+    "excerpt": "Previous run succeeded; failure began after upstream latency increased.",
+    "content_hash": "35ffcbfebbb43727046a5a1775de0fd2b61d3f5e4dcb179ceae3ba36e3449c4f",
+    "source_reference": null,
+    "redaction_status": "checked",
+    "simulated": true,
+    "prompt_injection_detected": false
+  }
+]

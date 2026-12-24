@@ -1,0 +1,42 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: traceroot
+      POSTGRES_USER: traceroot_ro
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-local_demo_only}
+    volumes: ["pgdata:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U traceroot_ro -d traceroot"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+  app:
+    build:
+      context: .
+      args:
+        INSTALL_WATSONX: ${INSTALL_WATSONX:-false}
+    ports: ["8000:8000"]
+    environment:
+      DATABASE_URL: postgresql+psycopg://traceroot_ro:${POSTGRES_PASSWORD:-local_demo_only}@postgres:5432/traceroot
+      CORS_ORIGINS: http://localhost:8000
+      WATSONX_API_KEY: ${WATSONX_API_KEY:-}
+      WATSONX_URL: ${WATSONX_URL:-}
+      WATSONX_PROJECT_ID: ${WATSONX_PROJECT_ID:-}
+      WATSONX_MODEL_ID: ${WATSONX_MODEL_ID:-}
+      LLM_PROVIDER: ${LLM_PROVIDER:-mock}
+      GITHUB_TOKEN: ${GITHUB_TOKEN:-}
+      GITHUB_REPOSITORY: ${GITHUB_REPOSITORY:-}
+      GCP_PROJECT_ID: ${GCP_PROJECT_ID:-}
+      GOOGLE_APPLICATION_CREDENTIALS: ${GOOGLE_APPLICATION_CREDENTIALS:-}
+      INSTANA_BASE_URL: ${INSTANA_BASE_URL:-}
+      INSTANA_API_TOKEN: ${INSTANA_API_TOKEN:-}
+      MAX_TOOL_CALLS: ${MAX_TOOL_CALLS:-8}
+      MAX_INVESTIGATION_LOOPS: ${MAX_INVESTIGATION_LOOPS:-2}
+      MAX_INVESTIGATION_SECONDS: ${MAX_INVESTIGATION_SECONDS:-60}
+    depends_on:
+      postgres: {condition: service_healthy}
+    volumes: ["appdata:/data"]
+volumes:
+  pgdata:
+  appdata:

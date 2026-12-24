@@ -1,0 +1,40 @@
+{
+  "id": "pipeline",
+  "title": "Scheduled pipeline execution failed",
+  "domain": "data_pipeline",
+  "component": "orders-ingest",
+  "observed_at": "2026-12-19T12:00:00+00:00",
+  "description": "Scheduled pipeline execution failed. Synthetic practice evidence for an advisor-only investigation.",
+  "severity": "high",
+  "evidence": [
+    {
+      "source": "execution",
+      "type": "pipeline_run",
+      "resource": "orders-ingest",
+      "excerpt": "Latest run status: FAILED; task stopped at extract stage; retry count exceeded.",
+      "timestamp": "2026-12-19T11:44:00+00:00"
+    },
+    {
+      "source": "logs",
+      "type": "application_log",
+      "resource": "orders-ingest",
+      "excerpt": "Worker exited after upstream read timeout; run_id=run-demo-42.",
+      "timestamp": "2026-12-19T11:48:00+00:00"
+    },
+    {
+      "source": "metrics",
+      "type": "metric",
+      "resource": "orders-ingest",
+      "excerpt": "Successful row throughput fell to 0 while queue depth rose above baseline.",
+      "timestamp": "2026-12-19T11:52:00+00:00"
+    },
+    {
+      "source": "history",
+      "type": "execution_history",
+      "resource": "orders-ingest",
+      "excerpt": "Previous run succeeded; failure began after upstream latency increased.",
+      "timestamp": "2026-12-19T11:56:00+00:00"
+    }
+  ],
+  "expected_outcome": "incident"
+}

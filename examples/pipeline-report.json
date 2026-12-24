@@ -1,0 +1,507 @@
+{
+  "incident_id": "inc-b84bc4e2",
+  "generated_at": "2026-12-19T11:52:54.391623Z",
+  "data_mode": "demo",
+  "detection": {
+    "is_incident": true,
+    "outcome": "incident",
+    "classification": "data_pipeline",
+    "severity": "high",
+    "first_affected_component": "orders-ingest",
+    "symptom": "Scheduled pipeline execution failed. Synthetic practice evidence for an advisor-only investigation.",
+    "business_impact": null,
+    "sla_impact": null,
+    "rationale": "Multiple retrieved observations corroborate abnormal behavior."
+  },
+  "investigation": {
+    "hypotheses": [
+      {
+        "hypothesis_id": "hyp-1",
+        "statement": "Scheduled pipeline execution failed",
+        "failure_domain": "data_pipeline",
+        "status": "supported",
+        "supporting_evidence_ids": [
+          "ev-cf2ddc7b04",
+          "ev-0846709c7c",
+          "ev-74e66016ac",
+          "ev-e0bd6a94f6"
+        ],
+        "contradicting_evidence_ids": [],
+        "rationale": "The class-specific evidence bundle provides corroborating observations."
+      },
+      {
+        "hypothesis_id": "hyp-2",
+        "statement": "Transient telemetry or incomplete observation",
+        "failure_domain": "unknown",
+        "status": "unresolved",
+        "supporting_evidence_ids": [],
+        "contradicting_evidence_ids": [],
+        "rationale": "Provisional explanation; pending source correlation."
+      },
+      {
+        "hypothesis_id": "hyp-3",
+        "statement": "Recent configuration or dependency change",
+        "failure_domain": "infrastructure_config",
+        "status": "unresolved",
+        "supporting_evidence_ids": [],
+        "contradicting_evidence_ids": [],
+        "rationale": "Provisional explanation; pending source correlation."
+      }
+    ],
+    "evidence": [
+      {
+        "evidence_id": "ev-cf2ddc7b04",
+        "source_name": "execution",
+        "source_type": "pipeline_run",
+        "resource_ref": "orders-ingest",
+        "event_timestamp": "2026-12-19T11:44:00Z",
+        "retrieved_at": "2026-12-19T11:52:54.390879Z",
+        "excerpt": "Latest run status: FAILED; task stopped at extract stage; retry count exceeded.",
+        "content_hash": "97985a6adde3bc8294cad356df01465bced37754ea80b9beec9c0bfd46fb3f74",
+        "source_reference": null,
+        "redaction_status": "checked",
+        "simulated": true,
+        "prompt_injection_detected": false
+      },
+      {
+        "evidence_id": "ev-0846709c7c",
+        "source_name": "logs",
+        "source_type": "application_log",
+        "resource_ref": "orders-ingest",
+        "event_timestamp": "2026-12-19T11:48:00Z",
+        "retrieved_at": "2026-12-19T11:52:54.390900Z",
+        "excerpt": "Worker exited after upstream read timeout; run_id=run-demo-42.",
+        "content_hash": "1e31825a94a62e7bcb3d9e5ed2fa5771f4c2a7025e97b196c8cb53d12feea52e",
+        "source_reference": null,
+        "redaction_status": "checked",
+        "simulated": true,
+        "prompt_injection_detected": false
+      },
+      {
+        "evidence_id": "ev-74e66016ac",
+        "source_name": "metrics",
+        "source_type": "metric",
+        "resource_ref": "orders-ingest",
+        "event_timestamp": "2026-12-19T11:52:00Z",
+        "retrieved_at": "2026-12-19T11:52:54.390917Z",
+        "excerpt": "Successful row throughput fell to 0 while queue depth rose above baseline.",
+        "content_hash": "50977acc7df330d84fc716848c41b35f5101a0c1b24ee274b1afdea4be672a60",
+        "source_reference": null,
+        "redaction_status": "checked",
+        "simulated": true,
+        "prompt_injection_detected": false
+      },
+      {
+        "evidence_id": "ev-e0bd6a94f6",
+        "source_name": "history",
+        "source_type": "execution_history",
+        "resource_ref": "orders-ingest",
+        "event_timestamp": "2026-12-19T11:56:00Z",
+        "retrieved_at": "2026-12-19T11:52:54.390932Z",
+        "excerpt": "Previous run succeeded; failure began after upstream latency increased.",
+        "content_hash": "35ffcbfebbb43727046a5a1775de0fd2b61d3f5e4dcb179ceae3ba36e3449c4f",
+        "source_reference": null,
+        "redaction_status": "checked",
+        "simulated": true,
+        "prompt_injection_detected": false
+      }
+    ],
+    "timeline": [
+      {
+        "timestamp": "2026-12-19T11:52:54.390290Z",
+        "event_type": "decision",
+        "step": "ingest_signal",
+        "summary": "Signal validated and normalized; source content is treated as untrusted data.",
+        "evidence_ids": [],
+        "metadata": {}
+      },
+      {
+        "timestamp": "2026-12-19T11:52:54.390438Z",
+        "event_type": "decision",
+        "step": "detect_anomaly",
+        "summary": "Multiple retrieved observations corroborate abnormal behavior.",
+        "evidence_ids": [],
+        "metadata": {}
+      },
+      {
+        "timestamp": "2026-12-19T11:52:54.390547Z",
+        "event_type": "decision",
+        "step": "classify_incident",
+        "summary": "Failure domain classified as data_pipeline; severity high.",
+        "evidence_ids": [],
+        "metadata": {}
+      },
+      {
+        "timestamp": "2026-12-19T11:52:54.390649Z",
+        "event_type": "hypothesis",
+        "step": "generate_hypotheses",
+        "summary": "3 candidate explanations created from the signal and class playbook.",
+        "evidence_ids": [],
+        "metadata": {}
+      },
+      {
+        "timestamp": "2026-12-19T11:52:54.390745Z",
+        "event_type": "decision",
+        "step": "plan_investigation",
+        "summary": "Selected configured read-only sources; local bundle is available in demo mode.",
+        "evidence_ids": [],
+        "metadata": {
+          "planned_sources": [
+            "Local incident bundle",
+            "GitHub",
+            "Google Cloud",
+            "IBM Instana"
+          ],
+          "budget": {
+            "max_calls": 8,
+            "max_loops": 2,
+            "max_seconds": 60
+          }
+        }
+      },
+      {
+        "timestamp": "2026-12-19T11:52:54.390944Z",
+        "event_type": "tool_call",
+        "step": "collect_evidence",
+        "summary": "Local incident bundle read-only retrieval returned 4 evidence record(s).",
+        "evidence_ids": [
+          "ev-cf2ddc7b04",
+          "ev-0846709c7c",
+          "ev-74e66016ac",
+          "ev-e0bd6a94f6"
+        ],
+        "metadata": {
+          "source": "Local incident bundle",
+          "operation": "read",
+          "simulated": true
+        }
+      },
+      {
+        "timestamp": "2026-12-19T11:52:54.390952Z",
+        "event_type": "source_unavailable",
+        "step": "collect_evidence",
+        "summary": "GitHub unavailable; required configuration/credentials not present.",
+        "evidence_ids": [],
+        "metadata": {
+          "source": "GitHub"
+        }
+      },
+      {
+        "timestamp": "2026-12-19T11:52:54.390957Z",
+        "event_type": "source_unavailable",
+        "step": "collect_evidence",
+        "summary": "Google Cloud unavailable; required configuration/credentials not present.",
+        "evidence_ids": [],
+        "metadata": {
+          "source": "Google Cloud"
+        }
+      },
+      {
+        "timestamp": "2026-12-19T11:52:54.390961Z",
+        "event_type": "source_unavailable",
+        "step": "collect_evidence",
+        "summary": "IBM Instana unavailable; required configuration/credentials not present.",
+        "evidence_ids": [],
+        "metadata": {
+          "source": "IBM Instana"
+        }
+      },
+      {
+        "timestamp": "2026-12-19T11:52:54.391065Z",
+        "event_type": "correlation",
+        "step": "correlate_evidence",
+        "summary": "Correlated 4 retrieved records across components and timestamps.",
+        "evidence_ids": [
+          "ev-cf2ddc7b04",
+          "ev-0846709c7c",
+          "ev-74e66016ac",
+          "ev-e0bd6a94f6"
+        ],
+        "metadata": {}
+      },
+      {
+        "timestamp": "2026-12-19T11:52:54.391161Z",
+        "event_type": "dependency",
+        "step": "trace_dependencies",
+        "summary": "Dependency impact limited to relationships explicitly present in retrieved evidence.",
+        "evidence_ids": [],
+        "metadata": {}
+      },
+      {
+        "timestamp": "2026-12-19T11:52:54.391259Z",
+        "event_type": "decision",
+        "step": "evaluate_hypotheses",
+        "summary": "Evaluated 3 hypotheses; no further read-only retrieval justified within current evidence and budget.",
+        "evidence_ids": [],
+        "metadata": {
+          "loops": 1,
+          "tool_calls": 1,
+          "elapsed_seconds": 0.001
+        }
+      },
+      {
+        "timestamp": "2026-12-19T11:52:54.391425Z",
+        "event_type": "diagnosis",
+        "step": "diagnose_root_cause",
+        "summary": "Scheduled pipeline execution failed; retrieved observations support this failure domain.",
+        "evidence_ids": [
+          "ev-cf2ddc7b04",
+          "ev-0846709c7c",
+          "ev-74e66016ac",
+          "ev-e0bd6a94f6"
+        ],
+        "metadata": {
+          "confidence_score": 70,
+          "confidence_band": "medium"
+        }
+      },
+      {
+        "timestamp": "2026-12-19T11:52:54.391520Z",
+        "event_type": "report",
+        "step": "export_report",
+        "summary": "Validated JSON diagnosis package assembled; no changes applied.",
+        "evidence_ids": [],
+        "metadata": {}
+      },
+      {
+        "timestamp": "2026-12-19T11:52:54.391592Z",
+        "event_type": "decision",
+        "step": "provider_selection",
+        "summary": "Configured provider: mock; deterministic local inference remains available.",
+        "evidence_ids": [],
+        "metadata": {
+          "provider": "mock"
+        }
+      }
+    ],
+    "dependency_map": {
+      "nodes": [
+        {
+          "id": "orders-ingest",
+          "label": "orders-ingest",
+          "affected": true
+        }
+      ],
+      "edges": [],
+      "upstream": [],
+      "downstream": [],
+      "blast_radius": "unknown"
+    },
+    "tool_calls": 1,
+    "source_errors": []
+  },
+  "diagnosis": {
+    "root_cause": "Scheduled pipeline execution failed; retrieved observations support this failure domain.",
+    "symptom": "Scheduled pipeline execution failed. Synthetic practice evidence for an advisor-only investigation.",
+    "causal_chain": [
+      "orders-ingest",
+      "Observed symptom: Scheduled pipeline execution failed. Synthetic practice evidence for an advisor-only investigation.",
+      "Evidence indicates: Latest run status: FAILED; task stopped at extract stage; retry count exceeded."
+    ],
+    "confidence_score": 70,
+    "confidence_band": "medium",
+    "confidence_reasons": [
+      "4 supporting record(s); mean evidence-strength rating 0.76.",
+      "1 independent live source(s) corroborate the claim.",
+      "Evidence consistency is 100%; 0 contradictory record(s).",
+      "Synthetic demo evidence caps confidence at 70; it is not live-system confirmation."
+    ],
+    "supporting_evidence_ids": [
+      "ev-cf2ddc7b04",
+      "ev-0846709c7c",
+      "ev-74e66016ac",
+      "ev-e0bd6a94f6"
+    ],
+    "contradicting_evidence_ids": [],
+    "missing_information": [
+      "Live source corroboration is unavailable; only demo evidence was used."
+    ],
+    "unresolved_hypotheses": [
+      "Transient telemetry or incomplete observation",
+      "Recent configuration or dependency change"
+    ]
+  },
+  "safety": {
+    "read_only": true,
+    "secret_redaction_applied": true,
+    "prompt_injection_detected": false,
+    "changes_applied": false
+  },
+  "usage": {
+    "provider": "mock",
+    "model": "deterministic-local-v1",
+    "prompt_tokens": 0,
+    "completion_tokens": 0,
+    "token_count_method": "none",
+    "tool_call_count": 1,
+    "duration_seconds": 0.002
+  },
+  "trace": [
+    {
+      "timestamp": "2026-12-19T11:52:54.390290Z",
+      "event_type": "decision",
+      "step": "ingest_signal",
+      "summary": "Signal validated and normalized; source content is treated as untrusted data.",
+      "evidence_ids": [],
+      "metadata": {}
+    },
+    {
+      "timestamp": "2026-12-19T11:52:54.390438Z",
+      "event_type": "decision",
+      "step": "detect_anomaly",
+      "summary": "Multiple retrieved observations corroborate abnormal behavior.",
+      "evidence_ids": [],
+      "metadata": {}
+    },
+    {
+      "timestamp": "2026-12-19T11:52:54.390547Z",
+      "event_type": "decision",
+      "step": "classify_incident",
+      "summary": "Failure domain classified as data_pipeline; severity high.",
+      "evidence_ids": [],
+      "metadata": {}
+    },
+    {
+      "timestamp": "2026-12-19T11:52:54.390649Z",
+      "event_type": "hypothesis",
+      "step": "generate_hypotheses",
+      "summary": "3 candidate explanations created from the signal and class playbook.",
+      "evidence_ids": [],
+      "metadata": {}
+    },
+    {
+      "timestamp": "2026-12-19T11:52:54.390745Z",
+      "event_type": "decision",
+      "step": "plan_investigation",
+      "summary": "Selected configured read-only sources; local bundle is available in demo mode.",
+      "evidence_ids": [],
+      "metadata": {
+        "planned_sources": [
+          "Local incident bundle",
+          "GitHub",
+          "Google Cloud",
+          "IBM Instana"
+        ],
+        "budget": {
+          "max_calls": 8,
+          "max_loops": 2,
+          "max_seconds": 60
+        }
+      }
+    },
+    {
+      "timestamp": "2026-12-19T11:52:54.390944Z",
+      "event_type": "tool_call",
+      "step": "collect_evidence",
+      "summary": "Local incident bundle read-only retrieval returned 4 evidence record(s).",
+      "evidence_ids": [
+        "ev-cf2ddc7b04",
+        "ev-0846709c7c",
+        "ev-74e66016ac",
+        "ev-e0bd6a94f6"
+      ],
+      "metadata": {
+        "source": "Local incident bundle",
+        "operation": "read",
+        "simulated": true
+      }
+    },
+    {
+      "timestamp": "2026-12-19T11:52:54.390952Z",
+      "event_type": "source_unavailable",
+      "step": "collect_evidence",
+      "summary": "GitHub unavailable; required configuration/credentials not present.",
+      "evidence_ids": [],
+      "metadata": {
+        "source": "GitHub"
+      }
+    },
+    {
+      "timestamp": "2026-12-19T11:52:54.390957Z",
+      "event_type": "source_unavailable",
+      "step": "collect_evidence",
+      "summary": "Google Cloud unavailable; required configuration/credentials not present.",
+      "evidence_ids": [],
+      "metadata": {
+        "source": "Google Cloud"
+      }
+    },
+    {
+      "timestamp": "2026-12-19T11:52:54.390961Z",
+      "event_type": "source_unavailable",
+      "step": "collect_evidence",
+      "summary": "IBM Instana unavailable; required configuration/credentials not present.",
+      "evidence_ids": [],
+      "metadata": {
+        "source": "IBM Instana"
+      }
+    },
+    {
+      "timestamp": "2026-12-19T11:52:54.391065Z",
+      "event_type": "correlation",
+      "step": "correlate_evidence",
+      "summary": "Correlated 4 retrieved records across components and timestamps.",
+      "evidence_ids": [
+        "ev-cf2ddc7b04",
+        "ev-0846709c7c",
+        "ev-74e66016ac",
+        "ev-e0bd6a94f6"
+      ],
+      "metadata": {}
+    },
+    {
+      "timestamp": "2026-12-19T11:52:54.391161Z",
+      "event_type": "dependency",
+      "step": "trace_dependencies",
+      "summary": "Dependency impact limited to relationships explicitly present in retrieved evidence.",
+      "evidence_ids": [],
+      "metadata": {}
+    },
+    {
+      "timestamp": "2026-12-19T11:52:54.391259Z",
+      "event_type": "decision",
+      "step": "evaluate_hypotheses",
+      "summary": "Evaluated 3 hypotheses; no further read-only retrieval justified within current evidence and budget.",
+      "evidence_ids": [],
+      "metadata": {
+        "loops": 1,
+        "tool_calls": 1,
+        "elapsed_seconds": 0.001
+      }
+    },
+    {
+      "timestamp": "2026-12-19T11:52:54.391425Z",
+      "event_type": "diagnosis",
+      "step": "diagnose_root_cause",
+      "summary": "Scheduled pipeline execution failed; retrieved observations support this failure domain.",
+      "evidence_ids": [
+        "ev-cf2ddc7b04",
+        "ev-0846709c7c",
+        "ev-74e66016ac",
+        "ev-e0bd6a94f6"
+      ],
+      "metadata": {
+        "confidence_score": 70,
+        "confidence_band": "medium"
+      }
+    },
+    {
+      "timestamp": "2026-12-19T11:52:54.391520Z",
+      "event_type": "report",
+      "step": "export_report",
+      "summary": "Validated JSON diagnosis package assembled; no changes applied.",
+      "evidence_ids": [],
+      "metadata": {}
+    },
+    {
+      "timestamp": "2026-12-19T11:52:54.391592Z",
+      "event_type": "decision",
+      "step": "provider_selection",
+      "summary": "Configured provider: mock; deterministic local inference remains available.",
+      "evidence_ids": [],
+      "metadata": {
+        "provider": "mock"
+      }
+    }
+  ]
+}
