@@ -1,6 +1,6 @@
-# TraceRoot AI — Approval Package (inc-abc17327)
+# TraceRoot AI — Approval Package (inc-6dd70823)
 
-- **Generated At:** 2026-12-26T18:06:02.621852Z
+- **Generated At:** 2026-12-26T18:15:52.835437Z
 - **Severity:** CRITICAL | **Outcome:** incident | **Failure Class:** `auth_connectivity`
 - **Execution Status:** `NOT_EXECUTED` (Read-only advisor — no changes applied)
 - **Approval Status:** `PENDING`
@@ -27,7 +27,7 @@
 - **[REJECTED]** Recent runtime configuration or infrastructure resource modification — Rejected: retrieved logs, metrics, and change artifacts do not implicate this failure domain.
 
 ### Missing Evidence & Limitations
-- Live external monitoring connector corroboration (GitHub/GCP/Prometheus) not configured.
+- Live telemetry (website URL probe or live service logs) was not supplied; only synthetic bundle records were used.
 
 ## 2. Recommended Remediation (UNEXECUTED)
 **Action:** Restore least-privilege read permissions / credentials for infra/iam/identity_connector.tf.

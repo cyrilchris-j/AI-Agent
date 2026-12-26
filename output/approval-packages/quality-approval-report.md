@@ -1,6 +1,6 @@
-# TraceRoot AI — Approval Package (inc-867b789e)
+# TraceRoot AI — Approval Package (inc-2dbe227c)
 
-- **Generated At:** 2026-12-26T18:06:02.666479Z
+- **Generated At:** 2026-12-26T18:15:52.877642Z
 - **Severity:** HIGH | **Outcome:** incident | **Failure Class:** `data_quality`
 - **Execution Status:** `NOT_EXECUTED` (Read-only advisor — no changes applied)
 - **Approval Status:** `PENDING`
@@ -27,7 +27,7 @@
 - **[REJECTED]** Recent runtime configuration or infrastructure resource modification — Rejected: retrieved logs, metrics, and change artifacts do not implicate this failure domain.
 
 ### Missing Evidence & Limitations
-- Live external monitoring connector corroboration (GitHub/GCP/Prometheus) not configured.
+- Live telemetry (website URL probe or live service logs) was not supplied; only synthetic bundle records were used.
 
 ## 2. Recommended Remediation (UNEXECUTED)
 **Action:** Quarantine failing source records and inspect upstream producer while keeping customer-source quality gate intact.

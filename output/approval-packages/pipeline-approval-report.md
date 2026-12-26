@@ -1,6 +1,6 @@
-# TraceRoot AI — Approval Package (inc-5eb98093)
+# TraceRoot AI — Approval Package (inc-8e8f5588)
 
-- **Generated At:** 2026-12-26T18:06:02.556582Z
+- **Generated At:** 2026-12-26T18:15:52.771272Z
 - **Severity:** HIGH | **Outcome:** incident | **Failure Class:** `data_pipeline`
 - **Execution Status:** `NOT_EXECUTED` (Read-only advisor — no changes applied)
 - **Approval Status:** `PENDING`
@@ -28,7 +28,7 @@
 - **[REJECTED]** Recent runtime configuration or infrastructure resource modification — Rejected: retrieved logs, metrics, and change artifacts do not implicate this failure domain.
 
 ### Missing Evidence & Limitations
-- Live external monitoring connector corroboration (GitHub/GCP/Prometheus) not configured.
+- Live telemetry (website URL probe or live service logs) was not supplied; only synthetic bundle records were used.
 
 ## 2. Recommended Remediation (UNEXECUTED)
 **Action:** Increase upstream extract read timeout and enable bounded exponential backoff in pipelines/orders_ingest/config.yaml, after verifying upstream DB query health.

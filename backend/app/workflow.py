@@ -199,7 +199,7 @@ def plan(s: State) -> State:
         tool_or_source='investigation_planner',
         operation='select_readonly_sources',
         metadata={
-            'planned_sources': ['Local incident bundle', 'Live Website Probe', 'GitHub', 'Google Cloud', 'Prometheus'],
+            'planned_sources': ['Local incident bundle', 'Live Website Probe'],
             'budget': {
                 'max_calls': MAX_TOOL_CALLS,
                 'max_loops': MAX_INVESTIGATION_LOOPS,

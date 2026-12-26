@@ -1,6 +1,6 @@
-# TraceRoot AI — Approval Package (inc-d20c97a4)
+# TraceRoot AI — Approval Package (inc-79634efb)
 
-- **Generated At:** 2026-12-26T18:06:02.682351Z
+- **Generated At:** 2026-12-26T18:15:52.891092Z
 - **Severity:** HIGH | **Outcome:** incident | **Failure Class:** `application_code`
 - **Execution Status:** `NOT_EXECUTED` (Read-only advisor — no changes applied)
 - **Approval Status:** `PENDING`
@@ -27,7 +27,7 @@
 - **[REJECTED]** Recent runtime configuration or infrastructure resource modification — Rejected: retrieved logs, metrics, and change artifacts do not implicate this failure domain.
 
 ### Missing Evidence & Limitations
-- Live external monitoring connector corroboration (GitHub/GCP/Prometheus) not configured.
+- Live telemetry (website URL probe or live service logs) was not supplied; only synthetic bundle records were used.
 
 ## 2. Recommended Remediation (UNEXECUTED)
 **Action:** Patch the unhandled exception in src/handlers/ingest.py (or roll back revision f4b82e1).

@@ -1,7 +1,7 @@
 {
   "package_version": "2.0.0",
-  "generated_at": "2026-12-26T18:06:02.621852Z",
-  "incident_id": "inc-abc17327",
+  "generated_at": "2026-12-26T18:15:52.835437Z",
+  "incident_id": "inc-6dd70823",
   "incident_summary": "Connector failing to authenticate against upstream data lake bucket after workload identity update. (component: identity-connector, outcome: incident)",
   "failure_class": "auth_connectivity",
   "severity": "critical",
@@ -26,7 +26,7 @@
       "type": "change_history",
       "resource": "identity-connector",
       "summary": "Terraform IAM policy change applied at 11:45Z immediately before 403 authentication failures began at 11:48Z.",
-      "evidence_id": "ev-376be33192"
+      "evidence_id": "ev-87454eaa08"
     },
     {
       "timestamp": "2026-12-19T11:45:00Z",
@@ -34,7 +34,7 @@
       "type": "configuration_snapshot",
       "resource": "identity-connector",
       "summary": "IAM binding replaced roles/storage.objectViewer with roles/logging.logWriter.",
-      "evidence_id": "ev-25e2de37c5"
+      "evidence_id": "ev-8707da18f0"
     },
     {
       "timestamp": "2026-12-19T11:46:00Z",
@@ -42,7 +42,7 @@
       "type": "configuration_snapshot",
       "resource": "identity-connector",
       "summary": "Configured workload identity binding only includes roles/logging.logWriter; required read role roles/storage.objectViewer is missing.",
-      "evidence_id": "ev-5c78b06d9d"
+      "evidence_id": "ev-d5b62526a2"
     },
     {
       "timestamp": "2026-12-19T11:46:00Z",
@@ -50,7 +50,7 @@
       "type": "service_map",
       "resource": "lakehouse-bucket",
       "summary": "identity-connector reads raw datasets from lakehouse-bucket",
-      "evidence_id": "ev-ac9f8f202b"
+      "evidence_id": "ev-a248573277"
     },
     {
       "timestamp": "2026-12-19T11:48:00Z",
@@ -58,7 +58,7 @@
       "type": "application_log",
       "resource": "identity-connector",
       "summary": "Repeated HTTP 403 PermissionDenied from lakehouse-bucket; service account lacks storage.objects.get permission.",
-      "evidence_id": "ev-60953c2071"
+      "evidence_id": "ev-40bf3d7607"
     },
     {
       "timestamp": "2026-12-19T11:50:00Z",
@@ -66,7 +66,7 @@
       "type": "metric",
       "resource": "identity-connector",
       "summary": "Authorization [REDACTED] ratio jumped from 0% to 100% at 11:48Z.",
-      "evidence_id": "ev-bd857eb8a1"
+      "evidence_id": "ev-fbda0bf1b3"
     }
   ],
   "dependency_and_blast_radius": {
@@ -82,7 +82,7 @@
         "label": "lakehouse-bucket",
         "affected": false,
         "role": "upstream",
-        "relationship_evidence_id": "ev-ac9f8f202b"
+        "relationship_evidence_id": "ev-a248573277"
       }
     ],
     "edges": [
@@ -90,7 +90,7 @@
         "source": "lakehouse-bucket",
         "target": "identity-connector",
         "label": "upstream object store",
-        "evidence_id": "ev-ac9f8f202b"
+        "evidence_id": "ev-a248573277"
       }
     ],
     "upstream": [
@@ -101,12 +101,12 @@
   },
   "evidence": [
     {
-      "evidence_id": "ev-60953c2071",
+      "evidence_id": "ev-40bf3d7607",
       "source_name": "logs",
       "source_type": "application_log",
       "resource_ref": "identity-connector",
       "event_timestamp": "2026-12-19T11:48:00Z",
-      "retrieved_at": "2026-12-26T18:06:02.619944Z",
+      "retrieved_at": "2026-12-26T18:15:52.833451Z",
       "excerpt": "Repeated HTTP 403 PermissionDenied from lakehouse-bucket; service account lacks storage.objects.get permission.",
       "content_hash": "e8f819ad4ed3ffd3a25670f760917229f8e05eac0481b505966754023d93151a",
       "source_reference": null,
@@ -116,12 +116,12 @@
       "stage": "telemetry"
     },
     {
-      "evidence_id": "ev-bd857eb8a1",
+      "evidence_id": "ev-fbda0bf1b3",
       "source_name": "metrics",
       "source_type": "metric",
       "resource_ref": "identity-connector",
       "event_timestamp": "2026-12-19T11:50:00Z",
-      "retrieved_at": "2026-12-26T18:06:02.619985Z",
+      "retrieved_at": "2026-12-26T18:15:52.833494Z",
       "excerpt": {
         "summary": "Authorization [REDACTED] ratio jumped from 0% to 100% at 11:48Z.",
         "name": "http_403_rate",
@@ -137,12 +137,12 @@
       "stage": "telemetry"
     },
     {
-      "evidence_id": "ev-5c78b06d9d",
+      "evidence_id": "ev-d5b62526a2",
       "source_name": "config",
       "source_type": "configuration_snapshot",
       "resource_ref": "identity-connector",
       "event_timestamp": "2026-12-19T11:46:00Z",
-      "retrieved_at": "2026-12-26T18:06:02.620569Z",
+      "retrieved_at": "2026-12-26T18:15:52.834076Z",
       "excerpt": "Configured workload identity binding only includes roles/logging.logWriter; required read role roles/storage.objectViewer is missing.",
       "content_hash": "dbe63adc33fb39d332444214b81ecdc2adb2cb78b3e57370417019402ba33f52",
       "source_reference": null,
@@ -152,12 +152,12 @@
       "stage": "artifacts"
     },
     {
-      "evidence_id": "ev-376be33192",
+      "evidence_id": "ev-87454eaa08",
       "source_name": "history",
       "source_type": "change_history",
       "resource_ref": "identity-connector",
       "event_timestamp": "2026-12-19T11:45:00Z",
-      "retrieved_at": "2026-12-26T18:06:02.620607Z",
+      "retrieved_at": "2026-12-26T18:15:52.834111Z",
       "excerpt": "Terraform IAM policy change applied at 11:45Z immediately before 403 authentication failures began at 11:48Z.",
       "content_hash": "2706efe1ac7cdee87a5b89000895fe49d9202dfeabad45d0c8a1b643f47298bf",
       "source_reference": null,
@@ -167,12 +167,12 @@
       "stage": "artifacts"
     },
     {
-      "evidence_id": "ev-ac9f8f202b",
+      "evidence_id": "ev-a248573277",
       "source_name": "dependency",
       "source_type": "service_map",
       "resource_ref": "lakehouse-bucket",
       "event_timestamp": "2026-12-19T11:46:00Z",
-      "retrieved_at": "2026-12-26T18:06:02.620654Z",
+      "retrieved_at": "2026-12-26T18:15:52.834160Z",
       "excerpt": {
         "summary": "identity-connector reads raw datasets from lakehouse-bucket",
         "source": "lakehouse-bucket",
@@ -187,12 +187,12 @@
       "stage": "artifacts"
     },
     {
-      "evidence_id": "ev-25e2de37c5",
+      "evidence_id": "ev-8707da18f0",
       "source_name": "repository_artifact",
       "source_type": "configuration_snapshot",
       "resource_ref": "identity-connector",
       "event_timestamp": "2026-12-19T11:45:00Z",
-      "retrieved_at": "2026-12-26T18:06:02.620736Z",
+      "retrieved_at": "2026-12-26T18:15:52.834243Z",
       "excerpt": {
         "summary": "IAM binding replaced roles/storage.objectViewer with roles/logging.logWriter.",
         "path": "infra/iam/identity_connector.tf",
@@ -216,10 +216,10 @@
       "failure_domain": "auth_connectivity",
       "status": "supported",
       "supporting_evidence_ids": [
-        "ev-60953c2071",
-        "ev-5c78b06d9d",
-        "ev-376be33192",
-        "ev-25e2de37c5"
+        "ev-40bf3d7607",
+        "ev-d5b62526a2",
+        "ev-87454eaa08",
+        "ev-8707da18f0"
       ],
       "contradicting_evidence_ids": [],
       "rationale": "Supported by 4 domain-aligned record(s) (domain score 34.0).",
@@ -232,9 +232,9 @@
       "status": "rejected",
       "supporting_evidence_ids": [],
       "contradicting_evidence_ids": [
-        "ev-60953c2071",
-        "ev-bd857eb8a1",
-        "ev-376be33192"
+        "ev-40bf3d7607",
+        "ev-fbda0bf1b3",
+        "ev-87454eaa08"
       ],
       "rationale": "Rejected: 3 corroborated error/anomaly record(s) contradict a transient false alarm.",
       "confidence_impact": "Rejected by error evidence"
@@ -246,18 +246,18 @@
       "status": "rejected",
       "supporting_evidence_ids": [],
       "contradicting_evidence_ids": [
-        "ev-60953c2071",
-        "ev-bd857eb8a1"
+        "ev-40bf3d7607",
+        "ev-fbda0bf1b3"
       ],
       "rationale": "Rejected: retrieved logs, metrics, and change artifacts do not implicate this failure domain.",
       "confidence_impact": "Low alignment with retrieved evidence"
     }
   ],
   "missing_evidence_and_limitations": [
-    "Live external monitoring connector corroboration (GitHub/GCP/Prometheus) not configured."
+    "Live telemetry (website URL probe or live service logs) was not supplied; only synthetic bundle records were used."
   ],
   "recommended_remediation": {
-    "recommendation_id": "rem-abf9309d",
+    "recommendation_id": "rem-3e14dae3",
     "action": "Restore least-privilege read permissions / credentials for infra/iam/identity_connector.tf.",
     "affected_files_or_services": [
       "identity-connector",
@@ -308,7 +308,7 @@
       "Diagnosis relied partially or wholly on bundle/demo telemetry without live production confirmation."
     ],
     "unavailable_information": [
-      "Live external monitoring connector corroboration (GitHub/GCP/Prometheus) not configured.",
+      "Live telemetry (website URL probe or live service logs) was not supplied; only synthetic bundle records were used.",
       "Business revenue/SLA impact figures are unavailable in bundle telemetry."
     ]
   },

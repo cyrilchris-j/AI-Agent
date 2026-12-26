@@ -1,7 +1,7 @@
 {
   "package_version": "2.0.0",
-  "generated_at": "2026-12-26T18:06:02.708767Z",
-  "incident_id": "inc-bffbbb49",
+  "generated_at": "2026-12-26T18:15:52.916254Z",
+  "incident_id": "inc-bbab3e2d",
   "incident_summary": "Single isolated metric sample differs from baseline; adjacent logs, events, and traces are unavailable. (component: unknown-service, outcome: uncertain)",
   "failure_class": "unknown",
   "severity": "low",
@@ -26,7 +26,7 @@
       "type": "metric",
       "resource": "unknown-service",
       "summary": "One isolated metric sample differs from baseline; no adjacent samples are available.",
-      "evidence_id": "ev-a83176bd6c"
+      "evidence_id": "ev-d98a294773"
     }
   ],
   "dependency_and_blast_radius": {
@@ -45,12 +45,12 @@
   },
   "evidence": [
     {
-      "evidence_id": "ev-a83176bd6c",
+      "evidence_id": "ev-d98a294773",
       "source_name": "metrics",
       "source_type": "metric",
       "resource_ref": "unknown-service",
       "event_timestamp": "2026-12-19T11:56:00Z",
-      "retrieved_at": "2026-12-26T18:06:02.707689Z",
+      "retrieved_at": "2026-12-26T18:15:52.915245Z",
       "excerpt": {
         "summary": "One isolated metric sample differs from baseline; no adjacent samples are available.",
         "name": "cpu_utilization_pct",
@@ -73,7 +73,7 @@
       "failure_domain": "infrastructure_config",
       "status": "unresolved",
       "supporting_evidence_ids": [
-        "ev-a83176bd6c"
+        "ev-d98a294773"
       ],
       "contradicting_evidence_ids": [],
       "rationale": "Insufficient corroborating evidence to confirm or refute this hypothesis.",
@@ -85,7 +85,7 @@
       "failure_domain": "application_code",
       "status": "unresolved",
       "supporting_evidence_ids": [
-        "ev-a83176bd6c"
+        "ev-d98a294773"
       ],
       "contradicting_evidence_ids": [],
       "rationale": "Insufficient corroborating evidence to confirm or refute this hypothesis.",
@@ -104,10 +104,10 @@
   ],
   "missing_evidence_and_limitations": [
     "Additional independent metric, log, or trace observations across the incident window.",
-    "Live external monitoring connector corroboration (GitHub/GCP/Prometheus) not configured."
+    "Live telemetry (website URL probe or live service logs) was not supplied; only synthetic bundle records were used."
   ],
   "recommended_remediation": {
-    "recommendation_id": "rem-ac121f8f",
+    "recommendation_id": "rem-eacb1347",
     "action": "Collect read-only diagnostic logs, recent deployment history, and adjacent metric samples for unknown-service before altering configuration.",
     "affected_files_or_services": [
       "unknown-service"
@@ -128,7 +128,7 @@
     "minimal_remediation_rationale": "Prevents blind remediation on unverified telemetry; strictly limits action to read-only inspection.",
     "alternative_options": [
       "Wait for the next scheduled metric scrape window and re-evaluate.",
-      "Attach external monitoring credentials (GCP/Prometheus/GitHub) and re-investigate."
+      "Provide a target website URL, raw error logs, or full telemetry bundle and re-investigate."
     ],
     "execution_allowed": false
   },
@@ -157,7 +157,7 @@
     ],
     "unavailable_information": [
       "Additional independent metric, log, or trace observations across the incident window.",
-      "Live external monitoring connector corroboration (GitHub/GCP/Prometheus) not configured.",
+      "Live telemetry (website URL probe or live service logs) was not supplied; only synthetic bundle records were used.",
       "Business revenue/SLA impact figures are unavailable in bundle telemetry."
     ]
   },

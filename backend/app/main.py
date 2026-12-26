@@ -7,7 +7,6 @@ from typing import Optional
 from fastapi import FastAPI, Header, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, PlainTextResponse
-from .adapters import GitHubAdapter, GoogleCloudAdapter, PrometheusAdapter
 from .db import (
     get_all,
     get_audit_logs,
@@ -433,8 +432,8 @@ def integrations():
         'ai_providers': configured_ai_providers_status(),
         'approval_token_required': bool(os.getenv('APPROVAL_API_TOKEN', '').strip()),
         'sources': [
-            {'name': a.name, 'configured': a.available(), 'mode': 'read-only'}
-            for a in (GitHubAdapter(), GoogleCloudAdapter(), PrometheusAdapter())
+            {'name': 'Local incident bundle', 'configured': True, 'mode': 'read-only'},
+            {'name': 'Live Website Probe', 'configured': True, 'mode': 'read-only (SSRF-guarded GET)'},
         ],
         'limits': {
             'tool_calls': MAX_TOOL_CALLS,

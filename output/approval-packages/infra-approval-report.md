@@ -1,6 +1,6 @@
-# TraceRoot AI — Approval Package (inc-7838d5ab)
+# TraceRoot AI — Approval Package (inc-e30e4c58)
 
-- **Generated At:** 2026-12-26T18:06:02.635298Z
+- **Generated At:** 2026-12-26T18:15:52.848888Z
 - **Severity:** HIGH | **Outcome:** incident | **Failure Class:** `infrastructure_config`
 - **Execution Status:** `NOT_EXECUTED` (Read-only advisor — no changes applied)
 - **Approval Status:** `PENDING`
@@ -26,7 +26,7 @@
 - **[REJECTED]** Transient telemetry spike or false alarm without sustained service degradation — Rejected: 1 corroborated error/anomaly record(s) contradict a transient false alarm.
 
 ### Missing Evidence & Limitations
-- Live external monitoring connector corroboration (GitHub/GCP/Prometheus) not configured.
+- Live telemetry (website URL probe or live service logs) was not supplied; only synthetic bundle records were used.
 
 ## 2. Recommended Remediation (UNEXECUTED)
 **Action:** Restore memory limit above observed working set in deploy/helm/stream-worker/values.yaml.

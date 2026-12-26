@@ -1,6 +1,6 @@
-# TraceRoot AI — Approval Package (inc-bffbbb49)
+# TraceRoot AI — Approval Package (inc-bbab3e2d)
 
-- **Generated At:** 2026-12-26T18:06:02.708767Z
+- **Generated At:** 2026-12-26T18:15:52.916254Z
 - **Severity:** LOW | **Outcome:** uncertain | **Failure Class:** `unknown`
 - **Execution Status:** `NOT_EXECUTED` (Read-only advisor — no changes applied)
 - **Approval Status:** `PENDING`
@@ -28,7 +28,7 @@
 
 ### Missing Evidence & Limitations
 - Additional independent metric, log, or trace observations across the incident window.
-- Live external monitoring connector corroboration (GitHub/GCP/Prometheus) not configured.
+- Live telemetry (website URL probe or live service logs) was not supplied; only synthetic bundle records were used.
 
 ## 2. Recommended Remediation (UNEXECUTED)
 **Action:** Collect read-only diagnostic logs, recent deployment history, and adjacent metric samples for unknown-service before altering configuration.
@@ -45,7 +45,7 @@ Sufficient multi-source observability collected to confirm or refute sustained d
 **Why Minimal:** Prevents blind remediation on unverified telemetry; strictly limits action to read-only inspection.
 **Alternative Options:**
 - Wait for the next scheduled metric scrape window and re-evaluate.
-- Attach external monitoring credentials (GCP/Prometheus/GitHub) and re-investigate.
+- Provide a target website URL, raw error logs, or full telemetry bundle and re-investigate.
 
 ## 3. Risk & Impact Assessment
 - **Risk Level:** Low

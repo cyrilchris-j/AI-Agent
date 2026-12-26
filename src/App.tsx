@@ -517,12 +517,11 @@ function Overview({
 
         <div className="card">
           <h3 className="card-title">Read-only source connections</h3>
-          <div className="card-sub">Credential presence only; external execution disabled</div>
+          <div className="card-sub">Active read-only inputs; external execution disabled</div>
           <div className="row" style={{ flexWrap: 'wrap' }}>
-            <span className="badge low">Local bundles · Ready</span>
-            {sources.map((x) => (
+            {(sources.length ? sources : [{ name: 'Local incident bundle', configured: true }]).map((x) => (
               <span key={x.name} className={`badge ${x.configured ? 'low' : 'medium'}`}>
-                {x.name} · {x.configured ? 'configured' : 'unavailable'}
+                {x.name} · {x.configured ? 'ready' : 'unavailable'}
               </span>
             ))}
           </div>

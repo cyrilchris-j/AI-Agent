@@ -1,10 +1,10 @@
-# TraceRoot AI — Approval Package (inc-cb5a5103)
+# TraceRoot AI — Approval Package (inc-12cac9ce)
 
-- **Generated At:** 2026-12-26T18:06:02.589403Z
+- **Generated At:** 2026-12-26T18:15:52.803805Z
 - **Severity:** HIGH | **Outcome:** incident | **Failure Class:** `sql_transformation`
 - **Execution Status:** `NOT_EXECUTED` (Read-only advisor — no changes applied)
 - **Approval Status:** `APPROVED`
-- **Reviewer:** Cyril Christopher (lead_sre) at 2026-12-26T18:06:02.594099+00:00 — SQL GROUP BY patch verified; ready for manual PR application outside TraceRoot.
+- **Reviewer:** Cyril Christopher (lead_sre) at 2026-12-26T18:15:52.808301+00:00 — SQL GROUP BY patch verified; ready for manual PR application outside TraceRoot.
 
 ## 1. Incident Summary & Root Cause Diagnosis
 **Summary:** Scheduled SQL transformation run failed with grouping compilation error; downstream materialization blocked. (component: daily-transform, outcome: incident)
@@ -29,7 +29,7 @@
 - **[REJECTED]** Recent runtime configuration or infrastructure resource modification — Rejected: retrieved logs, metrics, and change artifacts do not implicate this failure domain.
 
 ### Missing Evidence & Limitations
-- Live external monitoring connector corroboration (GitHub/GCP/Prometheus) not configured.
+- Live telemetry (website URL probe or live service logs) was not supplied; only synthetic bundle records were used.
 
 ## 2. Recommended Remediation (UNEXECUTED)
 **Action:** Fix SQL GROUP BY / compilation error in models/marts/daily_orders.sql (or revert commit a91c4f2).

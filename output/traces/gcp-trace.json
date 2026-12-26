@@ -1,6 +1,6 @@
 {
-  "incident_id": "inc-b55c4a58",
-  "generated_at": "2026-12-26T18:06:02.607666Z",
+  "incident_id": "inc-fa5932a3",
+  "generated_at": "2026-12-26T18:15:52.821733Z",
   "bundle_checksum": "d40f1d0ec7e0ce5c417aa4eb2a29c2fc4d77070c871d666d89ecc9c23ad9114e",
   "execution_status": "NOT_EXECUTED",
   "safety": {
@@ -24,7 +24,7 @@
   },
   "trace": [
     {
-      "timestamp": "2026-12-26T18:06:02.604792Z",
+      "timestamp": "2026-12-26T18:15:52.818920Z",
       "event_type": "decision",
       "step": "ingest_signal",
       "summary": "Signal and telemetry bundle validated, redacted, and checksummed (d40f1d0ec7e0); source content treated as untrusted data.",
@@ -46,7 +46,7 @@
       }
     },
     {
-      "timestamp": "2026-12-26T18:06:02.604927Z",
+      "timestamp": "2026-12-26T18:15:52.819050Z",
       "event_type": "decision",
       "step": "detect_anomaly",
       "summary": "Initial signal intake recorded (1 unique alert(s)); awaiting read-only evidence collection.",
@@ -67,7 +67,7 @@
       }
     },
     {
-      "timestamp": "2026-12-26T18:06:02.605038Z",
+      "timestamp": "2026-12-26T18:15:52.819163Z",
       "event_type": "hypothesis",
       "step": "generate_hypotheses",
       "summary": "4 candidate root-cause hypotheses opened from observed symptoms.",
@@ -86,7 +86,7 @@
       "metadata": {}
     },
     {
-      "timestamp": "2026-12-26T18:06:02.605138Z",
+      "timestamp": "2026-12-26T18:15:52.819268Z",
       "event_type": "decision",
       "step": "plan_investigation",
       "summary": "Planned bounded read-only retrieval across telemetry and repository/config artifact sources.",
@@ -100,10 +100,7 @@
       "metadata": {
         "planned_sources": [
           "Local incident bundle",
-          "Live Website Probe",
-          "GitHub",
-          "Google Cloud",
-          "Prometheus"
+          "Live Website Probe"
         ],
         "budget": {
           "max_calls": 10,
@@ -113,15 +110,15 @@
       }
     },
     {
-      "timestamp": "2026-12-26T18:06:02.605426Z",
+      "timestamp": "2026-12-26T18:15:52.819561Z",
       "event_type": "tool_call",
       "step": "collect_evidence",
       "summary": "Local incident bundle read-only (telemetry) retrieval returned 4 evidence record(s).",
       "evidence_ids": [
-        "ev-8564dd6209",
-        "ev-1763ef60bf",
-        "ev-dc41654a22",
-        "ev-070d99cea5"
+        "ev-1cfbd03769",
+        "ev-eeec127466",
+        "ev-5ca21d6c92",
+        "ev-22ecc7438c"
       ],
       "tool_or_source": "Local incident bundle",
       "operation": "read_telemetry",
@@ -137,7 +134,7 @@
       }
     },
     {
-      "timestamp": "2026-12-26T18:06:02.605432Z",
+      "timestamp": "2026-12-26T18:15:52.819567Z",
       "event_type": "source_unavailable",
       "step": "collect_evidence",
       "summary": "Live Website Probe unavailable; required configuration/credentials not present.",
@@ -153,63 +150,15 @@
       }
     },
     {
-      "timestamp": "2026-12-26T18:06:02.605439Z",
-      "event_type": "source_unavailable",
-      "step": "collect_evidence",
-      "summary": "GitHub unavailable; required configuration/credentials not present.",
-      "evidence_ids": [],
-      "tool_or_source": "GitHub",
-      "operation": "read_telemetry",
-      "confidence_before": null,
-      "confidence_after": null,
-      "hypotheses_updated": [],
-      "missing_evidence": [],
-      "metadata": {
-        "source": "GitHub"
-      }
-    },
-    {
-      "timestamp": "2026-12-26T18:06:02.605444Z",
-      "event_type": "source_unavailable",
-      "step": "collect_evidence",
-      "summary": "Google Cloud unavailable; required configuration/credentials not present.",
-      "evidence_ids": [],
-      "tool_or_source": "Google Cloud",
-      "operation": "read_telemetry",
-      "confidence_before": null,
-      "confidence_after": null,
-      "hypotheses_updated": [],
-      "missing_evidence": [],
-      "metadata": {
-        "source": "Google Cloud"
-      }
-    },
-    {
-      "timestamp": "2026-12-26T18:06:02.605448Z",
-      "event_type": "source_unavailable",
-      "step": "collect_evidence",
-      "summary": "Prometheus unavailable; required configuration/credentials not present.",
-      "evidence_ids": [],
-      "tool_or_source": "Prometheus",
-      "operation": "read_telemetry",
-      "confidence_before": null,
-      "confidence_after": null,
-      "hypotheses_updated": [],
-      "missing_evidence": [],
-      "metadata": {
-        "source": "Prometheus"
-      }
-    },
-    {
-      "timestamp": "2026-12-26T18:06:02.605668Z",
+      "timestamp": "2026-12-26T18:15:52.819773Z",
       "event_type": "correlation",
       "step": "correlate_evidence",
       "summary": "Correlated 4 record(s); triage=incident, domain=gcp_service, severity=critical.",
       "evidence_ids": [
-        "ev-8564dd6209",
-        "ev-1763ef60bf",
-        "ev-dc41654a22",
-        "ev-070d99cea5"
+        "ev-1cfbd03769",
+        "ev-eeec127466",
+        "ev-5ca21d6c92",
+        "ev-22ecc7438c"
       ],
       "tool_or_source": "correlation_engine",
       "operation": "correlate_and_score",
@@ -238,12 +187,12 @@
       }
     },
     {
-      "timestamp": "2026-12-26T18:06:02.605773Z",
+      "timestamp": "2026-12-26T18:15:52.819880Z",
       "event_type": "dependency",
       "step": "trace_dependencies",
       "summary": "Dependency blast radius: 1 upstream dependency(ies).",
       "evidence_ids": [
-        "ev-070d99cea5"
+        "ev-22ecc7438c"
       ],
       "tool_or_source": "dependency_mapper",
       "operation": "map_blast_radius",
@@ -254,7 +203,7 @@
       "metadata": {}
     },
     {
-      "timestamp": "2026-12-26T18:06:02.605875Z",
+      "timestamp": "2026-12-26T18:15:52.819983Z",
       "event_type": "decision",
       "step": "evaluate_hypotheses",
       "summary": "Loop 1 evaluated 4 hypotheses. Triggering targeted read-only artifact/code/config retrieval pass.",
@@ -277,14 +226,14 @@
       }
     },
     {
-      "timestamp": "2026-12-26T18:06:02.606194Z",
+      "timestamp": "2026-12-26T18:15:52.820323Z",
       "event_type": "tool_call",
       "step": "collect_evidence",
       "summary": "Local incident bundle read-only (artifacts) retrieval returned 3 evidence record(s).",
       "evidence_ids": [
-        "ev-8db5a6c4e3",
-        "ev-1886c9df86",
-        "ev-262c7b5948"
+        "ev-2d3e7d1cbe",
+        "ev-dedbb43f09",
+        "ev-5f309988ea"
       ],
       "tool_or_source": "Local incident bundle",
       "operation": "read_artifacts",
@@ -300,18 +249,18 @@
       }
     },
     {
-      "timestamp": "2026-12-26T18:06:02.606442Z",
+      "timestamp": "2026-12-26T18:15:52.820576Z",
       "event_type": "correlation",
       "step": "correlate_evidence",
       "summary": "Correlated 7 record(s); triage=incident, domain=gcp_service, severity=critical.",
       "evidence_ids": [
-        "ev-8564dd6209",
-        "ev-1763ef60bf",
-        "ev-dc41654a22",
-        "ev-070d99cea5",
-        "ev-8db5a6c4e3",
-        "ev-1886c9df86",
-        "ev-262c7b5948"
+        "ev-1cfbd03769",
+        "ev-eeec127466",
+        "ev-5ca21d6c92",
+        "ev-22ecc7438c",
+        "ev-2d3e7d1cbe",
+        "ev-dedbb43f09",
+        "ev-5f309988ea"
       ],
       "tool_or_source": "correlation_engine",
       "operation": "correlate_and_score",
@@ -340,14 +289,14 @@
       }
     },
     {
-      "timestamp": "2026-12-26T18:06:02.606549Z",
+      "timestamp": "2026-12-26T18:15:52.820690Z",
       "event_type": "dependency",
       "step": "trace_dependencies",
       "summary": "Dependency blast radius: 1 upstream dependency(ies); 1 downstream consumer(s).",
       "evidence_ids": [
-        "ev-070d99cea5",
-        "ev-8db5a6c4e3",
-        "ev-1886c9df86"
+        "ev-22ecc7438c",
+        "ev-2d3e7d1cbe",
+        "ev-dedbb43f09"
       ],
       "tool_or_source": "dependency_mapper",
       "operation": "map_blast_radius",
@@ -358,7 +307,7 @@
       "metadata": {}
     },
     {
-      "timestamp": "2026-12-26T18:06:02.606649Z",
+      "timestamp": "2026-12-26T18:15:52.820798Z",
       "event_type": "decision",
       "step": "evaluate_hypotheses",
       "summary": "Loop 2 evaluated 4 hypotheses. Sufficient evidence evaluated or investigation budget reached; proceeding to root-cause diagnosis.",
@@ -381,18 +330,18 @@
       }
     },
     {
-      "timestamp": "2026-12-26T18:06:02.606824Z",
+      "timestamp": "2026-12-26T18:15:52.820981Z",
       "event_type": "diagnosis",
       "step": "diagnose_root_cause",
       "summary": "Cloud service availability degradation on warehouse-export: Requests to storage-service returned HTTP 503 Service Unavailable; connection pool exhausted (active=48/48, wait_queue=31).",
       "evidence_ids": [
-        "ev-8564dd6209",
-        "ev-1763ef60bf",
-        "ev-dc41654a22",
-        "ev-070d99cea5",
-        "ev-8db5a6c4e3",
-        "ev-1886c9df86",
-        "ev-262c7b5948"
+        "ev-1cfbd03769",
+        "ev-eeec127466",
+        "ev-5ca21d6c92",
+        "ev-22ecc7438c",
+        "ev-2d3e7d1cbe",
+        "ev-dedbb43f09",
+        "ev-5f309988ea"
       ],
       "tool_or_source": "diagnostic_synthesizer",
       "operation": "diagnose_and_calibrate",
@@ -400,7 +349,7 @@
       "confidence_after": 70,
       "hypotheses_updated": [],
       "missing_evidence": [
-        "Live external monitoring connector corroboration (GitHub/GCP/Prometheus) not configured."
+        "Live telemetry (website URL probe or live service logs) was not supplied; only synthetic bundle records were used."
       ],
       "metadata": {
         "confidence_score": 70,
@@ -408,18 +357,18 @@
       }
     },
     {
-      "timestamp": "2026-12-26T18:06:02.606970Z",
+      "timestamp": "2026-12-26T18:15:52.821124Z",
       "event_type": "recommendation",
       "step": "recommend_remediation",
       "summary": "Generated unexecuted remediation recommendation: Stabilize service pool/concurrency and inspect upstream dependency health for warehouse-export.",
       "evidence_ids": [
-        "ev-8564dd6209",
-        "ev-1763ef60bf",
-        "ev-dc41654a22",
-        "ev-070d99cea5",
-        "ev-8db5a6c4e3",
-        "ev-1886c9df86",
-        "ev-262c7b5948"
+        "ev-1cfbd03769",
+        "ev-eeec127466",
+        "ev-5ca21d6c92",
+        "ev-22ecc7438c",
+        "ev-2d3e7d1cbe",
+        "ev-dedbb43f09",
+        "ev-5f309988ea"
       ],
       "tool_or_source": "remediation_planner",
       "operation": "draft_proposal_readonly",
@@ -428,12 +377,12 @@
       "hypotheses_updated": [],
       "missing_evidence": [],
       "metadata": {
-        "recommendation_id": "rem-2850d83a",
+        "recommendation_id": "rem-28398748",
         "execution_allowed": false
       }
     },
     {
-      "timestamp": "2026-12-26T18:06:02.607090Z",
+      "timestamp": "2026-12-26T18:15:52.821252Z",
       "event_type": "risk_assessment",
       "step": "assess_risk",
       "summary": "Risk assessed as High; probability: Low-to-Medium (15\u201330% heuristic estimate \u2014 uncalibrated).",
@@ -444,7 +393,7 @@
       "confidence_after": null,
       "hypotheses_updated": [],
       "missing_evidence": [
-        "Live external monitoring connector corroboration (GitHub/GCP/Prometheus) not configured.",
+        "Live telemetry (website URL probe or live service logs) was not supplied; only synthetic bundle records were used.",
         "Business revenue/SLA impact figures are unavailable in bundle telemetry."
       ],
       "metadata": {
@@ -452,7 +401,7 @@
       }
     },
     {
-      "timestamp": "2026-12-26T18:06:02.607211Z",
+      "timestamp": "2026-12-26T18:15:52.821376Z",
       "event_type": "planning",
       "step": "plan_validation_rollback",
       "summary": "Generated 4 proposed validation check(s) and 3 rollback step(s); none executed.",
@@ -466,7 +415,7 @@
       "metadata": {}
     },
     {
-      "timestamp": "2026-12-26T18:06:02.607525Z",
+      "timestamp": "2026-12-26T18:15:52.821591Z",
       "event_type": "approval_gate",
       "step": "generate_approval_package",
       "summary": "Validated Level 2 JSON & human-readable approval package ready at Human Approval Gate. Execution status: NOT_EXECUTED.",
@@ -483,7 +432,7 @@
       }
     },
     {
-      "timestamp": "2026-12-26T18:06:02.607620Z",
+      "timestamp": "2026-12-26T18:15:52.821687Z",
       "event_type": "decision",
       "step": "provider_selection",
       "summary": "Configured provider: mock; deterministic local inference remains available.",

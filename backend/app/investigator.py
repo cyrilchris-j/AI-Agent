@@ -680,8 +680,8 @@ def build_diagnosis_payload(
     missing: list[str] = []
     if len(evidence) < 3:
         missing.append('Additional independent metric, log, or trace observations across the incident window.')
-    if not any(e['source_type'] in ('github', 'gcp', 'prometheus', 'http_probe') for e in evidence if not e['simulated']):
-        missing.append('Live external monitoring connector corroboration (GitHub/GCP/Prometheus) not configured.')
+    if evidence and all(e['simulated'] for e in evidence):
+        missing.append('Live telemetry (website URL probe or live service logs) was not supplied; only synthetic bundle records were used.')
     if contradictions:
         missing.append('Disambiguation of why worker errors occurred while concurrent synthetic health checks reported OK.')
     if not _extract_artifacts(evidence) and outcome == 'incident':
@@ -806,7 +806,7 @@ def build_remediation_recommendation(
             minimal_remediation_rationale='Prevents blind remediation on unverified telemetry; strictly limits action to read-only inspection.',
             alternative_options=[
                 'Wait for the next scheduled metric scrape window and re-evaluate.',
-                'Attach external monitoring credentials (GCP/Prometheus/GitHub) and re-investigate.',
+                'Provide a target website URL, raw error logs, or full telemetry bundle and re-investigate.',
             ],
         )
 
@@ -1190,7 +1190,7 @@ def build_remediation_recommendation(
         justification=f'Grounded strictly in observed evidence on {comp}: {diagnosis.get("root_cause", "")[:240]}',
         minimal_remediation_rationale='Avoids speculative code or infrastructure changes when repository/config snapshots are absent.',
         alternative_options=[
-            'Attach repository/config artifacts or external monitoring credentials and re-investigate.',
+            'Attach repository/config artifacts or paste raw application logs and re-investigate.',
             'Verify recent deployment logs on the affected service host.',
         ],
     )

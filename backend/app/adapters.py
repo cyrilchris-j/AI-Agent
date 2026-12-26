@@ -1,13 +1,12 @@
-"""Read-only evidence source interface and independently configured adapters."""
+"""Read-only evidence source interface and local/live-probe adapters."""
 from abc import ABC, abstractmethod
 from datetime import datetime, timezone
-from typing import Any, Optional
-from uuid import uuid4
-import os
 import time
+from typing import Any, Optional
 from urllib.parse import urlparse
+from uuid import uuid4
 from .models import Evidence, Signal
-from .safety import redact, digest, injection_detected, assert_read_only, validate_readonly_query, validate_public_http_url
+from .safety import assert_read_only, digest, injection_detected, redact, validate_public_http_url
 
 
 class SourceAdapter(ABC):
@@ -111,114 +110,6 @@ class LocalBundleAdapter(SourceAdapter):
                 )
             )
         return out
-
-
-class GitHubAdapter(SourceAdapter):
-    name = 'GitHub'
-    source_type = 'github'
-
-    def available(self) -> bool:
-        return bool(os.getenv('GITHUB_TOKEN') and os.getenv('GITHUB_REPOSITORY'))
-
-    def retrieve(self, signal: Signal, stage: str = 'all') -> list[Evidence]:
-        assert_read_only('read')
-        if not os.getenv('GITHUB_TOKEN'):
-            raise RuntimeError('GITHUB_TOKEN/repository configuration unavailable')
-        repo = os.getenv('GITHUB_REPOSITORY')
-        if not repo:
-            raise RuntimeError('GITHUB_REPOSITORY is not configured')
-        import httpx
-
-        r = httpx.get(
-            f'https://api.github.com/repos/{repo}/commits',
-            headers={
-                'Authorization': f"Bearer {os.getenv('GITHUB_TOKEN')}",
-                'Accept': 'application/vnd.github+json',
-            },
-            params={'per_page': 5},
-            timeout=8,
-        )
-        r.raise_for_status()
-        return [
-            make_evidence(
-                self.name,
-                'git_history',
-                repo,
-                {'sha': x['sha'], 'message': x['commit']['message']},
-                datetime.fromisoformat(x['commit']['author']['date'].replace('Z', '+00:00')),
-                False,
-                x['html_url'],
-                stage='artifacts',
-            )
-            for x in r.json()
-        ]
-
-
-class GoogleCloudAdapter(SourceAdapter):
-    name = 'Google Cloud'
-    source_type = 'gcp'
-
-    def available(self) -> bool:
-        return bool(os.getenv('GCP_PROJECT_ID') and os.getenv('GOOGLE_APPLICATION_CREDENTIALS'))
-
-    def retrieve(self, signal: Signal, stage: str = 'all') -> list[Evidence]:
-        assert_read_only('read')
-        if not self.available():
-            raise RuntimeError('GCP project or credentials unavailable')
-        from google.cloud import logging as cloud_logging
-
-        client = cloud_logging.Client(project=os.getenv('GCP_PROJECT_ID'))
-        entries = list(
-            client.list_entries(
-                filter_=f'resource.labels.project_id="{os.getenv("GCP_PROJECT_ID")}"',
-                max_results=30,
-            )
-        )
-        return [
-            make_evidence(
-                self.name,
-                'cloud_log',
-                str(e.resource),
-                {'payload': e.payload, 'severity': e.severity},
-                e.timestamp,
-                False,
-                stage='telemetry',
-            )
-            for e in entries
-        ]
-
-
-class PrometheusAdapter(SourceAdapter):
-    name = 'Prometheus'
-    source_type = 'prometheus'
-
-    def available(self) -> bool:
-        return bool(os.getenv('PROMETHEUS_URL'))
-
-    def retrieve(self, signal: Signal, stage: str = 'all') -> list[Evidence]:
-        assert_read_only('query_readonly')
-        base = os.getenv('PROMETHEUS_URL', '').rstrip('/')
-        if not base:
-            raise RuntimeError('PROMETHEUS_URL is not configured')
-        import httpx
-
-        safe_comp = ''.join(ch for ch in (signal.component or 'unknown') if ch.isalnum() or ch in '-_')
-        promql = validate_readonly_query(f'up{{job="{safe_comp}"}}')
-        url = f'{base}/api/v1/query'
-        r = httpx.get(url, params={'query': promql}, timeout=8)
-        r.raise_for_status()
-        return [
-            make_evidence(
-                self.name,
-                'metric',
-                safe_comp,
-                r.json(),
-                None,
-                False,
-                url,
-                stage='telemetry',
-            )
-        ]
 
 
 class UrlProbeAdapter(SourceAdapter):
@@ -376,9 +267,5 @@ class _TargetAwareUrlProbeAdapter(UrlProbeAdapter):
         return self._has_target
 
 
-def external_adapters() -> list[SourceAdapter]:
-    return [GitHubAdapter(), GoogleCloudAdapter(), PrometheusAdapter()]
-
-
 def configured_adapters(scenario: dict[str, Any]) -> list[SourceAdapter]:
-    return [LocalBundleAdapter(scenario), _TargetAwareUrlProbeAdapter(scenario), *external_adapters()]
+    return [LocalBundleAdapter(scenario), _TargetAwareUrlProbeAdapter(scenario)]

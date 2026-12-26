@@ -16,7 +16,7 @@ TraceRoot AI is a read-only, evidence-driven incident intelligence, root-cause d
 | Backend | Python 3.9+ / 3.12, FastAPI, Pydantic v2, LangGraph | Stateful 13-node investigation & planning workflow, schema validation, read-only authorization, and reporting |
 | Persistence | SQLAlchemy (SQLite locally / PostgreSQL in Docker Compose) | Incident reports, approval packages, human decision history, and immutable audit logs |
 | AI Reasoning | Deterministic local inference engine + OpenAI (ChatGPT) & Groq REST APIs | Post-evidence error synthesis behind strict JSON validation and evidence grounding |
-| Read-Only Connectors | Local Incident Bundles, Live Website Probe, GitHub, Google Cloud Logging, Prometheus | Bounded read-only telemetry & repository artifact retrieval |
+| Read-Only Connectors | Local Incident Bundles, Raw Error Logs, Live Website Probe | Bounded read-only telemetry & HTTP GET inspection (SSRF-guarded) |
 
 ```mermaid
 flowchart LR
@@ -26,7 +26,7 @@ flowchart LR
   LG --> SAFE[Redaction + Injection Guard + Read-Only Gate]
   LG --> ENG[Autonomous Telemetry & Artifact Investigator]
   LG --> AI[OpenAI / Groq / Deterministic Local Engine]
-  LG --> SRC[Read-Only Adapters: Bundle, Live URL Probe, GitHub, GCP, Prometheus]
+  LG --> SRC[Read-Only Adapters: Local Bundles & Live Website Probe]
   LG --> PKG[Validated JSON, Markdown & HTML Approval Packages]
   PKG --> GATE[Human Approval Gate: Approve / Reject / Further Investigation]
   GATE -. "execution_status = NOT_EXECUTED" .-> STOP[Stop Without Execution]
@@ -72,9 +72,6 @@ Copy `.env.example` to `.env`. Never commit `.env` or place credentials in front
 | `OPENAI_API_KEY`, `OPENAI_MODEL` | Optional OpenAI (ChatGPT) API key and model ID | unset (`gpt-4o-mini`) |
 | `GROQ_API_KEY`, `GROQ_MODEL` | Optional Groq API key and model ID (auto-discovers active model if needed) | unset (`llama-3.3-70b-versatile`) |
 | `APPROVAL_API_TOKEN` | Optional bearer/header token required for `/approval` & `/reinvestigate` | unset (role check active) |
-| `GITHUB_TOKEN`, `GITHUB_REPOSITORY` | Optional read-only GitHub commit adapter (`owner/repo`) | unset |
-| `GCP_PROJECT_ID`, `GOOGLE_APPLICATION_CREDENTIALS` | Optional read-only Google Cloud Logging adapter | unset |
-| `PROMETHEUS_URL` | Optional read-only Prometheus `/api/v1/query` endpoint | unset |
 | `DATABASE_URL` | SQLAlchemy store (`sqlite:///./traceroot.db` or Postgres URI) | `sqlite:///./traceroot.db` |
 | `CORS_ORIGINS` | Allowed frontend origins (comma-separated, e.g., Vercel URL) | `http://localhost:5173` |
 | `VITE_API_URL` | Frontend-only (Vercel): Render backend URL without trailing slash | empty (same-origin / Vite proxy) |
@@ -132,7 +129,7 @@ npm run build
 
 ## 8. Known Limitations
 
-- Bundled practice scenarios use synthetic telemetry marked `DEMO`; live GitHub, GCP, and Prometheus connectors are read-only and remain unverified without external account credentials. Public URLs can be tested live via the SSRF-guarded **Live Website Probe**.
+- Bundled practice scenarios use synthetic telemetry marked `DEMO`; public URLs can be inspected live via the SSRF-guarded **Live Website Probe**, and raw logs/JSON bundles can be submitted directly.
 - Confidence scores and failure probability bands are deterministic/heuristic and are not statistically calibrated against historical production incident outcome datasets.
 - The investigation agent cannot inspect infrastructure, repositories, or databases for which read-only telemetry or artifact snapshots were not supplied.
 - Remediation patches are advisory previews generated from observed configuration/code artifacts and require human engineering review before manual application outside TraceRoot AI.

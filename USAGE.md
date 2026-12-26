@@ -46,11 +46,8 @@ Recorded directly from `GET /api/usage` after executing all 12 incident bundles 
 
 | Service / Adapter | Mode | Status During Verification | Access Level |
 |---|---|---|---|
-| `Local incident bundle` | Read-only (`read_telemetry`, `read_artifacts`) | Active (22 calls) | Synthetic local JSON bundles (`incident-bundles/`) |
+| `Local incident bundle` | Read-only (`read_telemetry`, `read_artifacts`) | Active (22 calls) | Synthetic local JSON bundles (`incident-bundles/`) & custom uploads |
 | `Live Website Probe` | Read-only HTTP GET (`fetch`, SSRF-guarded) | Active on `target_url` | Public HTTP/HTTPS status, latency, and headers |
-| `GitHub` (`api.github.com`) | Read-only (`GET /repos/{repo}/commits`) | Unavailable (credentials unset) | Optional read-only commit inspection |
-| `Google Cloud Logging` | Read-only (`list_entries`, max 30) | Unavailable (credentials unset) | Optional read-only log inspection |
-| `Prometheus` | Read-only (`GET /api/v1/query`, PromQL allowlisted) | Unavailable (`PROMETHEUS_URL` unset) | Optional read-only metric query |
 | Local Persistence (`SQLite`) | Internal report & audit storage | Active (`traceroot.db`) | Stores reports, approval state, and audit logs only |
 
 ## 4. Human Involvement & Execution Boundary
