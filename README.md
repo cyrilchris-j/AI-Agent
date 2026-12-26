@@ -70,9 +70,9 @@ Copy `.env.example` to `.env`. Never commit `.env` or place credentials in front
 
 | Variable | Purpose | Default |
 |---|---|---|
-| `LLM_PROVIDER` | `auto` (uses configured OpenAI/Grok/watsonx, else deterministic), `multi`, `openai`, `grok`, `watsonx`, or `mock` | `auto` |
+| `LLM_PROVIDER` | `auto` (uses configured OpenAI/Groq/watsonx, else deterministic), `multi`, `openai`, `groq`, `watsonx`, or `mock` | `auto` |
 | `OPENAI_API_KEY`, `OPENAI_MODEL` | Optional OpenAI (ChatGPT) API key and model ID | unset (`gpt-4o-mini`) |
-| `GROK_API_KEY` (or `XAI_API_KEY`), `GROK_MODEL` | Optional xAI (Grok) API key and model ID | unset (`grok-3-mini`) |
+| `GROQ_API_KEY`, `GROQ_MODEL` | Optional Groq API key and model ID | unset (`llama-3.3-70b-versatile`) |
 | `WATSONX_API_KEY`, `WATSONX_URL`, `WATSONX_PROJECT_ID`, `WATSONX_MODEL_ID` | Optional IBM watsonx.ai model credentials and ID (works via SDK or REST) | unset |
 | `WATSONX_TEMPERATURE`, `WATSONX_MAX_TOKENS` | Model generation parameters | `0` / `450` |
 | `APPROVAL_API_TOKEN` | Optional bearer/header token required for `/approval` & `/reinvestigate` | unset (role check active) |

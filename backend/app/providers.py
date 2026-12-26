@@ -98,7 +98,7 @@ class MockProvider(ModelProvider):
 
 
 class _OpenAICompatibleProvider(ModelProvider):
-    """Shared REST client for OpenAI-compatible Chat Completions APIs (OpenAI ChatGPT & xAI Grok)."""
+    """Shared REST client for OpenAI-compatible Chat Completions APIs (OpenAI ChatGPT & Groq)."""
 
     def __init__(
         self,
@@ -225,18 +225,18 @@ class OpenAIProvider(_OpenAICompatibleProvider):
         )
 
 
-class GrokProvider(_OpenAICompatibleProvider):
+class GroqProvider(_OpenAICompatibleProvider):
     def __init__(self) -> None:
-        api_key = (os.getenv('GROK_API_KEY') or os.getenv('XAI_API_KEY') or '').strip()
+        api_key = os.getenv('GROQ_API_KEY', '').strip()
         if not api_key:
-            raise RuntimeError('GROK_API_KEY / XAI_API_KEY is not configured')
+            raise RuntimeError('GROQ_API_KEY is not configured')
         super().__init__(
-            name='grok',
+            name='groq',
             api_key=api_key,
-            base_url=os.getenv('XAI_BASE_URL', 'https://api.x.ai/v1'),
-            model_id=os.getenv('GROK_MODEL') or os.getenv('XAI_MODEL') or 'grok-3-mini',
-            temperature=float(os.getenv('GROK_TEMPERATURE', '0')),
-            use_json_response_format=False,
+            base_url=os.getenv('GROQ_BASE_URL', 'https://api.groq.com/openai/v1'),
+            model_id=os.getenv('GROQ_MODEL', 'llama-3.3-70b-versatile'),
+            temperature=float(os.getenv('GROQ_TEMPERATURE', '0')),
+            use_json_response_format=True,
         )
 
 
@@ -406,7 +406,7 @@ class WatsonxProvider(ModelProvider):
 
 
 class MultiLLMProvider(ModelProvider):
-    """Queries all configured AI providers (OpenAI, Grok, IBM watsonx) with safe fallback and token aggregation."""
+    """Queries all configured AI providers (OpenAI, Groq, IBM watsonx) with safe fallback and token aggregation."""
 
     def __init__(self, providers: list[ModelProvider]) -> None:
         super().__init__()
@@ -507,10 +507,10 @@ def configured_ai_providers_status() -> list[dict[str, Any]]:
             'model': os.getenv('OPENAI_MODEL', 'gpt-4o-mini'),
         },
         {
-            'name': 'xAI (Grok)',
-            'key': 'grok',
-            'configured': bool((os.getenv('GROK_API_KEY') or os.getenv('XAI_API_KEY') or '').strip()),
-            'model': os.getenv('GROK_MODEL') or os.getenv('XAI_MODEL') or 'grok-3-mini',
+            'name': 'Groq',
+            'key': 'groq',
+            'configured': bool(os.getenv('GROQ_API_KEY', '').strip()),
+            'model': os.getenv('GROQ_MODEL', 'llama-3.3-70b-versatile'),
         },
         {
             'name': 'IBM watsonx.ai',
@@ -523,7 +523,7 @@ def configured_ai_providers_status() -> list[dict[str, Any]]:
 
 def _build_available_providers() -> list[ModelProvider]:
     active: list[ModelProvider] = []
-    for cls in (OpenAIProvider, GrokProvider, WatsonxProvider):
+    for cls in (OpenAIProvider, GroqProvider, WatsonxProvider):
         try:
             active.append(cls())
         except Exception:
@@ -541,9 +541,9 @@ def get_provider() -> ModelProvider:
             return OpenAIProvider()
         except Exception:
             return MockProvider()
-    if mode in ('grok', 'xai'):
+    if mode == 'groq':
         try:
-            return GrokProvider()
+            return GroqProvider()
         except Exception:
             return MockProvider()
     if mode == 'watsonx':

@@ -480,7 +480,7 @@ def test_watsonx_provider_structured_output_and_safe_fallback(monkeypatch):
         get_provider.cache_clear()
 
 
-def test_multi_llm_openai_grok_and_db_url_normalization(monkeypatch):
+def test_multi_llm_openai_groq_and_db_url_normalization(monkeypatch):
     import httpx
     from app.db import _normalize_db_url
 
@@ -502,9 +502,9 @@ def test_multi_llm_openai_grok_and_db_url_normalization(monkeypatch):
         if 'openai.com' in url:
             content = '{"hypotheses": ["OpenAI hypothesis"], "root_cause_explanation": "OpenAI observed read timeout at 15s.", "recommended_action": "Increase read timeout", "remediation_justification": "Matches timeout log", "risk_notes": "Low config risk", "validation_checks": ["Monitor throughput"]}'
             return FakeResp({'choices': [{'message': {'content': content}}], 'usage': {'prompt_tokens': 110, 'completion_tokens': 25}})
-        if 'x.ai' in url:
-            # Simulate Grok succeeding on analysis
-            content = '{"hypotheses": ["Grok hypothesis"], "root_cause_explanation": "Grok confirmed extract timeout.", "recommended_action": "Enable backoff", "remediation_justification": "Stops retry failure", "risk_notes": "Verify DB load", "validation_checks": ["Check error rate"]}'
+        if 'api.groq.com' in url:
+            # Simulate Groq succeeding on analysis
+            content = '{"hypotheses": ["Groq hypothesis"], "root_cause_explanation": "Groq confirmed extract timeout.", "recommended_action": "Enable backoff", "remediation_justification": "Stops retry failure", "risk_notes": "Verify DB load", "validation_checks": ["Check error rate"]}'
             return FakeResp({'choices': [{'message': {'content': content}}], 'usage': {'prompt_tokens': 95, 'completion_tokens': 20}})
         if 'iam.cloud.ibm.com' in url:
             return FakeResp({'access_token': 'fake-iam-token'})
@@ -514,7 +514,7 @@ def test_multi_llm_openai_grok_and_db_url_normalization(monkeypatch):
     monkeypatch.setattr(httpx, 'post', fake_post)
     monkeypatch.setenv('LLM_PROVIDER', 'multi')
     monkeypatch.setenv('OPENAI_API_KEY', 'sk-test-openai')
-    monkeypatch.setenv('GROK_API_KEY', 'xai-test-grok')
+    monkeypatch.setenv('GROQ_API_KEY', 'gsk_test_groq')
     monkeypatch.setenv('WATSONX_API_KEY', 'wx-test')
     monkeypatch.setenv('WATSONX_URL', 'https://us-south.ml.cloud.ibm.com')
     monkeypatch.setenv('WATSONX_PROJECT_ID', 'proj-1')
@@ -529,5 +529,13 @@ def test_multi_llm_openai_grok_and_db_url_normalization(monkeypatch):
         assert any('OpenAI observed read timeout' in step for step in r.diagnosis.causal_chain)
         assert len(r.usage.get('model_perspectives', [])) >= 2
         assert r.execution_status == 'NOT_EXECUTED'
+
+        # Verify OpenAI + Groq work cleanly without any watsonx key
+        monkeypatch.delenv('WATSONX_API_KEY')
+        monkeypatch.delenv('LLM_PROVIDER')
+        get_provider.cache_clear()
+        p_auto = get_provider()
+        assert p_auto.name == 'multi'
+        assert 'openai:' in p_auto.model_id and 'groq:' in p_auto.model_id and 'watsonx' not in p_auto.model_id
     finally:
         get_provider.cache_clear()
