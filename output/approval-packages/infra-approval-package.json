@@ -1,0 +1,376 @@
+{
+  "package_version": "2.0.0",
+  "generated_at": "2026-12-26T14:34:27.084913Z",
+  "incident_id": "inc-79ccd745",
+  "incident_summary": "Stream worker replicas terminating repeatedly due to memory limit exhaustion following Helm values change. (component: stream-worker, outcome: incident)",
+  "failure_class": "infrastructure_config",
+  "severity": "high",
+  "outcome": "incident",
+  "root_cause": "Infrastructure or runtime configuration change on stream-worker: Worker process terminated with exit code 137 (OOMKilled) after memory pressure warning during window buffer aggregation.",
+  "confidence": 70,
+  "confidence_band": "medium",
+  "confidence_justification": [
+    "6 supporting record(s); mean evidence-strength rating 0.78.",
+    "1 independent source cluster(s) corroborate the claim.",
+    "Evidence consistency is 100%; 0 contradictory record(s).",
+    "Synthetic bundle evidence caps confidence at 70; live telemetry corroboration is absent."
+  ],
+  "affected_components": [
+    "stream-worker",
+    "kafka-events"
+  ],
+  "incident_timeline": [
+    {
+      "timestamp": "2026-12-19T11:46:00Z",
+      "source": "history",
+      "type": "change_history",
+      "resource": "stream-worker",
+      "summary": "Helm chart release r-204 updated runtime resources shortly before first OOM termination.",
+      "evidence_id": "ev-3563f6283a"
+    },
+    {
+      "timestamp": "2026-12-19T11:46:00Z",
+      "source": "repository_artifact",
+      "type": "configuration_snapshot",
+      "resource": "stream-worker",
+      "summary": "Memory limit was lowered from 1024Mi to 256Mi in release r-204.",
+      "evidence_id": "ev-2ae82b4405"
+    },
+    {
+      "timestamp": "2026-12-19T11:48:00Z",
+      "source": "config",
+      "type": "configuration_snapshot",
+      "resource": "stream-worker",
+      "summary": "Worker memory limit reduced to 256Mi compared with 1024Mi in prior revision.",
+      "evidence_id": "ev-a1cec14621"
+    },
+    {
+      "timestamp": "2026-12-19T11:48:00Z",
+      "source": "dependency",
+      "type": "service_map",
+      "resource": "kafka-events",
+      "summary": "stream-worker consumes partitioned events from kafka-events",
+      "evidence_id": "ev-f13d920678"
+    },
+    {
+      "timestamp": "2026-12-19T11:50:00Z",
+      "source": "metrics",
+      "type": "metric",
+      "resource": "stream-worker",
+      "summary": "Memory usage hit hard limit 256MiB (historical steady working set 412MiB) triggering OOM kill.",
+      "evidence_id": "ev-c189787530"
+    },
+    {
+      "timestamp": "2026-12-19T11:52:00Z",
+      "source": "logs",
+      "type": "application_log",
+      "resource": "stream-worker",
+      "summary": "Worker process terminated with exit code 137 (OOMKilled) after memory pressure warning during window buffer aggregation.",
+      "evidence_id": "ev-653d0b3b61"
+    }
+  ],
+  "dependency_and_blast_radius": {
+    "nodes": [
+      {
+        "id": "stream-worker",
+        "label": "stream-worker",
+        "affected": true,
+        "role": "primary"
+      },
+      {
+        "id": "kafka-events",
+        "label": "kafka-events",
+        "affected": false,
+        "role": "upstream",
+        "relationship_evidence_id": "ev-f13d920678"
+      }
+    ],
+    "edges": [
+      {
+        "source": "kafka-events",
+        "target": "stream-worker",
+        "label": "upstream stream",
+        "evidence_id": "ev-f13d920678"
+      }
+    ],
+    "upstream": [
+      "kafka-events"
+    ],
+    "downstream": [],
+    "blast_radius": "1 upstream dependency(ies)"
+  },
+  "evidence": [
+    {
+      "evidence_id": "ev-653d0b3b61",
+      "source_name": "logs",
+      "source_type": "application_log",
+      "resource_ref": "stream-worker",
+      "event_timestamp": "2026-12-19T11:52:00Z",
+      "retrieved_at": "2026-12-26T14:34:27.082882Z",
+      "excerpt": "Worker process terminated with exit code 137 (OOMKilled) after memory pressure warning during window buffer aggregation.",
+      "content_hash": "8a457046d7bf5bd7da8a50ca193a01fe1f630a1482d7c6516681e63ae9564c53",
+      "source_reference": null,
+      "redaction_status": "checked",
+      "simulated": true,
+      "prompt_injection_detected": false,
+      "stage": "telemetry"
+    },
+    {
+      "evidence_id": "ev-c189787530",
+      "source_name": "metrics",
+      "source_type": "metric",
+      "resource_ref": "stream-worker",
+      "event_timestamp": "2026-12-19T11:50:00Z",
+      "retrieved_at": "2026-12-26T14:34:27.082936Z",
+      "excerpt": {
+        "summary": "Memory usage hit hard limit 256MiB (historical steady working set 412MiB) triggering OOM kill.",
+        "name": "container_memory_working_set_mb",
+        "value": 256,
+        "baseline": 412,
+        "unit": "MiB"
+      },
+      "content_hash": "80e49acb3f7dc6cb5262b37d0cf69477b9fbf4d36d0bf0996b60d416993495e2",
+      "source_reference": null,
+      "redaction_status": "checked",
+      "simulated": true,
+      "prompt_injection_detected": false,
+      "stage": "telemetry"
+    },
+    {
+      "evidence_id": "ev-a1cec14621",
+      "source_name": "config",
+      "source_type": "configuration_snapshot",
+      "resource_ref": "stream-worker",
+      "event_timestamp": "2026-12-19T11:48:00Z",
+      "retrieved_at": "2026-12-26T14:34:27.083552Z",
+      "excerpt": "Worker memory limit reduced to 256Mi compared with 1024Mi in prior revision.",
+      "content_hash": "f12a47bd977e30ca4b6c118d0cfdd007fb4557ce2286ac5a8566edff0fde6195",
+      "source_reference": null,
+      "redaction_status": "checked",
+      "simulated": true,
+      "prompt_injection_detected": false,
+      "stage": "artifacts"
+    },
+    {
+      "evidence_id": "ev-3563f6283a",
+      "source_name": "history",
+      "source_type": "change_history",
+      "resource_ref": "stream-worker",
+      "event_timestamp": "2026-12-19T11:46:00Z",
+      "retrieved_at": "2026-12-26T14:34:27.083583Z",
+      "excerpt": "Helm chart release r-204 updated runtime resources shortly before first OOM termination.",
+      "content_hash": "0be7bac74b882b9b74e23a94e804f2b1ae95e5d30925b7fe233f99c1bb77f969",
+      "source_reference": null,
+      "redaction_status": "checked",
+      "simulated": true,
+      "prompt_injection_detected": false,
+      "stage": "artifacts"
+    },
+    {
+      "evidence_id": "ev-f13d920678",
+      "source_name": "dependency",
+      "source_type": "service_map",
+      "resource_ref": "kafka-events",
+      "event_timestamp": "2026-12-19T11:48:00Z",
+      "retrieved_at": "2026-12-26T14:34:27.083626Z",
+      "excerpt": {
+        "summary": "stream-worker consumes partitioned events from kafka-events",
+        "source": "kafka-events",
+        "target": "stream-worker",
+        "relationship": "upstream stream"
+      },
+      "content_hash": "eef1dc63405570aa6aaf9b57985f5c863d6a473710de66f89acb6c356a1a0c0c",
+      "source_reference": null,
+      "redaction_status": "checked",
+      "simulated": true,
+      "prompt_injection_detected": false,
+      "stage": "artifacts"
+    },
+    {
+      "evidence_id": "ev-2ae82b4405",
+      "source_name": "repository_artifact",
+      "source_type": "configuration_snapshot",
+      "resource_ref": "stream-worker",
+      "event_timestamp": "2026-12-19T11:46:00Z",
+      "retrieved_at": "2026-12-26T14:34:27.083714Z",
+      "excerpt": {
+        "summary": "Memory limit was lowered from 1024Mi to 256Mi in release r-204.",
+        "path": "deploy/helm/stream-worker/values.yaml",
+        "artifact_type": "configuration_snapshot",
+        "current_snippet": "resources:\n  requests:\n    memory: 256Mi\n  limits:\n    memory: 256Mi",
+        "previous_snippet": "resources:\n  requests:\n    memory: 512Mi\n  limits:\n    memory: 1024Mi",
+        "commit_sha": null
+      },
+      "content_hash": "c4648da7bf34a126105a1cedb5592ded9ec24a1ef4bdad6437dc27138dde2196",
+      "source_reference": "deploy/helm/stream-worker/values.yaml",
+      "redaction_status": "checked",
+      "simulated": true,
+      "prompt_injection_detected": false,
+      "stage": "artifacts"
+    }
+  ],
+  "hypotheses": [
+    {
+      "hypothesis_id": "hyp-1",
+      "statement": "Infrastructure or runtime configuration change affecting stream-worker",
+      "failure_domain": "infrastructure_config",
+      "status": "supported",
+      "supporting_evidence_ids": [
+        "ev-653d0b3b61",
+        "ev-c189787530",
+        "ev-a1cec14621",
+        "ev-3563f6283a",
+        "ev-2ae82b4405"
+      ],
+      "contradicting_evidence_ids": [],
+      "rationale": "Supported by 5 domain-aligned record(s) (domain score 34.2).",
+      "confidence_impact": "Primary supported root-cause hypothesis"
+    },
+    {
+      "hypothesis_id": "hyp-2",
+      "statement": "Transient telemetry spike or false alarm without sustained service degradation",
+      "failure_domain": "unknown",
+      "status": "rejected",
+      "supporting_evidence_ids": [],
+      "contradicting_evidence_ids": [
+        "ev-653d0b3b61"
+      ],
+      "rationale": "Rejected: 1 corroborated error/anomaly record(s) contradict a transient false alarm.",
+      "confidence_impact": "Rejected by error evidence"
+    }
+  ],
+  "missing_evidence_and_limitations": [
+    "Live external monitoring connector corroboration (GitHub/GCP/Instana/Prometheus) not configured."
+  ],
+  "recommended_remediation": {
+    "recommendation_id": "rem-a4332a8e",
+    "action": "Restore memory limit (e.g., 1024Mi or >= 640Mi above 412Mi observed working set) in deploy/helm/stream-worker/values.yaml.",
+    "affected_files_or_services": [
+      "stream-worker",
+      "deploy/helm/stream-worker/values.yaml"
+    ],
+    "current_observed_state": "resources:\n  requests:\n    memory: 256Mi\n  limits:\n    memory: 256Mi",
+    "proposed_state": "resources:\n  requests:\n    memory: 512Mi\n  limits:\n    memory: 1024Mi",
+    "proposed_changes": [
+      {
+        "target": "deploy/helm/stream-worker/values.yaml",
+        "change_type": "resource_limit_restore",
+        "current_state": "resources:\n  requests:\n    memory: 256Mi\n  limits:\n    memory: 256Mi",
+        "proposed_state": "resources:\n  requests:\n    memory: 512Mi\n  limits:\n    memory: 1024Mi",
+        "patch_preview": "--- a/deploy/helm/stream-worker/values.yaml\n+++ b/deploy/helm/stream-worker/values.yaml\n@@ -1,5 +1,5 @@\n resources:\n   requests:\n-    memory: 256Mi\n+    memory: 512Mi\n   limits:\n-    memory: 256Mi\n+    memory: 1024Mi"
+      }
+    ],
+    "proposed_patch": "--- a/deploy/helm/stream-worker/values.yaml\n+++ b/deploy/helm/stream-worker/values.yaml\n@@ -1,5 +1,5 @@\n resources:\n   requests:\n-    memory: 256Mi\n+    memory: 512Mi\n   limits:\n-    memory: 256Mi\n+    memory: 1024Mi",
+    "justification": "Pod OOMKilled (exit 137) started immediately after memory limit was lowered to 256Mi below 412Mi steady working set.",
+    "minimal_remediation_rationale": "Reverts only the Pod memory limit parameter without modifying application code or cluster topology.",
+    "alternative_options": [
+      "Set memory limit to 768Mi if cluster node headroom is constrained.",
+      "Roll back Helm release r-204 to the previous revision."
+    ],
+    "execution_allowed": false
+  },
+  "risk_assessment": {
+    "risk_level": "Medium",
+    "probability": "Low-to-Medium (15\u201330% heuristic estimate \u2014 uncalibrated)",
+    "probability_rationale": "Derived qualitatively from confidence=70/100, 0 contradiction(s), and 2 connected component(s). Not calibrated against historical remediation outcomes.",
+    "operational_impact": [
+      "Primary affected service: stream-worker.",
+      "Blast radius scope: 1 upstream dependency(ies).",
+      "Recommended change target(s): stream-worker, deploy/helm/stream-worker/values.yaml."
+    ],
+    "affected_services_and_dependencies": [
+      "kafka-events",
+      "stream-worker"
+    ],
+    "possible_downtime": "Brief rolling restart window possible if runtime config/code reload is applied by operator; exact duration unavailable without deployment orchestration telemetry.",
+    "data_loss_or_integrity_risks": "Low direct data-loss risk; verify in-flight request draining during any operator restart.",
+    "security_implications": "No credential elevation proposed; maintain existing secret redaction and least-privilege access.",
+    "business_impact": [
+      "Unavailable from technical telemetry \u2014 confirm business criticality, SLA penalty, and user exposure with service owner."
+    ],
+    "assumptions": [
+      "Remediation will be reviewed and manually executed by an authorized engineer outside TraceRoot AI.",
+      "Staging/canary verification will precede production rollout where applicable.",
+      "Diagnosis relied partially or wholly on bundle/demo telemetry without live production confirmation."
+    ],
+    "unavailable_information": [
+      "Live external monitoring connector corroboration (GitHub/GCP/Instana/Prometheus) not configured.",
+      "Business revenue/SLA impact figures are unavailable in bundle telemetry."
+    ]
+  },
+  "validation_plan": [
+    "Capture read-only snapshot of current configuration/version for stream-worker, deploy/helm/stream-worker/values.yaml.",
+    "Verify read-only baseline metrics and error logs for stream-worker immediately prior to change.",
+    "Verify stream-worker readiness and liveness health endpoints return HTTP 200 OK.",
+    "Error rate (HTTP 4xx/5xx or failed job count)",
+    "Error rate returns within 2x baseline for >= 15 consecutive minutes."
+  ],
+  "validation_details": {
+    "pre_remediation_checks": [
+      "Capture read-only snapshot of current configuration/version for stream-worker, deploy/helm/stream-worker/values.yaml.",
+      "Verify read-only baseline metrics and error logs for stream-worker immediately prior to change."
+    ],
+    "expected_result": "stream-worker error rate returns to baseline and normal processing resumes without regressions.",
+    "test_cases": [
+      "Run staging/dry-run validation of proposed change for infrastructure config before production apply.",
+      "Verify edge cases (null fields / rate-limit headers / schema compatibility / memory headroom)."
+    ],
+    "health_checks": [
+      "Verify stream-worker readiness and liveness health endpoints return HTTP 200 OK.",
+      "Confirm downstream dependent services report healthy intake."
+    ],
+    "metrics_to_monitor": [
+      "Error rate (HTTP 4xx/5xx or failed job count)",
+      "Throughput / successful records per minute",
+      "p95 latency and resource utilization (memory/connections)"
+    ],
+    "log_conditions_to_verify": [
+      "Absence of recurring timeout / 403 / 429 / 503 / OOMKilled / compilation errors in service logs.",
+      "Clean completion of next scheduled or test execution cycle."
+    ],
+    "acceptance_criteria": [
+      "Error rate returns within 2x baseline for >= 15 consecutive minutes.",
+      "Zero new data-quality or schema contract rejections."
+    ],
+    "post_remediation_verification_steps": [
+      "Observe stream-worker metrics and logs for 15\u201330 minutes after human-applied change.",
+      "Confirm downstream consumers clear any accumulated backlog cleanly."
+    ]
+  },
+  "rollback_plan": [
+    "Trigger: Error rate on stream-worker increases or fails to recover within 10 minutes of change.",
+    "Trigger: New regressions appear in downstream consumers or resource exhaustion recurs.",
+    "Restore: resources:\n  requests:\n    memory: 512Mi\n  limits:\n    memory: 1024Mi",
+    "Restore previous configuration or code revision for stream-worker, deploy/helm/stream-worker/values.yaml.",
+    "Perform controlled reload/rollout if required by deployment target."
+  ],
+  "rollback_details": {
+    "trigger_conditions": [
+      "Error rate on stream-worker increases or fails to recover within 10 minutes of change.",
+      "New regressions appear in downstream consumers or resource exhaustion recurs."
+    ],
+    "previous_version_or_config": "resources:\n  requests:\n    memory: 512Mi\n  limits:\n    memory: 1024Mi",
+    "rollback_steps": [
+      "Restore previous configuration or code revision for stream-worker, deploy/helm/stream-worker/values.yaml.",
+      "Perform controlled reload/rollout if required by deployment target.",
+      "Pause replay/backfill tasks until baseline stability is confirmed."
+    ],
+    "rollback_risks": [
+      "Reverting may re-expose the original failure mode until an alternate fix is prepared.",
+      "Partial batches processed during the change window may require idempotency checks."
+    ],
+    "post_rollback_validation": [
+      "Verify stream-worker returns to pre-change state with no new failure modes.",
+      "Monitor health checks, logs, and queue depth for 15 minutes."
+    ]
+  },
+  "execution_status": "NOT_EXECUTED",
+  "approval": {
+    "status": "PENDING",
+    "reviewer": null,
+    "reviewer_role": null,
+    "timestamp": null,
+    "comments": null
+  },
+  "approval_history": []
+}

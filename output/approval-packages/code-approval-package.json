@@ -1,0 +1,366 @@
+{
+  "package_version": "2.0.0",
+  "generated_at": "2026-12-26T14:34:27.130011Z",
+  "incident_id": "inc-9a2bbbff",
+  "incident_summary": "HTTP 500 error spike in event-api caused by unhandled NoneType conversion after commit f4b82e1. (component: event-api, outcome: incident)",
+  "failure_class": "application_code",
+  "severity": "high",
+  "outcome": "incident",
+  "root_cause": "Application-code defect on event-api: Unhandled exception in src/handlers/ingest.py:48: TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'",
+  "confidence": 70,
+  "confidence_band": "medium",
+  "confidence_justification": [
+    "5 supporting record(s); mean evidence-strength rating 0.78.",
+    "1 independent source cluster(s) corroborate the claim.",
+    "Evidence consistency is 100%; 0 contradictory record(s).",
+    "Synthetic bundle evidence caps confidence at 70; live telemetry corroboration is absent."
+  ],
+  "affected_components": [
+    "event-api",
+    "api-gateway"
+  ],
+  "incident_timeline": [
+    {
+      "timestamp": "2026-12-19T11:46:00Z",
+      "source": "history",
+      "type": "git_history",
+      "resource": "event-api",
+      "summary": "Code revision f4b82e1 ('parse optional retry_limit') was deployed at 11:46Z shortly before first observed exception at 11:50Z.",
+      "evidence_id": "ev-efe91e1fe1"
+    },
+    {
+      "timestamp": "2026-12-19T11:46:00Z",
+      "source": "repository_artifact",
+      "type": "code_snippet",
+      "resource": "event-api",
+      "summary": "Line 48 casts payload.get('retry_limit') directly with int() without handling None.",
+      "evidence_id": "ev-064f6606d0"
+    },
+    {
+      "timestamp": "2026-12-19T11:50:00Z",
+      "source": "logs",
+      "type": "application_log",
+      "resource": "event-api",
+      "summary": "Unhandled exception in src/handlers/ingest.py:48: TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'",
+      "evidence_id": "ev-849ea6392f"
+    },
+    {
+      "timestamp": "2026-12-19T11:50:00Z",
+      "source": "dependency",
+      "type": "service_map",
+      "resource": "api-gateway",
+      "summary": "api-gateway routes /v1/events POST traffic to event-api",
+      "evidence_id": "ev-52b28327d0"
+    },
+    {
+      "timestamp": "2026-12-19T11:56:00Z",
+      "source": "metrics",
+      "type": "metric",
+      "resource": "event-api",
+      "summary": "Error rate jumped from 0.1% to 14.2% after revision f4b82e1 while request volume stayed steady at 420 rps.",
+      "evidence_id": "ev-ed5c9fd9a6"
+    }
+  ],
+  "dependency_and_blast_radius": {
+    "nodes": [
+      {
+        "id": "event-api",
+        "label": "event-api",
+        "affected": true,
+        "role": "primary"
+      },
+      {
+        "id": "api-gateway",
+        "label": "api-gateway",
+        "affected": false,
+        "role": "upstream",
+        "relationship_evidence_id": "ev-52b28327d0"
+      }
+    ],
+    "edges": [
+      {
+        "source": "api-gateway",
+        "target": "event-api",
+        "label": "upstream ingress",
+        "evidence_id": "ev-52b28327d0"
+      }
+    ],
+    "upstream": [
+      "api-gateway"
+    ],
+    "downstream": [],
+    "blast_radius": "1 upstream dependency(ies)"
+  },
+  "evidence": [
+    {
+      "evidence_id": "ev-849ea6392f",
+      "source_name": "logs",
+      "source_type": "application_log",
+      "resource_ref": "event-api",
+      "event_timestamp": "2026-12-19T11:50:00Z",
+      "retrieved_at": "2026-12-26T14:34:27.127958Z",
+      "excerpt": "Unhandled exception in src/handlers/ingest.py:48: TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'",
+      "content_hash": "09792aed657aed3bc77a15fa4624a181710ee62f90545792731e01054615c8f0",
+      "source_reference": null,
+      "redaction_status": "checked",
+      "simulated": true,
+      "prompt_injection_detected": false,
+      "stage": "telemetry"
+    },
+    {
+      "evidence_id": "ev-ed5c9fd9a6",
+      "source_name": "metrics",
+      "source_type": "metric",
+      "resource_ref": "event-api",
+      "event_timestamp": "2026-12-19T11:56:00Z",
+      "retrieved_at": "2026-12-26T14:34:27.128011Z",
+      "excerpt": {
+        "summary": "Error rate jumped from 0.1% to 14.2% after revision f4b82e1 while request volume stayed steady at 420 rps.",
+        "name": "http_500_rate",
+        "value": 14.2,
+        "baseline": 0.1,
+        "unit": "%"
+      },
+      "content_hash": "3a1984e6dbf12e7ebbacf921eab3a9d70b3d78b57972e0007c24f2dc8f8143b6",
+      "source_reference": null,
+      "redaction_status": "checked",
+      "simulated": true,
+      "prompt_injection_detected": false,
+      "stage": "telemetry"
+    },
+    {
+      "evidence_id": "ev-efe91e1fe1",
+      "source_name": "history",
+      "source_type": "git_history",
+      "resource_ref": "event-api",
+      "event_timestamp": "2026-12-19T11:46:00Z",
+      "retrieved_at": "2026-12-26T14:34:27.128647Z",
+      "excerpt": "Code revision f4b82e1 ('parse optional retry_limit') was deployed at 11:46Z shortly before first observed exception at 11:50Z.",
+      "content_hash": "4d59dd23000b458b772cf285dfaaac0d92ba1367702d74baf0348787ee61bad3",
+      "source_reference": null,
+      "redaction_status": "checked",
+      "simulated": true,
+      "prompt_injection_detected": false,
+      "stage": "artifacts"
+    },
+    {
+      "evidence_id": "ev-52b28327d0",
+      "source_name": "dependency",
+      "source_type": "service_map",
+      "resource_ref": "api-gateway",
+      "event_timestamp": "2026-12-19T11:50:00Z",
+      "retrieved_at": "2026-12-26T14:34:27.128693Z",
+      "excerpt": {
+        "summary": "api-gateway routes /v1/events POST traffic to event-api",
+        "source": "api-gateway",
+        "target": "event-api",
+        "relationship": "upstream ingress"
+      },
+      "content_hash": "af1b255cad8264d9dc2ef553fa29f432b1149cdae0be414e0fbc871595efd1ea",
+      "source_reference": null,
+      "redaction_status": "checked",
+      "simulated": true,
+      "prompt_injection_detected": false,
+      "stage": "artifacts"
+    },
+    {
+      "evidence_id": "ev-064f6606d0",
+      "source_name": "repository_artifact",
+      "source_type": "code_snippet",
+      "resource_ref": "event-api",
+      "event_timestamp": "2026-12-19T11:46:00Z",
+      "retrieved_at": "2026-12-26T14:34:27.128788Z",
+      "excerpt": {
+        "summary": "Line 48 casts payload.get('retry_limit') directly with int() without handling None.",
+        "path": "src/handlers/ingest.py",
+        "artifact_type": "code_snippet",
+        "current_snippet": "def parse_event(payload: dict) -> int:\n    return int(payload.get(\"retry_limit\"))",
+        "previous_snippet": "def parse_event(payload: dict) -> int:\n    return int(payload.get(\"retry_limit\") or 3)",
+        "commit_sha": "f4b82e1"
+      },
+      "content_hash": "b87dc1411b138063f07a2b98801c5434d90ea9f23f67172ce912b5056f68bb02",
+      "source_reference": "src/handlers/ingest.py",
+      "redaction_status": "checked",
+      "simulated": true,
+      "prompt_injection_detected": false,
+      "stage": "artifacts"
+    }
+  ],
+  "hypotheses": [
+    {
+      "hypothesis_id": "hyp-1",
+      "statement": "Application-code defect affecting event-api",
+      "failure_domain": "application_code",
+      "status": "supported",
+      "supporting_evidence_ids": [
+        "ev-849ea6392f",
+        "ev-efe91e1fe1",
+        "ev-064f6606d0"
+      ],
+      "contradicting_evidence_ids": [],
+      "rationale": "Supported by 3 domain-aligned record(s) (domain score 22.8).",
+      "confidence_impact": "Primary supported root-cause hypothesis"
+    },
+    {
+      "hypothesis_id": "hyp-2",
+      "statement": "Transient telemetry spike or false alarm without sustained service degradation",
+      "failure_domain": "unknown",
+      "status": "rejected",
+      "supporting_evidence_ids": [],
+      "contradicting_evidence_ids": [
+        "ev-849ea6392f",
+        "ev-ed5c9fd9a6",
+        "ev-efe91e1fe1"
+      ],
+      "rationale": "Rejected: 3 corroborated error/anomaly record(s) contradict a transient false alarm.",
+      "confidence_impact": "Rejected by error evidence"
+    },
+    {
+      "hypothesis_id": "hyp-3",
+      "statement": "Recent runtime configuration or infrastructure resource modification",
+      "failure_domain": "infrastructure_config",
+      "status": "rejected",
+      "supporting_evidence_ids": [],
+      "contradicting_evidence_ids": [
+        "ev-849ea6392f",
+        "ev-ed5c9fd9a6"
+      ],
+      "rationale": "Rejected: retrieved logs, metrics, and change artifacts do not implicate this failure domain.",
+      "confidence_impact": "Low alignment with retrieved evidence"
+    }
+  ],
+  "missing_evidence_and_limitations": [
+    "Live external monitoring connector corroboration (GitHub/GCP/Instana/Prometheus) not configured."
+  ],
+  "recommended_remediation": {
+    "recommendation_id": "rem-5b5c108b",
+    "action": "Guard None payload values in src/handlers/ingest.py (or roll back revision f4b82e1) so missing retry_limit defaults safely.",
+    "affected_files_or_services": [
+      "event-api",
+      "src/handlers/ingest.py"
+    ],
+    "current_observed_state": "def parse_event(payload: dict) -> int:\n    return int(payload.get(\"retry_limit\"))",
+    "proposed_state": "def parse_event(payload: dict) -> int:\n    return int(payload.get(\"retry_limit\") or 3)",
+    "proposed_changes": [
+      {
+        "target": "src/handlers/ingest.py",
+        "change_type": "code_patch_review",
+        "current_state": "def parse_event(payload: dict) -> int:\n    return int(payload.get(\"retry_limit\"))",
+        "proposed_state": "def parse_event(payload: dict) -> int:\n    return int(payload.get(\"retry_limit\") or 3)",
+        "patch_preview": "--- a/src/handlers/ingest.py\n+++ b/src/handlers/ingest.py\n@@ -1,2 +1,2 @@\n def parse_event(payload: dict) -> int:\n-    return int(payload.get(\"retry_limit\"))\n+    return int(payload.get(\"retry_limit\") or 3)"
+      }
+    ],
+    "proposed_patch": "--- a/src/handlers/ingest.py\n+++ b/src/handlers/ingest.py\n@@ -1,2 +1,2 @@\n def parse_event(payload: dict) -> int:\n-    return int(payload.get(\"retry_limit\"))\n+    return int(payload.get(\"retry_limit\") or 3)",
+    "justification": "Application logs pinpoint TypeError on NoneType at parse_event right after revision f4b82e1.",
+    "minimal_remediation_rationale": "Single-line null guard resolves the unhandled exception without modifying API contract or downstream consumers.",
+    "alternative_options": [
+      "Roll back deployment f4b82e1 immediately and re-verify in staging.",
+      "Add Pydantic request schema validation returning HTTP 400 for malformed payloads."
+    ],
+    "execution_allowed": false
+  },
+  "risk_assessment": {
+    "risk_level": "Medium",
+    "probability": "Low-to-Medium (15\u201330% heuristic estimate \u2014 uncalibrated)",
+    "probability_rationale": "Derived qualitatively from confidence=70/100, 0 contradiction(s), and 2 connected component(s). Not calibrated against historical remediation outcomes.",
+    "operational_impact": [
+      "Primary affected service: event-api.",
+      "Blast radius scope: 1 upstream dependency(ies).",
+      "Recommended change target(s): event-api, src/handlers/ingest.py."
+    ],
+    "affected_services_and_dependencies": [
+      "api-gateway",
+      "event-api"
+    ],
+    "possible_downtime": "Brief rolling restart window possible if runtime config/code reload is applied by operator; exact duration unavailable without deployment orchestration telemetry.",
+    "data_loss_or_integrity_risks": "Low direct data-loss risk; verify in-flight request draining during any operator restart.",
+    "security_implications": "No credential elevation proposed; maintain existing secret redaction and least-privilege access.",
+    "business_impact": [
+      "Unavailable from technical telemetry \u2014 confirm business criticality, SLA penalty, and user exposure with service owner."
+    ],
+    "assumptions": [
+      "Remediation will be reviewed and manually executed by an authorized engineer outside TraceRoot AI.",
+      "Staging/canary verification will precede production rollout where applicable.",
+      "Diagnosis relied partially or wholly on bundle/demo telemetry without live production confirmation."
+    ],
+    "unavailable_information": [
+      "Live external monitoring connector corroboration (GitHub/GCP/Instana/Prometheus) not configured.",
+      "Business revenue/SLA impact figures are unavailable in bundle telemetry."
+    ]
+  },
+  "validation_plan": [
+    "Capture read-only snapshot of current configuration/version for event-api, src/handlers/ingest.py.",
+    "Verify read-only baseline metrics and error logs for event-api immediately prior to change.",
+    "Verify event-api readiness and liveness health endpoints return HTTP 200 OK.",
+    "Error rate (HTTP 4xx/5xx or failed job count)",
+    "Error rate returns within 2x baseline for >= 15 consecutive minutes."
+  ],
+  "validation_details": {
+    "pre_remediation_checks": [
+      "Capture read-only snapshot of current configuration/version for event-api, src/handlers/ingest.py.",
+      "Verify read-only baseline metrics and error logs for event-api immediately prior to change."
+    ],
+    "expected_result": "event-api error rate returns to baseline and normal processing resumes without regressions.",
+    "test_cases": [
+      "Run staging/dry-run validation of proposed change for application code before production apply.",
+      "Verify edge cases (null fields / rate-limit headers / schema compatibility / memory headroom)."
+    ],
+    "health_checks": [
+      "Verify event-api readiness and liveness health endpoints return HTTP 200 OK.",
+      "Confirm downstream dependent services report healthy intake."
+    ],
+    "metrics_to_monitor": [
+      "Error rate (HTTP 4xx/5xx or failed job count)",
+      "Throughput / successful records per minute",
+      "p95 latency and resource utilization (memory/connections)"
+    ],
+    "log_conditions_to_verify": [
+      "Absence of recurring timeout / 403 / 429 / 503 / OOMKilled / compilation errors in service logs.",
+      "Clean completion of next scheduled or test execution cycle."
+    ],
+    "acceptance_criteria": [
+      "Error rate returns within 2x baseline for >= 15 consecutive minutes.",
+      "Zero new data-quality or schema contract rejections."
+    ],
+    "post_remediation_verification_steps": [
+      "Observe event-api metrics and logs for 15\u201330 minutes after human-applied change.",
+      "Confirm downstream consumers clear any accumulated backlog cleanly."
+    ]
+  },
+  "rollback_plan": [
+    "Trigger: Error rate on event-api increases or fails to recover within 10 minutes of change.",
+    "Trigger: New regressions appear in downstream consumers or resource exhaustion recurs.",
+    "Restore: def parse_event(payload: dict) -> int:\n    return int(payload.get(\"retry_limit\") or 3)",
+    "Restore previous configuration or code revision for event-api, src/handlers/ingest.py.",
+    "Perform controlled reload/rollout if required by deployment target."
+  ],
+  "rollback_details": {
+    "trigger_conditions": [
+      "Error rate on event-api increases or fails to recover within 10 minutes of change.",
+      "New regressions appear in downstream consumers or resource exhaustion recurs."
+    ],
+    "previous_version_or_config": "def parse_event(payload: dict) -> int:\n    return int(payload.get(\"retry_limit\") or 3)",
+    "rollback_steps": [
+      "Restore previous configuration or code revision for event-api, src/handlers/ingest.py.",
+      "Perform controlled reload/rollout if required by deployment target.",
+      "Pause replay/backfill tasks until baseline stability is confirmed."
+    ],
+    "rollback_risks": [
+      "Reverting may re-expose the original failure mode until an alternate fix is prepared.",
+      "Partial batches processed during the change window may require idempotency checks."
+    ],
+    "post_rollback_validation": [
+      "Verify event-api returns to pre-change state with no new failure modes.",
+      "Monitor health checks, logs, and queue depth for 15 minutes."
+    ]
+  },
+  "execution_status": "NOT_EXECUTED",
+  "approval": {
+    "status": "PENDING",
+    "reviewer": null,
+    "reviewer_role": null,
+    "timestamp": null,
+    "comments": null
+  },
+  "approval_history": []
+}

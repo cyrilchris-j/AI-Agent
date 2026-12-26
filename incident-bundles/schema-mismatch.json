@@ -1,0 +1,98 @@
+{
+  "incident_id": null,
+  "title": "Customer events contract validation rejected incoming batch",
+  "service": "customer-events",
+  "component": "customer-events",
+  "environment": "staging",
+  "observed_at": "2026-12-19T12:00:00Z",
+  "time_window": {
+    "start": "2026-12-19T11:42:00Z",
+    "end": "2026-12-19T12:00:00Z"
+  },
+  "description": "Incoming customer event payloads failed strict contract validation at ingestion gateway.",
+  "symptoms": [
+    "Schema compatibility check rejected 100% of batches since 11:48Z",
+    "Dead-letter queue growth on customer-events"
+  ],
+  "alerts": [
+    {
+      "alert_id": "al-sch-201",
+      "fingerprint": "customer-events:schema_rejected",
+      "name": "Schema registry validation failures",
+      "component": "customer-events",
+      "metric": "schema_validation_errors",
+      "severity_hint": "high",
+      "timestamp": "2026-12-19T11:50:00Z",
+      "message": "1420 records routed to DLQ due to incompatible schema"
+    }
+  ],
+  "metrics": [
+    {
+      "name": "schema_validation_error_rate",
+      "resource": "customer-events",
+      "value": 100,
+      "baseline": 0,
+      "unit": "%",
+      "timestamp": "2026-12-19T11:54:00Z",
+      "summary": "Schema validation error rate spiked from 0% to 100% across incoming events."
+    }
+  ],
+  "logs": [
+    {
+      "source": "pipeline",
+      "type": "pipeline_log",
+      "level": "ERROR",
+      "resource": "customer-events",
+      "timestamp": "2026-12-19T11:52:00Z",
+      "excerpt": "Contract validation rejected batch_id=b-9921 at schema compatibility check: field customer_ref type mismatch."
+    }
+  ],
+  "events": [
+    {
+      "source": "schema",
+      "type": "schema_snapshot",
+      "resource": "customer-events",
+      "timestamp": "2026-12-19T11:48:00Z",
+      "excerpt": "Observed field customer_ref is STRING; published contract v3 expects INTEGER. New nullable field source_region is present."
+    },
+    {
+      "source": "history",
+      "type": "change_history",
+      "resource": "crm-producer",
+      "timestamp": "2026-12-19T11:45:00Z",
+      "excerpt": "Upstream crm-producer payload schema changed at 11:45Z shortly before first rejected batch at 11:48Z."
+    }
+  ],
+  "dependencies": [
+    {
+      "source": "crm-producer",
+      "target": "customer-events",
+      "relationship": "upstream event producer",
+      "timestamp": "2026-12-19T11:45:00Z",
+      "evidence": "crm-producer emits customer events consumed by customer-events"
+    },
+    {
+      "source": "customer-events",
+      "target": "analytics-mart",
+      "relationship": "downstream consumer",
+      "timestamp": "2026-12-19T11:48:00Z",
+      "evidence": "analytics-mart subscribes to validated customer-events topic"
+    }
+  ],
+  "artifacts": [
+    {
+      "artifact_type": "schema_snapshot",
+      "path": "contracts/customer_events_v3.json",
+      "resource": "customer-events",
+      "timestamp": "2026-12-19T11:48:00Z",
+      "summary": "Published contract v3 requires customer_ref: integer; incoming producer v3.1 emits customer_ref: string.",
+      "current_snippet": "{\"customer_ref\": \"string\", \"source_region\": \"string|null\"}",
+      "previous_snippet": "{\"customer_ref\": \"integer\"}"
+    }
+  ],
+  "business_context": {
+    "tier": "Tier-2 Customer Analytics",
+    "sla_target": "1h batch SLA",
+    "impact_note": "Customer segmentation mart missing latest CRM events; records preserved in DLQ."
+  }
+}

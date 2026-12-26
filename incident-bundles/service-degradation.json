@@ -1,0 +1,95 @@
+{
+  "incident_id": null,
+  "title": "Warehouse export degraded with elevated 503 storage errors",
+  "service": "warehouse-export",
+  "component": "warehouse-export",
+  "environment": "production",
+  "observed_at": "2026-12-19T12:00:00Z",
+  "time_window": {
+    "start": "2026-12-19T11:44:00Z",
+    "end": "2026-12-19T12:00:00Z"
+  },
+  "description": "Export jobs experiencing service degradation, 503 responses, and saturated storage connection pool.",
+  "symptoms": [
+    "HTTP 503 error ratio climbed to 38%",
+    "Export p95 latency degraded from 180ms to 3420ms"
+  ],
+  "alerts": [
+    {
+      "alert_id": "al-svc-401",
+      "fingerprint": "warehouse-export:availability_drop",
+      "name": "Service availability below SLO",
+      "component": "warehouse-export",
+      "metric": "availability_ratio",
+      "severity_hint": "high",
+      "timestamp": "2026-12-19T11:50:00Z",
+      "message": "warehouse-export availability dropped to 62% (SLO 99.5%)"
+    }
+  ],
+  "metrics": [
+    {
+      "name": "http_5xx_ratio",
+      "resource": "warehouse-export",
+      "value": 38.4,
+      "baseline": 0.2,
+      "unit": "%",
+      "timestamp": "2026-12-19T11:48:00Z",
+      "summary": "Request 5xx error ratio increased to 38.4% and service availability dropped below recent 99.8% baseline."
+    },
+    {
+      "name": "p95_latency_ms",
+      "resource": "warehouse-export",
+      "value": 3420,
+      "baseline": 180,
+      "unit": "ms",
+      "timestamp": "2026-12-19T11:51:00Z",
+      "summary": "Export request p95 latency spiked 19x while storage-service pool saturation reached 100% (48/48 active, 31 queued)."
+    }
+  ],
+  "logs": [
+    {
+      "source": "logging",
+      "type": "cloud_log",
+      "level": "ERROR",
+      "resource": "warehouse-export",
+      "timestamp": "2026-12-19T11:52:00Z",
+      "excerpt": "Requests to storage-service returned HTTP 503 Service Unavailable; connection pool exhausted (active=48/48, wait_queue=31)."
+    }
+  ],
+  "events": [
+    {
+      "source": "dependency",
+      "type": "service_map",
+      "resource": "storage-service",
+      "timestamp": "2026-12-19T11:56:00Z",
+      "excerpt": "warehouse-export depends directly on storage-service for snapshot object writes."
+    }
+  ],
+  "dependencies": [
+    {
+      "source": "storage-service",
+      "target": "warehouse-export",
+      "relationship": "upstream storage dependency",
+      "timestamp": "2026-12-19T11:56:00Z",
+      "evidence": "warehouse-export writes export chunks to storage-service"
+    },
+    {
+      "source": "warehouse-export",
+      "target": "bi-sync",
+      "relationship": "downstream consumer",
+      "timestamp": "2026-12-19T11:56:00Z",
+      "evidence": "bi-sync pulls completed snapshot manifests from warehouse-export"
+    }
+  ],
+  "artifacts": [
+    {
+      "artifact_type": "configuration_snapshot",
+      "path": "services/warehouse-export/pool.yaml",
+      "resource": "warehouse-export",
+      "timestamp": "2026-12-19T11:45:00Z",
+      "summary": "Client pool max_connections=48, acquire_timeout_ms=500, circuit_breaker=disabled.",
+      "current_snippet": "storage_client:\n  max_connections: 48\n  acquire_timeout_ms: 500\n  circuit_breaker_enabled: false",
+      "previous_snippet": null
+    }
+  ]
+}

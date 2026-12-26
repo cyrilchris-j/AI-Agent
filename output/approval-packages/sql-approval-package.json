@@ -1,0 +1,448 @@
+{
+  "package_version": "2.0.0",
+  "generated_at": "2026-12-26T14:34:27.036838Z",
+  "incident_id": "inc-883b1e54",
+  "incident_summary": "Scheduled SQL transformation run failed with grouping compilation error; downstream materialization blocked. (component: daily-transform, outcome: incident)",
+  "failure_class": "sql_transformation",
+  "severity": "high",
+  "outcome": "incident",
+  "root_cause": "SQL or transformation error on daily-transform: Compilation error in models/marts/daily_orders.sql: selected column o.region_code is not grouped or aggregated in GROUP BY.",
+  "confidence": 70,
+  "confidence_band": "medium",
+  "confidence_justification": [
+    "7 supporting record(s); mean evidence-strength rating 0.80.",
+    "1 independent source cluster(s) corroborate the claim.",
+    "Evidence consistency is 100%; 0 contradictory record(s).",
+    "Synthetic bundle evidence caps confidence at 70; live telemetry corroboration is absent."
+  ],
+  "affected_components": [
+    "daily-transform",
+    "orders-warehouse",
+    "revenue-dashboard"
+  ],
+  "incident_timeline": [
+    {
+      "timestamp": "2026-12-19T11:43:00Z",
+      "source": "change",
+      "type": "git_history",
+      "resource": "daily-transform",
+      "summary": "Git commit a91c4f2 modified models/marts/daily_orders.sql to add o.region_code to SELECT list shortly before failing run.",
+      "evidence_id": "ev-74703d3c80"
+    },
+    {
+      "timestamp": "2026-12-19T11:43:00Z",
+      "source": "repository_artifact",
+      "type": "sql_artifact",
+      "resource": "daily-transform",
+      "summary": "o.region_code was added to SELECT without adding it to GROUP BY order_date.",
+      "evidence_id": "ev-57237f60fa"
+    },
+    {
+      "timestamp": "2026-12-19T11:48:00Z",
+      "source": "query",
+      "type": "query_log",
+      "resource": "daily-transform",
+      "summary": "Compilation error in models/marts/daily_orders.sql: selected column o.region_code is not grouped or aggregated in GROUP BY.",
+      "evidence_id": "ev-5a3236679f"
+    },
+    {
+      "timestamp": "2026-12-19T11:48:00Z",
+      "source": "dependency",
+      "type": "service_map",
+      "resource": "orders-warehouse",
+      "summary": "daily-transform reads raw_orders from orders-warehouse",
+      "evidence_id": "ev-72ada15c53"
+    },
+    {
+      "timestamp": "2026-12-19T11:52:00Z",
+      "source": "metrics",
+      "type": "metric",
+      "resource": "daily-transform",
+      "summary": "Transformation job success ratio fell from 1.0 to 0.0.",
+      "evidence_id": "ev-c55a445d90"
+    },
+    {
+      "timestamp": "2026-12-19T11:52:00Z",
+      "source": "execution",
+      "type": "pipeline_run",
+      "resource": "daily-transform",
+      "summary": "Transform task failed; downstream materialization for revenue-dashboard did not start.",
+      "evidence_id": "ev-d6be2132e3"
+    },
+    {
+      "timestamp": "2026-12-19T11:52:00Z",
+      "source": "dependency",
+      "type": "service_map",
+      "resource": "daily-transform",
+      "summary": "revenue-dashboard queries materialized daily_orders mart",
+      "evidence_id": "ev-50827f0d35"
+    }
+  ],
+  "dependency_and_blast_radius": {
+    "nodes": [
+      {
+        "id": "daily-transform",
+        "label": "daily-transform",
+        "affected": true,
+        "role": "primary"
+      },
+      {
+        "id": "orders-warehouse",
+        "label": "orders-warehouse",
+        "affected": false,
+        "role": "upstream",
+        "relationship_evidence_id": "ev-72ada15c53"
+      },
+      {
+        "id": "revenue-dashboard",
+        "label": "revenue-dashboard",
+        "affected": false,
+        "role": "downstream",
+        "relationship_evidence_id": "ev-50827f0d35"
+      }
+    ],
+    "edges": [
+      {
+        "source": "orders-warehouse",
+        "target": "daily-transform",
+        "label": "upstream source table",
+        "evidence_id": "ev-72ada15c53"
+      },
+      {
+        "source": "daily-transform",
+        "target": "revenue-dashboard",
+        "label": "downstream mart",
+        "evidence_id": "ev-50827f0d35"
+      }
+    ],
+    "upstream": [
+      "orders-warehouse"
+    ],
+    "downstream": [
+      "revenue-dashboard"
+    ],
+    "blast_radius": "1 upstream dependency(ies); 1 downstream consumer(s)"
+  },
+  "evidence": [
+    {
+      "evidence_id": "ev-5a3236679f",
+      "source_name": "query",
+      "source_type": "query_log",
+      "resource_ref": "daily-transform",
+      "event_timestamp": "2026-12-19T11:48:00Z",
+      "retrieved_at": "2026-12-26T14:34:27.034700Z",
+      "excerpt": "Compilation error in models/marts/daily_orders.sql: selected column o.region_code is not grouped or aggregated in GROUP BY.",
+      "content_hash": "51953c94b2f051570b7fb100f7a8b0f00418b984db967fc85af148e94a1ff8d8",
+      "source_reference": null,
+      "redaction_status": "checked",
+      "simulated": true,
+      "prompt_injection_detected": false,
+      "stage": "telemetry"
+    },
+    {
+      "evidence_id": "ev-c55a445d90",
+      "source_name": "metrics",
+      "source_type": "metric",
+      "resource_ref": "daily-transform",
+      "event_timestamp": "2026-12-19T11:52:00Z",
+      "retrieved_at": "2026-12-26T14:34:27.034746Z",
+      "excerpt": {
+        "summary": "Transformation job success ratio fell from 1.0 to 0.0.",
+        "name": "transform_success_ratio",
+        "value": 0,
+        "baseline": 1,
+        "unit": "ratio"
+      },
+      "content_hash": "023f1049c2a011ecf78a53a263f88fd43a83a7f422e9aa42069524c2019a4877",
+      "source_reference": null,
+      "redaction_status": "checked",
+      "simulated": true,
+      "prompt_injection_detected": false,
+      "stage": "telemetry"
+    },
+    {
+      "evidence_id": "ev-d6be2132e3",
+      "source_name": "execution",
+      "source_type": "pipeline_run",
+      "resource_ref": "daily-transform",
+      "event_timestamp": "2026-12-19T11:52:00Z",
+      "retrieved_at": "2026-12-26T14:34:27.034776Z",
+      "excerpt": "Transform task failed; downstream materialization for revenue-dashboard did not start.",
+      "content_hash": "74a3837a1c073792185a7eb1e674d8922e1caf7fb46c21f82ba05f2693e1172b",
+      "source_reference": null,
+      "redaction_status": "checked",
+      "simulated": true,
+      "prompt_injection_detected": false,
+      "stage": "telemetry"
+    },
+    {
+      "evidence_id": "ev-74703d3c80",
+      "source_name": "change",
+      "source_type": "git_history",
+      "resource_ref": "daily-transform",
+      "event_timestamp": "2026-12-19T11:43:00Z",
+      "retrieved_at": "2026-12-26T14:34:27.035418Z",
+      "excerpt": "Git commit a91c4f2 modified models/marts/daily_orders.sql to add o.region_code to SELECT list shortly before failing run.",
+      "content_hash": "7df2926046d187913ea799fe8388614facbcb6913082d193e320c2ceba543030",
+      "source_reference": null,
+      "redaction_status": "checked",
+      "simulated": true,
+      "prompt_injection_detected": false,
+      "stage": "artifacts"
+    },
+    {
+      "evidence_id": "ev-72ada15c53",
+      "source_name": "dependency",
+      "source_type": "service_map",
+      "resource_ref": "orders-warehouse",
+      "event_timestamp": "2026-12-19T11:48:00Z",
+      "retrieved_at": "2026-12-26T14:34:27.035465Z",
+      "excerpt": {
+        "summary": "daily-transform reads raw_orders from orders-warehouse",
+        "source": "orders-warehouse",
+        "target": "daily-transform",
+        "relationship": "upstream source table"
+      },
+      "content_hash": "9ac8ce81e7abece1e56758cb2b5874b9dcc410a417357c97b0ea34709b6b9741",
+      "source_reference": null,
+      "redaction_status": "checked",
+      "simulated": true,
+      "prompt_injection_detected": false,
+      "stage": "artifacts"
+    },
+    {
+      "evidence_id": "ev-50827f0d35",
+      "source_name": "dependency",
+      "source_type": "service_map",
+      "resource_ref": "daily-transform",
+      "event_timestamp": "2026-12-19T11:52:00Z",
+      "retrieved_at": "2026-12-26T14:34:27.035508Z",
+      "excerpt": {
+        "summary": "revenue-dashboard queries materialized daily_orders mart",
+        "source": "daily-transform",
+        "target": "revenue-dashboard",
+        "relationship": "downstream mart"
+      },
+      "content_hash": "e57e834ef4ac5772ccda25c38fdf5cd13a16a20803fd65e2af8da8ec57ade5e2",
+      "source_reference": null,
+      "redaction_status": "checked",
+      "simulated": true,
+      "prompt_injection_detected": false,
+      "stage": "artifacts"
+    },
+    {
+      "evidence_id": "ev-57237f60fa",
+      "source_name": "repository_artifact",
+      "source_type": "sql_artifact",
+      "resource_ref": "daily-transform",
+      "event_timestamp": "2026-12-19T11:43:00Z",
+      "retrieved_at": "2026-12-26T14:34:27.035613Z",
+      "excerpt": {
+        "summary": "o.region_code was added to SELECT without adding it to GROUP BY order_date.",
+        "path": "models/marts/daily_orders.sql",
+        "artifact_type": "sql_artifact",
+        "current_snippet": "SELECT order_date, o.region_code, COUNT(*) AS order_count, SUM(amount) AS revenue\nFROM raw_orders o\nGROUP BY order_date;",
+        "previous_snippet": "SELECT order_date, COUNT(*) AS order_count, SUM(amount) AS revenue\nFROM raw_orders o\nGROUP BY order_date;",
+        "commit_sha": "a91c4f2"
+      },
+      "content_hash": "12a70e6401b4c2b94d247d808a891c26892cb24a673c73cd4a40969c9258bc46",
+      "source_reference": "models/marts/daily_orders.sql",
+      "redaction_status": "checked",
+      "simulated": true,
+      "prompt_injection_detected": false,
+      "stage": "artifacts"
+    }
+  ],
+  "hypotheses": [
+    {
+      "hypothesis_id": "hyp-1",
+      "statement": "SQL or transformation error affecting daily-transform",
+      "failure_domain": "sql_transformation",
+      "status": "supported",
+      "supporting_evidence_ids": [
+        "ev-5a3236679f",
+        "ev-c55a445d90",
+        "ev-d6be2132e3",
+        "ev-74703d3c80",
+        "ev-72ada15c53",
+        "ev-57237f60fa"
+      ],
+      "contradicting_evidence_ids": [],
+      "rationale": "Supported by 6 domain-aligned record(s) (domain score 51.2).",
+      "confidence_impact": "Primary supported root-cause hypothesis"
+    },
+    {
+      "hypothesis_id": "hyp-2",
+      "statement": "Transient telemetry spike or false alarm without sustained service degradation",
+      "failure_domain": "unknown",
+      "status": "rejected",
+      "supporting_evidence_ids": [],
+      "contradicting_evidence_ids": [
+        "ev-5a3236679f",
+        "ev-c55a445d90",
+        "ev-d6be2132e3"
+      ],
+      "rationale": "Rejected: 3 corroborated error/anomaly record(s) contradict a transient false alarm.",
+      "confidence_impact": "Rejected by error evidence"
+    },
+    {
+      "hypothesis_id": "hyp-3",
+      "statement": "Recent runtime configuration or infrastructure resource modification",
+      "failure_domain": "infrastructure_config",
+      "status": "rejected",
+      "supporting_evidence_ids": [],
+      "contradicting_evidence_ids": [
+        "ev-5a3236679f",
+        "ev-c55a445d90"
+      ],
+      "rationale": "Rejected: retrieved logs, metrics, and change artifacts do not implicate this failure domain.",
+      "confidence_impact": "Low alignment with retrieved evidence"
+    }
+  ],
+  "missing_evidence_and_limitations": [
+    "Live external monitoring connector corroboration (GitHub/GCP/Instana/Prometheus) not configured."
+  ],
+  "recommended_remediation": {
+    "recommendation_id": "rem-01d09b21",
+    "action": "Include o.region_code in the GROUP BY clause (or revert commit a91c4f2) in models/marts/daily_orders.sql.",
+    "affected_files_or_services": [
+      "daily-transform",
+      "models/marts/daily_orders.sql"
+    ],
+    "current_observed_state": "SELECT order_date, o.region_code, COUNT(*) AS order_count, SUM(amount) AS revenue\nFROM raw_orders o\nGROUP BY order_date;",
+    "proposed_state": "SELECT order_date, o.region_code, COUNT(*) AS order_count, SUM(amount) AS revenue\nFROM raw_orders o\nGROUP BY order_date, o.region_code;",
+    "proposed_changes": [
+      {
+        "target": "models/marts/daily_orders.sql",
+        "change_type": "sql_fix",
+        "current_state": "SELECT order_date, o.region_code, COUNT(*) AS order_count, SUM(amount) AS revenue\nFROM raw_orders o\nGROUP BY order_date;",
+        "proposed_state": "SELECT order_date, o.region_code, COUNT(*) AS order_count, SUM(amount) AS revenue\nFROM raw_orders o\nGROUP BY order_date, o.region_code;",
+        "patch_preview": "--- a/models/marts/daily_orders.sql\n+++ b/models/marts/daily_orders.sql\n@@ -1,3 +1,3 @@\n SELECT order_date, o.region_code, COUNT(*) AS order_count, SUM(amount) AS revenue\n FROM raw_orders o\n-GROUP BY order_date;\n+GROUP BY order_date, o.region_code;"
+      }
+    ],
+    "proposed_patch": "--- a/models/marts/daily_orders.sql\n+++ b/models/marts/daily_orders.sql\n@@ -1,3 +1,3 @@\n SELECT order_date, o.region_code, COUNT(*) AS order_count, SUM(amount) AS revenue\n FROM raw_orders o\n-GROUP BY order_date;\n+GROUP BY order_date, o.region_code;",
+    "justification": "Query compilation failed specifically because selected column o.region_code was omitted from GROUP BY.",
+    "minimal_remediation_rationale": "Single-line GROUP BY correction preserves the intended region_code reporting feature without altering table schemas.",
+    "alternative_options": [
+      "Revert commit a91c4f2 to immediately restore prior daily_orders materialization.",
+      "Wrap o.region_code in ANY_VALUE() if regional granularity is not desired in grouping."
+    ],
+    "execution_allowed": false
+  },
+  "risk_assessment": {
+    "risk_level": "High",
+    "probability": "Low-to-Medium (15\u201330% heuristic estimate \u2014 uncalibrated)",
+    "probability_rationale": "Derived qualitatively from confidence=70/100, 0 contradiction(s), and 3 connected component(s). Not calibrated against historical remediation outcomes.",
+    "operational_impact": [
+      "Primary affected service: daily-transform.",
+      "Blast radius scope: 1 upstream dependency(ies); 1 downstream consumer(s).",
+      "Recommended change target(s): daily-transform, models/marts/daily_orders.sql."
+    ],
+    "affected_services_and_dependencies": [
+      "daily-transform",
+      "orders-warehouse",
+      "revenue-dashboard"
+    ],
+    "possible_downtime": "Minimal to none for pipeline/SQL/IAM update; exact impact depends on execution schedule.",
+    "data_loss_or_integrity_risks": "High care required: do not bypass validation or replay unvalidated DLQ/quarantine records before verifying schema and idempotency.",
+    "security_implications": "No credential elevation proposed; maintain existing secret redaction and least-privilege access.",
+    "business_impact": [
+      "Unavailable from technical telemetry \u2014 confirm business criticality, SLA penalty, and user exposure with service owner."
+    ],
+    "assumptions": [
+      "Remediation will be reviewed and manually executed by an authorized engineer outside TraceRoot AI.",
+      "Staging/canary verification will precede production rollout where applicable.",
+      "Diagnosis relied partially or wholly on bundle/demo telemetry without live production confirmation."
+    ],
+    "unavailable_information": [
+      "Live external monitoring connector corroboration (GitHub/GCP/Instana/Prometheus) not configured.",
+      "Business revenue/SLA impact figures are unavailable in bundle telemetry."
+    ]
+  },
+  "validation_plan": [
+    "Capture read-only snapshot of current configuration/version for daily-transform, models/marts/daily_orders.sql.",
+    "Verify read-only baseline metrics and error logs for daily-transform immediately prior to change.",
+    "Verify daily-transform readiness and liveness health endpoints return HTTP 200 OK.",
+    "Error rate (HTTP 4xx/5xx or failed job count)",
+    "Error rate returns within 2x baseline for >= 15 consecutive minutes."
+  ],
+  "validation_details": {
+    "pre_remediation_checks": [
+      "Capture read-only snapshot of current configuration/version for daily-transform, models/marts/daily_orders.sql.",
+      "Verify read-only baseline metrics and error logs for daily-transform immediately prior to change."
+    ],
+    "expected_result": "daily-transform error rate returns to baseline and normal processing resumes without regressions.",
+    "test_cases": [
+      "Run staging/dry-run validation of proposed change for sql transformation before production apply.",
+      "Verify edge cases (null fields / rate-limit headers / schema compatibility / memory headroom)."
+    ],
+    "health_checks": [
+      "Verify daily-transform readiness and liveness health endpoints return HTTP 200 OK.",
+      "Confirm downstream dependent services report healthy intake."
+    ],
+    "metrics_to_monitor": [
+      "Error rate (HTTP 4xx/5xx or failed job count)",
+      "Throughput / successful records per minute",
+      "p95 latency and resource utilization (memory/connections)"
+    ],
+    "log_conditions_to_verify": [
+      "Absence of recurring timeout / 403 / 429 / 503 / OOMKilled / compilation errors in service logs.",
+      "Clean completion of next scheduled or test execution cycle."
+    ],
+    "acceptance_criteria": [
+      "Error rate returns within 2x baseline for >= 15 consecutive minutes.",
+      "Zero new data-quality or schema contract rejections."
+    ],
+    "post_remediation_verification_steps": [
+      "Observe daily-transform metrics and logs for 15\u201330 minutes after human-applied change.",
+      "Confirm downstream consumers clear any accumulated backlog cleanly."
+    ]
+  },
+  "rollback_plan": [
+    "Trigger: Error rate on daily-transform increases or fails to recover within 10 minutes of change.",
+    "Trigger: New regressions appear in downstream consumers or resource exhaustion recurs.",
+    "Restore: SELECT order_date, COUNT(*) AS order_count, SUM(amount) AS revenue\nFROM raw_orders o\nGROUP BY order_date;",
+    "Restore previous configuration or code revision for daily-transform, models/marts/daily_orders.sql.",
+    "Perform controlled reload/rollout if required by deployment target."
+  ],
+  "rollback_details": {
+    "trigger_conditions": [
+      "Error rate on daily-transform increases or fails to recover within 10 minutes of change.",
+      "New regressions appear in downstream consumers or resource exhaustion recurs."
+    ],
+    "previous_version_or_config": "SELECT order_date, COUNT(*) AS order_count, SUM(amount) AS revenue\nFROM raw_orders o\nGROUP BY order_date;",
+    "rollback_steps": [
+      "Restore previous configuration or code revision for daily-transform, models/marts/daily_orders.sql.",
+      "Perform controlled reload/rollout if required by deployment target.",
+      "Pause replay/backfill tasks until baseline stability is confirmed."
+    ],
+    "rollback_risks": [
+      "Reverting may re-expose the original failure mode until an alternate fix is prepared.",
+      "Partial batches processed during the change window may require idempotency checks."
+    ],
+    "post_rollback_validation": [
+      "Verify daily-transform returns to pre-change state with no new failure modes.",
+      "Monitor health checks, logs, and queue depth for 15 minutes."
+    ]
+  },
+  "execution_status": "NOT_EXECUTED",
+  "approval": {
+    "status": "APPROVED",
+    "reviewer": "Cyril Christopher",
+    "reviewer_role": "lead_sre",
+    "timestamp": "2026-12-26T14:34:27.041934+00:00",
+    "comments": "SQL GROUP BY patch verified; ready for manual PR application outside TraceRoot."
+  },
+  "approval_history": [
+    {
+      "status": "APPROVED",
+      "reviewer": "Cyril Christopher",
+      "reviewer_role": "lead_sre",
+      "timestamp": "2026-12-26T14:34:27.041934+00:00",
+      "comments": "SQL GROUP BY patch verified; ready for manual PR application outside TraceRoot.",
+      "action": "APPROVE",
+      "execution_status": "NOT_EXECUTED",
+      "note": "Human decision recorded; remediation NOT executed per read-only policy."
+    }
+  ]
+}

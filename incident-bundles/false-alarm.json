@@ -1,0 +1,51 @@
+{
+  "incident_id": null,
+  "title": "Transient edge gateway latency threshold alert",
+  "service": "edge-gateway",
+  "component": "edge-gateway",
+  "environment": "production",
+  "observed_at": "2026-12-19T12:00:00Z",
+  "time_window": {
+    "start": "2026-12-19T11:50:00Z",
+    "end": "2026-12-19T12:00:00Z"
+  },
+  "description": "Single latency threshold crossing followed by immediate return to baseline and healthy probe responses.",
+  "symptoms": [
+    "Single p95 latency sample briefly exceeded 500ms threshold"
+  ],
+  "alerts": [
+    {
+      "alert_id": "al-fa-1001",
+      "fingerprint": "edge-gateway:latency_spike",
+      "name": "p95 latency warning",
+      "component": "edge-gateway",
+      "metric": "p95_latency_ms",
+      "severity_hint": "low",
+      "timestamp": "2026-12-19T11:52:00Z",
+      "message": "One sampled latency value reached 620ms (threshold 500ms)"
+    }
+  ],
+  "metrics": [
+    {
+      "name": "p95_latency_ms",
+      "resource": "edge-gateway",
+      "value": 182,
+      "baseline": 180,
+      "unit": "ms",
+      "timestamp": "2026-12-19T11:56:00Z",
+      "summary": "One sampled latency value briefly reached 620ms at 11:52Z; subsequent samples at 11:54Z and 11:56Z returned to baseline (182ms vs 180ms)."
+    }
+  ],
+  "logs": [],
+  "events": [
+    {
+      "source": "health",
+      "type": "health_check",
+      "resource": "edge-gateway",
+      "timestamp": "2026-12-19T11:58:00Z",
+      "excerpt": "Service health checks remained normal (HTTP 200 OK, zero errors) throughout the observation window."
+    }
+  ],
+  "dependencies": [],
+  "artifacts": []
+}

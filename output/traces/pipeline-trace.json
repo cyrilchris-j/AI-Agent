@@ -1,0 +1,501 @@
+{
+  "incident_id": "inc-99f5d079",
+  "generated_at": "2026-12-26T14:34:27.002437Z",
+  "bundle_checksum": "a79f854321b2625fa8171a04f8655131cfab5301209296a4d0d173d59eb182f8",
+  "execution_status": "NOT_EXECUTED",
+  "safety": {
+    "read_only": true,
+    "secret_redaction_applied": true,
+    "prompt_injection_detected": false,
+    "changes_applied": false,
+    "execution_status": "NOT_EXECUTED"
+  },
+  "usage": {
+    "provider": "mock",
+    "model": "deterministic-local-v2",
+    "model_invocations": 0,
+    "prompt_tokens": 0,
+    "completion_tokens": 0,
+    "token_count_method": "none",
+    "tool_call_count": 2,
+    "duration_seconds": 0.004
+  },
+  "trace": [
+    {
+      "timestamp": "2026-12-26T14:34:26.999306Z",
+      "event_type": "decision",
+      "step": "ingest_signal",
+      "summary": "Signal and telemetry bundle validated, redacted, and checksummed (a79f854321b2); source content treated as untrusted data. Detected 1 duplicate alert(s).",
+      "evidence_ids": [],
+      "tool_or_source": "input_validator",
+      "operation": "validate_and_redact",
+      "confidence_before": null,
+      "confidence_after": null,
+      "hypotheses_updated": [],
+      "missing_evidence": [],
+      "metadata": {
+        "bundle_checksum": "a79f854321b2625fa8171a04f8655131cfab5301209296a4d0d173d59eb182f8",
+        "deduplication": {
+          "total_alerts": 2,
+          "unique_alerts": 1,
+          "duplicate_count": 1,
+          "duplicate_fingerprints": [
+            "orders-ingest:throughput_zero"
+          ]
+        }
+      }
+    },
+    {
+      "timestamp": "2026-12-26T14:34:26.999487Z",
+      "event_type": "decision",
+      "step": "detect_anomaly",
+      "summary": "Initial signal intake recorded (1 unique alert(s)); awaiting read-only evidence collection.",
+      "evidence_ids": [],
+      "tool_or_source": "anomaly_detector",
+      "operation": "initial_triage",
+      "confidence_before": null,
+      "confidence_after": null,
+      "hypotheses_updated": [],
+      "missing_evidence": [],
+      "metadata": {
+        "deduplication": {
+          "total_alerts": 2,
+          "unique_alerts": 1,
+          "duplicate_count": 1,
+          "duplicate_fingerprints": [
+            "orders-ingest:throughput_zero"
+          ]
+        }
+      }
+    },
+    {
+      "timestamp": "2026-12-26T14:34:26.999615Z",
+      "event_type": "hypothesis",
+      "step": "generate_hypotheses",
+      "summary": "3 candidate root-cause hypotheses opened from observed symptoms.",
+      "evidence_ids": [],
+      "tool_or_source": "mock",
+      "operation": "open_hypotheses",
+      "confidence_before": null,
+      "confidence_after": null,
+      "hypotheses_updated": [
+        "hyp-1",
+        "hyp-2",
+        "hyp-3"
+      ],
+      "missing_evidence": [],
+      "metadata": {}
+    },
+    {
+      "timestamp": "2026-12-26T14:34:26.999733Z",
+      "event_type": "decision",
+      "step": "plan_investigation",
+      "summary": "Planned bounded read-only retrieval across telemetry and repository/config artifact sources.",
+      "evidence_ids": [],
+      "tool_or_source": "investigation_planner",
+      "operation": "select_readonly_sources",
+      "confidence_before": null,
+      "confidence_after": null,
+      "hypotheses_updated": [],
+      "missing_evidence": [],
+      "metadata": {
+        "planned_sources": [
+          "Local incident bundle",
+          "GitHub",
+          "Google Cloud",
+          "IBM Instana",
+          "Prometheus"
+        ],
+        "budget": {
+          "max_calls": 10,
+          "max_loops": 2,
+          "max_seconds": 60
+        }
+      }
+    },
+    {
+      "timestamp": "2026-12-26T14:34:27.000062Z",
+      "event_type": "tool_call",
+      "step": "collect_evidence",
+      "summary": "Local incident bundle read-only (telemetry) retrieval returned 5 evidence record(s).",
+      "evidence_ids": [
+        "ev-5e41a4d629",
+        "ev-c90d115817",
+        "ev-57bd10112a",
+        "ev-d58548d9ef",
+        "ev-15b2035ae5"
+      ],
+      "tool_or_source": "Local incident bundle",
+      "operation": "read_telemetry",
+      "confidence_before": null,
+      "confidence_after": null,
+      "hypotheses_updated": [],
+      "missing_evidence": [],
+      "metadata": {
+        "source": "Local incident bundle",
+        "operation": "read",
+        "stage": "telemetry",
+        "simulated": true
+      }
+    },
+    {
+      "timestamp": "2026-12-26T14:34:27.000071Z",
+      "event_type": "source_unavailable",
+      "step": "collect_evidence",
+      "summary": "GitHub unavailable; required configuration/credentials not present.",
+      "evidence_ids": [],
+      "tool_or_source": "GitHub",
+      "operation": "read_telemetry",
+      "confidence_before": null,
+      "confidence_after": null,
+      "hypotheses_updated": [],
+      "missing_evidence": [],
+      "metadata": {
+        "source": "GitHub"
+      }
+    },
+    {
+      "timestamp": "2026-12-26T14:34:27.000077Z",
+      "event_type": "source_unavailable",
+      "step": "collect_evidence",
+      "summary": "Google Cloud unavailable; required configuration/credentials not present.",
+      "evidence_ids": [],
+      "tool_or_source": "Google Cloud",
+      "operation": "read_telemetry",
+      "confidence_before": null,
+      "confidence_after": null,
+      "hypotheses_updated": [],
+      "missing_evidence": [],
+      "metadata": {
+        "source": "Google Cloud"
+      }
+    },
+    {
+      "timestamp": "2026-12-26T14:34:27.000082Z",
+      "event_type": "source_unavailable",
+      "step": "collect_evidence",
+      "summary": "IBM Instana unavailable; required configuration/credentials not present.",
+      "evidence_ids": [],
+      "tool_or_source": "IBM Instana",
+      "operation": "read_telemetry",
+      "confidence_before": null,
+      "confidence_after": null,
+      "hypotheses_updated": [],
+      "missing_evidence": [],
+      "metadata": {
+        "source": "IBM Instana"
+      }
+    },
+    {
+      "timestamp": "2026-12-26T14:34:27.000087Z",
+      "event_type": "source_unavailable",
+      "step": "collect_evidence",
+      "summary": "Prometheus unavailable; required configuration/credentials not present.",
+      "evidence_ids": [],
+      "tool_or_source": "Prometheus",
+      "operation": "read_telemetry",
+      "confidence_before": null,
+      "confidence_after": null,
+      "hypotheses_updated": [],
+      "missing_evidence": [],
+      "metadata": {
+        "source": "Prometheus"
+      }
+    },
+    {
+      "timestamp": "2026-12-26T14:34:27.000330Z",
+      "event_type": "correlation",
+      "step": "correlate_evidence",
+      "summary": "Correlated 5 record(s); triage=incident, domain=data_pipeline, severity=high.",
+      "evidence_ids": [
+        "ev-5e41a4d629",
+        "ev-c90d115817",
+        "ev-57bd10112a",
+        "ev-d58548d9ef",
+        "ev-15b2035ae5"
+      ],
+      "tool_or_source": "correlation_engine",
+      "operation": "correlate_and_score",
+      "confidence_before": 0,
+      "confidence_after": 70,
+      "hypotheses_updated": [
+        "hyp-1:supported",
+        "hyp-2:rejected",
+        "hyp-3:rejected"
+      ],
+      "missing_evidence": [],
+      "metadata": {
+        "domain_scores": {
+          "data_pipeline": 27.75,
+          "schema_contract": 0.0,
+          "sql_transformation": 0.0,
+          "gcp_service": 0.0,
+          "service_degradation": 0.0,
+          "auth_connectivity": 0.0,
+          "infrastructure_config": 0.0,
+          "api_dependency": 0.0,
+          "data_quality": 0.0,
+          "application_code": 0.0
+        }
+      }
+    },
+    {
+      "timestamp": "2026-12-26T14:34:27.000455Z",
+      "event_type": "dependency",
+      "step": "trace_dependencies",
+      "summary": "Dependency blast radius: isolated to primary component (no cross-service edges in evidence).",
+      "evidence_ids": [],
+      "tool_or_source": "dependency_mapper",
+      "operation": "map_blast_radius",
+      "confidence_before": null,
+      "confidence_after": null,
+      "hypotheses_updated": [],
+      "missing_evidence": [],
+      "metadata": {}
+    },
+    {
+      "timestamp": "2026-12-26T14:34:27.000579Z",
+      "event_type": "decision",
+      "step": "evaluate_hypotheses",
+      "summary": "Loop 1 evaluated 3 hypotheses. Triggering targeted read-only artifact/code/config retrieval pass.",
+      "evidence_ids": [],
+      "tool_or_source": "hypothesis_evaluator",
+      "operation": "evaluate_and_route",
+      "confidence_before": null,
+      "confidence_after": null,
+      "hypotheses_updated": [
+        "hyp-1:supported",
+        "hyp-2:rejected",
+        "hyp-3:rejected"
+      ],
+      "missing_evidence": [],
+      "metadata": {
+        "loops": 1,
+        "tool_calls": 1,
+        "elapsed_seconds": 0.001
+      }
+    },
+    {
+      "timestamp": "2026-12-26T14:34:27.000930Z",
+      "event_type": "tool_call",
+      "step": "collect_evidence",
+      "summary": "Local incident bundle read-only (artifacts) retrieval returned 3 evidence record(s).",
+      "evidence_ids": [
+        "ev-1bcb14b39e",
+        "ev-27eec05979",
+        "ev-f558c31709"
+      ],
+      "tool_or_source": "Local incident bundle",
+      "operation": "read_artifacts",
+      "confidence_before": null,
+      "confidence_after": null,
+      "hypotheses_updated": [],
+      "missing_evidence": [],
+      "metadata": {
+        "source": "Local incident bundle",
+        "operation": "read",
+        "stage": "artifacts",
+        "simulated": true
+      }
+    },
+    {
+      "timestamp": "2026-12-26T14:34:27.001188Z",
+      "event_type": "correlation",
+      "step": "correlate_evidence",
+      "summary": "Correlated 8 record(s); triage=incident, domain=data_pipeline, severity=high.",
+      "evidence_ids": [
+        "ev-5e41a4d629",
+        "ev-c90d115817",
+        "ev-57bd10112a",
+        "ev-d58548d9ef",
+        "ev-15b2035ae5",
+        "ev-1bcb14b39e",
+        "ev-27eec05979",
+        "ev-f558c31709"
+      ],
+      "tool_or_source": "correlation_engine",
+      "operation": "correlate_and_score",
+      "confidence_before": 70,
+      "confidence_after": 70,
+      "hypotheses_updated": [
+        "hyp-1:supported",
+        "hyp-2:rejected",
+        "hyp-3:rejected"
+      ],
+      "missing_evidence": [],
+      "metadata": {
+        "domain_scores": {
+          "data_pipeline": 32.25,
+          "schema_contract": 0.0,
+          "sql_transformation": 0.0,
+          "gcp_service": 0.0,
+          "service_degradation": 2.0,
+          "auth_connectivity": 0.0,
+          "infrastructure_config": 0.0,
+          "api_dependency": 0.0,
+          "data_quality": 0.0,
+          "application_code": 0.0
+        }
+      }
+    },
+    {
+      "timestamp": "2026-12-26T14:34:27.001300Z",
+      "event_type": "dependency",
+      "step": "trace_dependencies",
+      "summary": "Dependency blast radius: 1 upstream dependency(ies); 1 downstream consumer(s).",
+      "evidence_ids": [
+        "ev-1bcb14b39e",
+        "ev-27eec05979"
+      ],
+      "tool_or_source": "dependency_mapper",
+      "operation": "map_blast_radius",
+      "confidence_before": null,
+      "confidence_after": null,
+      "hypotheses_updated": [],
+      "missing_evidence": [],
+      "metadata": {}
+    },
+    {
+      "timestamp": "2026-12-26T14:34:27.001403Z",
+      "event_type": "decision",
+      "step": "evaluate_hypotheses",
+      "summary": "Loop 2 evaluated 3 hypotheses. Sufficient evidence evaluated or investigation budget reached; proceeding to root-cause diagnosis.",
+      "evidence_ids": [],
+      "tool_or_source": "hypothesis_evaluator",
+      "operation": "evaluate_and_route",
+      "confidence_before": null,
+      "confidence_after": null,
+      "hypotheses_updated": [
+        "hyp-1:supported",
+        "hyp-2:rejected",
+        "hyp-3:rejected"
+      ],
+      "missing_evidence": [],
+      "metadata": {
+        "loops": 2,
+        "tool_calls": 2,
+        "elapsed_seconds": 0.002
+      }
+    },
+    {
+      "timestamp": "2026-12-26T14:34:27.001601Z",
+      "event_type": "diagnosis",
+      "step": "diagnose_root_cause",
+      "summary": "Data pipeline failure on orders-ingest: Latest run status: FAILED; task stopped at extract stage; retry count (3/3) exceeded.",
+      "evidence_ids": [
+        "ev-5e41a4d629",
+        "ev-c90d115817",
+        "ev-57bd10112a",
+        "ev-d58548d9ef",
+        "ev-15b2035ae5",
+        "ev-1bcb14b39e",
+        "ev-27eec05979",
+        "ev-f558c31709"
+      ],
+      "tool_or_source": "diagnostic_synthesizer",
+      "operation": "diagnose_and_calibrate",
+      "confidence_before": 70,
+      "confidence_after": 70,
+      "hypotheses_updated": [],
+      "missing_evidence": [
+        "Live external monitoring connector corroboration (GitHub/GCP/Instana/Prometheus) not configured."
+      ],
+      "metadata": {
+        "confidence_score": 70,
+        "confidence_band": "medium"
+      }
+    },
+    {
+      "timestamp": "2026-12-26T14:34:27.001780Z",
+      "event_type": "recommendation",
+      "step": "recommend_remediation",
+      "summary": "Generated unexecuted remediation recommendation: Increase upstream extract read timeout and enable bounded exponential backoff in pipelines/orders_ingest/config.yaml, after verifying upstream DB query health.",
+      "evidence_ids": [
+        "ev-5e41a4d629",
+        "ev-c90d115817",
+        "ev-57bd10112a",
+        "ev-d58548d9ef",
+        "ev-15b2035ae5",
+        "ev-1bcb14b39e",
+        "ev-27eec05979",
+        "ev-f558c31709"
+      ],
+      "tool_or_source": "remediation_planner",
+      "operation": "draft_proposal_readonly",
+      "confidence_before": null,
+      "confidence_after": null,
+      "hypotheses_updated": [],
+      "missing_evidence": [],
+      "metadata": {
+        "recommendation_id": "rem-a96867f4",
+        "execution_allowed": false
+      }
+    },
+    {
+      "timestamp": "2026-12-26T14:34:27.001911Z",
+      "event_type": "risk_assessment",
+      "step": "assess_risk",
+      "summary": "Risk assessed as High; probability: Low-to-Medium (15\u201330% heuristic estimate \u2014 uncalibrated).",
+      "evidence_ids": [],
+      "tool_or_source": "risk_assessor",
+      "operation": "compute_risk_and_impact",
+      "confidence_before": null,
+      "confidence_after": null,
+      "hypotheses_updated": [],
+      "missing_evidence": [
+        "Live external monitoring connector corroboration (GitHub/GCP/Instana/Prometheus) not configured."
+      ],
+      "metadata": {
+        "risk_level": "High"
+      }
+    },
+    {
+      "timestamp": "2026-12-26T14:34:27.002044Z",
+      "event_type": "planning",
+      "step": "plan_validation_rollback",
+      "summary": "Generated 4 proposed validation check(s) and 3 rollback step(s); none executed.",
+      "evidence_ids": [],
+      "tool_or_source": "validation_rollback_planner",
+      "operation": "draft_verification_and_rollback",
+      "confidence_before": null,
+      "confidence_after": null,
+      "hypotheses_updated": [],
+      "missing_evidence": [],
+      "metadata": {}
+    },
+    {
+      "timestamp": "2026-12-26T14:34:27.002291Z",
+      "event_type": "approval_gate",
+      "step": "generate_approval_package",
+      "summary": "Validated Level 2 JSON & human-readable approval package ready at Human Approval Gate. Execution status: NOT_EXECUTED.",
+      "evidence_ids": [],
+      "tool_or_source": "approval_package_builder",
+      "operation": "assemble_and_validate_package",
+      "confidence_before": null,
+      "confidence_after": null,
+      "hypotheses_updated": [],
+      "missing_evidence": [],
+      "metadata": {
+        "execution_status": "NOT_EXECUTED",
+        "approval_status": "PENDING"
+      }
+    },
+    {
+      "timestamp": "2026-12-26T14:34:27.002384Z",
+      "event_type": "decision",
+      "step": "provider_selection",
+      "summary": "Configured provider: mock; deterministic local inference remains available.",
+      "evidence_ids": [],
+      "tool_or_source": "mock",
+      "operation": "record_provider_usage",
+      "confidence_before": null,
+      "confidence_after": null,
+      "hypotheses_updated": [],
+      "missing_evidence": [],
+      "metadata": {
+        "provider": "mock",
+        "model": "deterministic-local-v2"
+      }
+    }
+  ]
+}

@@ -1,57 +1,182 @@
-from datetime import datetime, timezone, timedelta
+"""Synthetic incident bundle catalog kept strictly separate from the investigation agent."""
+import json
+from pathlib import Path
+from typing import Any
+from .safety import strip_answer_keys
 
-NOW=datetime(2026,12,19,12,0,tzinfo=timezone.utc)
-PLAYBOOKS={
- 'pipeline':('data_pipeline','Scheduled pipeline execution failed',[
-  ('execution','pipeline_run','Latest run status: FAILED; task stopped at extract stage; retry count exceeded.'),
-  ('logs','application_log','Worker exited after upstream read timeout; run_id=run-demo-42.'),
-  ('metrics','metric','Successful row throughput fell to 0 while queue depth rose above baseline.'),
-  ('history','execution_history','Previous run succeeded; failure began after upstream latency increased.')]),
- 'schema':('schema_contract','Incoming schema differs from the published contract',[
-  ('schema','schema_snapshot','Observed field customer_ref is STRING; contract expects INTEGER. New nullable field source_region is present.'),
-  ('pipeline','pipeline_log','Contract validation rejected batch at schema compatibility check.'),
-  ('history','change_history','Schema snapshot changed shortly before the first rejected batch.')]),
- 'sql':('sql_transformation','Transformation query failed during execution',[
-  ('query','query_log','Compilation error: selected column is not grouped or aggregated.'),
-  ('execution','pipeline_run','Transform task failed; downstream materialization did not start.'),
-  ('change','git_history','A transformation change was recorded shortly before the failing run.')]),
- 'gcp':('gcp_service','Cloud service availability signal degraded',[
-  ('monitoring','metric','Request error ratio increased and service availability dropped below its recent baseline.'),
-  ('logging','cloud_log','Requests to the configured storage service returned elevated 503 responses.'),
-  ('dependency','service_map','The affected job depends on the storage service.')]),
- 'auth':('auth_connectivity','Connection attempts are being rejected',[
-  ('logs','application_log','Repeated 403 responses from upstream; connection could not be authorized.'),
-  ('config','configuration_snapshot','Configured workload identity binding does not include the required read role.'),
-  ('history','change_history','Identity configuration changed before authentication failures began.')]),
- 'infra':('infrastructure_config','Runtime behavior changed after configuration update',[
-  ('config','configuration_snapshot','Worker memory limit was reduced compared with the prior snapshot.'),
-  ('logs','application_log','Worker process terminated after memory pressure warning.'),
-  ('history','change_history','Runtime configuration was updated shortly before the first termination.')]),
- 'api':('api_dependency','Upstream API requests are failing or throttled',[
-  ('logs','application_log','Upstream API returned HTTP 429; retry-after responses increased.'),
-  ('metrics','metric','Request latency and retry count increased while successful responses decreased.'),
-  ('dependency','service_map','Affected component depends on the upstream API.')]),
- 'quality':('data_quality','Incoming records violate expected quality checks',[
-  ('quality','quality_report','Null rate in a required field rose above the configured quality threshold.'),
-  ('source','source_snapshot','The latest source batch contains a higher share of incomplete records.'),
-  ('pipeline','pipeline_log','Quality gate stopped publication after validation.')]),
- 'code':('application_code','Application behavior regressed after code change',[
-  ('logs','application_log','Unhandled type conversion exception occurred in the request processing path.'),
-  ('history','git_history','A code revision was deployed shortly before the first observed exception.'),
-  ('metrics','metric','Error rate increased after the revision; request volume stayed near baseline.')]),
- 'false_alarm':('unknown','Metric alert triggered without corroborating service degradation',[
-  ('metrics','metric','One sampled latency value briefly exceeded its threshold; subsequent samples returned to baseline.'),
-  ('health','health_check','Service health checks remained successful throughout the observation window.')]),
- 'uncertain':('unknown','Anomaly observed but available evidence is insufficient',[
-  ('metrics','metric','One isolated metric sample differs from baseline; no adjacent samples are available.')]),
-}
-SCENARIOS={}
-for key,(domain,title,records) in PLAYBOOKS.items():
-    component={'pipeline':'orders-ingest','schema':'customer-events','sql':'daily-transform','gcp':'warehouse-export','auth':'identity-connector','infra':'stream-worker','api':'enrichment-client','quality':'customer-source','code':'event-api','false_alarm':'edge-gateway','uncertain':'unknown-service'}[key]
-    evidence=[]
-    for i,(src,typ,excerpt) in enumerate(records):
-        resource=('storage-service' if key=='gcp' and typ=='service_map' else ('upstream-api' if key=='api' and typ=='service_map' else component))
-        evidence.append({'source':src,'type':typ,'resource':resource,'excerpt':excerpt,'timestamp':(NOW-timedelta(minutes=(len(records)-i)*4)).isoformat()})
-    SCENARIOS[key]={'id':key,'title':title,'domain':domain,'component':component,'observed_at':NOW.isoformat(),'description':title+'. Synthetic practice evidence for an advisor-only investigation.','severity':'high' if key not in ('false_alarm','uncertain') else 'low','evidence':evidence,'expected_outcome':'false_alarm' if key=='false_alarm' else ('uncertain' if key=='uncertain' else 'incident')}
+_CANDIDATE_DIRS = [
+    Path(__file__).resolve().parent.parent.parent / 'incident-bundles',
+    Path(__file__).resolve().parent.parent / 'incident-bundles',
+    Path('/app/incident-bundles'),
+]
 
-def list_scenarios(): return [{'id':k,'title':v['title'],'failure_domain':v['domain'],'component':v['component'],'data_mode':'demo'} for k,v in SCENARIOS.items()]
+
+def _resolve_bundle_dir() -> Path:
+    for p in _CANDIDATE_DIRS:
+        if p.is_dir():
+            return p
+    return _CANDIDATE_DIRS[0]
+
+
+SCENARIO_CATALOG = [
+    ('pipeline', 'pipeline-failure.json', 'data_pipeline', 'Scheduled pipeline execution failed'),
+    ('schema', 'schema-mismatch.json', 'schema_contract', 'Incoming schema differs from the published contract'),
+    ('sql', 'sql-error.json', 'sql_transformation', 'Transformation query failed during execution'),
+    ('gcp', 'service-degradation.json', 'gcp_service', 'Cloud service availability signal degraded'),
+    ('auth', 'auth-failure.json', 'auth_connectivity', 'Connection attempts are being rejected'),
+    ('infra', 'infra-config.json', 'infrastructure_config', 'Runtime behavior changed after configuration update'),
+    ('api', 'api-ratelimit.json', 'api_dependency', 'Upstream API requests are failing or throttled'),
+    ('quality', 'data-quality.json', 'data_quality', 'Incoming records violate expected quality checks'),
+    ('code', 'app-code-defect.json', 'application_code', 'Application behavior regressed after code change'),
+    ('false_alarm', 'false-alarm.json', 'unknown', 'Metric alert triggered without corroborating service degradation'),
+    ('uncertain', 'insufficient-evidence.json', 'unknown', 'Anomaly observed but available evidence is insufficient'),
+    ('conflicting', 'conflicting-evidence.json', 'unknown', 'Conflicting worker error and healthy probe telemetry'),
+]
+
+
+def bundle_to_evidence_records(bundle: dict[str, Any]) -> list[dict[str, Any]]:
+    """Convert raw telemetry sections of a bundle into normalized read-only records (no labels)."""
+    records: list[dict[str, Any]] = []
+    comp = bundle.get('component') or bundle.get('service') or 'unknown'
+    obs = bundle.get('observed_at')
+
+    for item in bundle.get('logs', []):
+        records.append({
+            'source': item.get('source', 'logs'),
+            'type': item.get('type', 'application_log'),
+            'resource': item.get('resource', comp),
+            'excerpt': item.get('excerpt') or item.get('message', ''),
+            'timestamp': item.get('timestamp', obs),
+            'ref': item.get('ref'),
+            'stage': 'telemetry',
+        })
+
+    for item in bundle.get('metrics', []):
+        excerpt = item.get('summary') or (
+            f"Metric {item.get('name', 'metric')}={item.get('value')} {item.get('unit', '')} "
+            f"(baseline {item.get('baseline')})"
+        ).strip()
+        records.append({
+            'source': 'metrics',
+            'type': 'metric',
+            'resource': item.get('resource', comp),
+            'excerpt': excerpt,
+            'timestamp': item.get('timestamp', obs),
+            'stage': 'telemetry',
+            'metric_data': {
+                'name': item.get('name'),
+                'value': item.get('value'),
+                'baseline': item.get('baseline'),
+                'unit': item.get('unit'),
+            },
+        })
+
+    for item in bundle.get('events', []):
+        typ = item.get('type', 'event')
+        stage = 'artifacts' if typ in ('change_history', 'git_history', 'configuration_snapshot', 'schema_snapshot') else 'telemetry'
+        records.append({
+            'source': item.get('source', 'events'),
+            'type': typ,
+            'resource': item.get('resource', comp),
+            'excerpt': item.get('excerpt') or item.get('message', ''),
+            'timestamp': item.get('timestamp', obs),
+            'ref': item.get('ref'),
+            'stage': stage,
+        })
+
+    for dep in bundle.get('dependencies', []):
+        records.append({
+            'source': 'dependency',
+            'type': 'service_map',
+            'resource': dep.get('source', comp),
+            'excerpt': dep.get('evidence') or f"{dep.get('source')} -> {dep.get('target')} ({dep.get('relationship', 'dependency')})",
+            'timestamp': dep.get('timestamp', obs),
+            'stage': 'artifacts',
+            'dependency_edge': {
+                'source': dep.get('source', comp),
+                'target': dep.get('target', comp),
+                'relationship': dep.get('relationship', 'dependency'),
+            },
+        })
+
+    for art in bundle.get('artifacts', []):
+        records.append({
+            'source': 'repository_artifact',
+            'type': art.get('artifact_type', 'configuration_snapshot'),
+            'resource': art.get('resource', comp),
+            'excerpt': art.get('summary', ''),
+            'timestamp': art.get('timestamp', obs),
+            'ref': art.get('path'),
+            'stage': 'artifacts',
+            'artifact_detail': {
+                'path': art.get('path'),
+                'artifact_type': art.get('artifact_type'),
+                'current_snippet': art.get('current_snippet'),
+                'previous_snippet': art.get('previous_snippet'),
+                'commit_sha': art.get('commit_sha'),
+            },
+        })
+
+    return records
+
+
+def _load_scenarios() -> dict[str, dict[str, Any]]:
+    bdir = _resolve_bundle_dir()
+    loaded: dict[str, dict[str, Any]] = {}
+    for sid, filename, catalog_domain, catalog_title in SCENARIO_CATALOG:
+        path = bdir / filename
+        raw_bundle = json.loads(path.read_text(encoding='utf-8'))
+        sanitized_bundle = strip_answer_keys(raw_bundle)
+        loaded[sid] = {
+            'id': sid,
+            'catalog_title': catalog_title,
+            'catalog_domain': catalog_domain,
+            'bundle_file': filename,
+            'title': sanitized_bundle['title'],
+            'component': sanitized_bundle['component'],
+            'observed_at': sanitized_bundle['observed_at'],
+            'description': sanitized_bundle.get('description') or sanitized_bundle['title'],
+            'bundle': sanitized_bundle,
+            'evidence': bundle_to_evidence_records(sanitized_bundle),
+        }
+    return loaded
+
+
+SCENARIOS = _load_scenarios()
+
+
+def get_agent_bundle_for_scenario(scenario_id: str) -> dict[str, Any]:
+    """Return ONLY telemetry-bearing bundle data to the agent; never pass expected answers."""
+    if scenario_id not in SCENARIOS:
+        raise ValueError(f'Unknown scenario: {scenario_id}')
+    sc = SCENARIOS[scenario_id]
+    return {
+        'id': scenario_id,
+        'title': sc['title'],
+        'component': sc['component'],
+        'observed_at': sc['observed_at'],
+        'description': sc['description'],
+        'bundle': strip_answer_keys(sc['bundle']),
+        'evidence': sc['evidence'],
+    }
+
+
+def list_scenarios() -> list[dict[str, Any]]:
+    return [
+        {
+            'id': k,
+            'title': v['title'],
+            'catalog_title': v['catalog_title'],
+            'failure_domain': v['catalog_domain'],
+            'component': v['component'],
+            'bundle_file': v['bundle_file'],
+            'environment': v['bundle'].get('environment', 'staging'),
+            'alerts_count': len(v['bundle'].get('alerts', [])),
+            'metrics_count': len(v['bundle'].get('metrics', [])),
+            'logs_count': len(v['bundle'].get('logs', [])),
+            'events_count': len(v['bundle'].get('events', [])),
+            'artifacts_count': len(v['bundle'].get('artifacts', [])),
+            'data_mode': 'demo',
+        }
+        for k, v in SCENARIOS.items()
+    ]

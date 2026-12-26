@@ -1,0 +1,43 @@
+{
+  "incident_id": null,
+  "title": "Isolated CPU spike on unknown service without corroborating logs",
+  "service": "unknown-service",
+  "component": "unknown-service",
+  "environment": "staging",
+  "observed_at": "2026-12-19T12:00:00Z",
+  "time_window": {
+    "start": "2026-12-19T11:55:00Z",
+    "end": "2026-12-19T12:00:00Z"
+  },
+  "description": "Single isolated metric sample differs from baseline; adjacent logs, events, and traces are unavailable.",
+  "symptoms": [
+    "One isolated CPU metric sample at 89% (baseline 45%)"
+  ],
+  "alerts": [
+    {
+      "alert_id": "al-unc-1101",
+      "fingerprint": "unknown-service:cpu_sample",
+      "name": "Isolated CPU sample above baseline",
+      "component": "unknown-service",
+      "metric": "cpu_utilization_pct",
+      "severity_hint": "low",
+      "timestamp": "2026-12-19T11:56:00Z",
+      "message": "Single CPU sample at 89%; no follow-up samples available"
+    }
+  ],
+  "metrics": [
+    {
+      "name": "cpu_utilization_pct",
+      "resource": "unknown-service",
+      "value": 89,
+      "baseline": 45,
+      "unit": "%",
+      "timestamp": "2026-12-19T11:56:00Z",
+      "summary": "One isolated metric sample differs from baseline; no adjacent samples are available."
+    }
+  ],
+  "logs": [],
+  "events": [],
+  "dependencies": [],
+  "artifacts": []
+}

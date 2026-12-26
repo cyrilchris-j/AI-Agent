@@ -1,0 +1,86 @@
+{
+  "incident_id": null,
+  "title": "Customer source batch blocked by data-quality null-rate violation",
+  "service": "customer-source",
+  "component": "customer-source",
+  "environment": "staging",
+  "observed_at": "2026-12-19T12:00:00Z",
+  "time_window": {
+    "start": "2026-12-19T11:44:00Z",
+    "end": "2026-12-19T12:00:00Z"
+  },
+  "description": "Data quality gate halted publication after required field billing_country null rate exceeded threshold.",
+  "symptoms": [
+    "Null rate in billing_country rose to 18.4% (threshold 1.0%)",
+    "Quality gate stopped dataset publication"
+  ],
+  "alerts": [
+    {
+      "alert_id": "al-dq-801",
+      "fingerprint": "customer-source:null_threshold",
+      "name": "Data quality gate failed",
+      "component": "customer-source",
+      "metric": "billing_country_null_pct",
+      "severity_hint": "high",
+      "timestamp": "2026-12-19T11:52:00Z",
+      "message": "billing_country null rate 18.4% exceeded 1.0% threshold"
+    }
+  ],
+  "metrics": [
+    {
+      "name": "billing_country_null_pct",
+      "resource": "customer-source",
+      "value": 18.4,
+      "baseline": 0.2,
+      "unit": "%",
+      "timestamp": "2026-12-19T11:48:00Z",
+      "summary": "Null rate in required field billing_country rose to 18.4% against 0.2% baseline and 1.0% threshold."
+    }
+  ],
+  "logs": [
+    {
+      "source": "pipeline",
+      "type": "pipeline_log",
+      "level": "WARN",
+      "resource": "customer-source",
+      "timestamp": "2026-12-19T11:56:00Z",
+      "excerpt": "Quality gate stopped publication of batch_20261219_1145 after failing expectation expect_column_values_to_not_be_null."
+    }
+  ],
+  "events": [
+    {
+      "source": "quality",
+      "type": "quality_report",
+      "resource": "customer-source",
+      "timestamp": "2026-12-19T11:48:00Z",
+      "excerpt": "Quality check billing_country_not_null failed: 4,210 of 22,880 rows contain NULL billing_country."
+    },
+    {
+      "source": "source",
+      "type": "source_snapshot",
+      "resource": "partner-crm-feed",
+      "timestamp": "2026-12-19T11:52:00Z",
+      "excerpt": "Latest batch from partner-crm-feed omits country code for mobile-web signups."
+    }
+  ],
+  "dependencies": [
+    {
+      "source": "partner-crm-feed",
+      "target": "customer-source",
+      "relationship": "upstream external feed",
+      "timestamp": "2026-12-19T11:52:00Z",
+      "evidence": "customer-source ingests raw batch files from partner-crm-feed"
+    }
+  ],
+  "artifacts": [
+    {
+      "artifact_type": "configuration_snapshot",
+      "path": "quality/expectations/customer_source.yaml",
+      "resource": "customer-source",
+      "timestamp": "2026-12-19T11:48:00Z",
+      "summary": "Quality gate enforces max_null_rate=0.01 with on_failure=halt_and_quarantine.",
+      "current_snippet": "column: billing_country\ncheck: not_null\nmax_null_rate: 0.01\non_failure: halt_publication",
+      "previous_snippet": null
+    }
+  ]
+}

@@ -1,0 +1,849 @@
+import { useEffect, useState } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+import {
+  AlertTriangle,
+  CheckCircle2,
+  ClipboardCheck,
+  Download,
+  ExternalLink,
+  FileCode2,
+  FileText,
+  HelpCircle,
+  Lock,
+  RefreshCw,
+  ShieldAlert,
+  ShieldCheck,
+  Upload,
+  Wrench,
+  XCircle,
+} from 'lucide-react';
+import { API, postJson } from '../api';
+import type { ApprovalDecision, Incident, Result } from '../types';
+
+export function statusBadgeClass(status?: string) {
+  if (status === 'APPROVED') return 'low';
+  if (status === 'REJECTED') return 'high';
+  if (status === 'FURTHER_INVESTIGATION_REQUESTED') return 'medium';
+  return 'demo';
+}
+
+export function riskBadgeClass(level?: string) {
+  const low = (level || 'Medium').toLowerCase();
+  if (low === 'critical' || low === 'high') return 'high';
+  if (low === 'medium') return 'medium';
+  return 'low';
+}
+
+export function RecommendationsPage({
+  result,
+  incidents,
+  open,
+}: {
+  result: Result | null;
+  incidents: Incident[];
+  open: (id: string, targetPath?: string) => void;
+}) {
+  const nav = useNavigate();
+  const [searchParams] = useSearchParams();
+  const requestedId = searchParams.get('incident');
+
+  useEffect(() => {
+    if (requestedId && (!result || result.incident_id !== requestedId)) {
+      open(requestedId, '/remediations');
+    } else if (!result && incidents.length > 0) {
+      open(incidents[0].incident_id, '/remediations');
+    }
+  }, [requestedId, incidents.length]);
+
+  const rem = result?.remediation;
+  const risk = result?.risk_assessment;
+  const val = result?.validation_plan;
+  const rb = result?.rollback_plan;
+
+  return (
+    <>
+      <div className="page-head">
+        <div>
+          <h1>Remediation Recommendations</h1>
+          <div className="muted">
+            Minimal safe corrective proposals with diff previews, risk assessment, and unexecuted validation/rollback plans.
+          </div>
+        </div>
+        <select
+          className="select"
+          aria-label="Select incident for remediation"
+          value={result?.incident_id || ''}
+          onChange={(e) => e.target.value && open(e.target.value, '/remediations')}
+        >
+          <option value="">Select incident</option>
+          {incidents.map((i) => (
+            <option key={i.incident_id} value={i.incident_id}>
+              {i.incident_id} · {i.component} ({i.approval_status || 'PENDING'})
+            </option>
+          ))}
+        </select>
+      </div>
+
+      <div className="callout warn" style={{ marginBottom: 16 }}>
+        <div className="row" style={{ justifyContent: 'space-between', flexWrap: 'wrap' }}>
+          <div className="row">
+            <Lock size={15} />
+            <span>
+              <b>Strict Read-Only Boundary:</b> All recommendations below are unexecuted advisor proposals (
+              <code>execution_status: NOT_EXECUTED</code>). Even after human approval, TraceRoot AI never runs scripts,
+              patches, or service restarts.
+            </span>
+          </div>
+          {result && (
+            <button
+              type="button"
+              className="btn primary"
+              onClick={() => nav(`/approvals?incident=${result.incident_id}`)}
+            >
+              <ClipboardCheck size={14} /> Open Approval Gate
+            </button>
+          )}
+        </div>
+      </div>
+
+      {!result || !rem ? (
+        <div className="card">
+          <div className="empty">
+            Select or run an investigation to inspect its remediation recommendation, risk assessment, and validation plan.
+          </div>
+        </div>
+      ) : (
+        <div className="grid detail-grid">
+          <div className="stack">
+            <div className="card">
+              <div className="row" style={{ justifyContent: 'space-between', flexWrap: 'wrap', marginBottom: 10 }}>
+                <div className="row">
+                  <Wrench size={16} color="#2065ca" />
+                  <span className="section-title" style={{ margin: 0 }}>
+                    Recommended Action ({rem.recommendation_id})
+                  </span>
+                </div>
+                <div className="row">
+                  <span className={`badge ${riskBadgeClass(risk?.risk_level)}`}>Risk: {risk?.risk_level || 'Medium'}</span>
+                  <span className="badge demo">NOT_EXECUTED</span>
+                </div>
+              </div>
+              <p style={{ fontSize: 14, fontWeight: 600, lineHeight: 1.55, margin: '0 0 12px' }}>{rem.action}</p>
+              <div className="muted" style={{ marginBottom: 12 }}>
+                <b>Affected targets:</b> {rem.affected_files_or_services.join(', ') || 'Not observed in telemetry'}
+              </div>
+
+              <div className="grid dash-secondary" style={{ marginBottom: 12 }}>
+                <div className="code-box">
+                  <div className="code-label">Current observed state</div>
+                  <pre>{rem.current_observed_state}</pre>
+                </div>
+                <div className="code-box">
+                  <div className="code-label">Proposed target state (unexecuted)</div>
+                  <pre>{rem.proposed_state}</pre>
+                </div>
+              </div>
+
+              {rem.proposed_patch && (
+                <div className="code-box" style={{ marginBottom: 14 }}>
+                  <div className="code-label">
+                    <FileCode2 size={13} /> Proposed patch preview (NOT APPLIED)
+                  </div>
+                  <pre className="diff-pre">{rem.proposed_patch}</pre>
+                </div>
+              )}
+
+              <div className="settings-row">
+                <span>Technical justification</span>
+                <span style={{ maxWidth: 520, textAlign: 'right' }}>{rem.justification}</span>
+              </div>
+              <div className="settings-row">
+                <span>Why minimal</span>
+                <span style={{ maxWidth: 520, textAlign: 'right' }}>{rem.minimal_remediation_rationale}</span>
+              </div>
+              <div style={{ marginTop: 12 }}>
+                <div className="section-title">Alternative remediation options</div>
+                {rem.alternative_options.map((opt, idx) => (
+                  <p key={idx} className="muted" style={{ margin: '6px 0' }}>
+                    • {opt}
+                  </p>
+                ))}
+              </div>
+            </div>
+
+            {val && rb && (
+              <div className="grid dash-secondary">
+                <div className="card">
+                  <div className="section-title">Validation plan (proposed read-only)</div>
+                  <p className="muted" style={{ marginBottom: 10 }}>
+                    <b>Expected result:</b> {val.expected_result}
+                  </p>
+                  <div className="subhead">Pre-remediation checks</div>
+                  {val.pre_remediation_checks.map((x, i) => (
+                    <p key={i} className="muted">• {x}</p>
+                  ))}
+                  <div className="subhead">Health checks & metrics</div>
+                  {[...val.health_checks, ...val.metrics_to_monitor].map((x, i) => (
+                    <p key={i} className="muted">• {x}</p>
+                  ))}
+                  <div className="subhead">Log verification & acceptance criteria</div>
+                  {[...val.log_conditions_to_verify, ...val.acceptance_criteria].map((x, i) => (
+                    <p key={i} className="muted">• {x}</p>
+                  ))}
+                </div>
+
+                <div className="card">
+                  <div className="section-title">Rollback plan (proposed)</div>
+                  <div className="subhead">Previous config / version</div>
+                  <p className="muted" style={{ marginBottom: 10 }}>{rb.previous_version_or_config}</p>
+                  <div className="subhead">Rollback triggers</div>
+                  {rb.trigger_conditions.map((x, i) => (
+                    <p key={i} className="muted">• {x}</p>
+                  ))}
+                  <div className="subhead">Proposed rollback steps</div>
+                  {rb.rollback_steps.map((x, i) => (
+                    <p key={i} className="muted">{i + 1}. {x}</p>
+                  ))}
+                  <div className="subhead">Rollback risks & post-rollback checks</div>
+                  {[...rb.rollback_risks, ...rb.post_rollback_validation].map((x, i) => (
+                    <p key={i} className="muted">• {x}</p>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+
+          {risk && (
+            <div className="stack">
+              <div className="card">
+                <div className="section-title">Risk & Impact Assessment</div>
+                <div className="settings-row">
+                  <span>Risk level</span>
+                  <span className={`badge ${riskBadgeClass(risk.risk_level)}`}>{risk.risk_level}</span>
+                </div>
+                <div className="settings-row">
+                  <span>Failure probability</span>
+                  <b style={{ textAlign: 'right', maxWidth: 220 }}>{risk.probability}</b>
+                </div>
+                <p className="muted" style={{ marginTop: 10 }}>{risk.probability_rationale}</p>
+                <div className="subhead">Affected dependencies</div>
+                <div className="row" style={{ flexWrap: 'wrap', marginBottom: 10 }}>
+                  {risk.affected_services_and_dependencies.map((d) => (
+                    <span key={d} className="pill">{d}</span>
+                  ))}
+                </div>
+                <div className="subhead">Possible downtime</div>
+                <p className="muted">{risk.possible_downtime}</p>
+                <div className="subhead">Data-loss / integrity risks</div>
+                <p className="muted">{risk.data_loss_or_integrity_risks}</p>
+                <div className="subhead">Security implications</div>
+                <p className="muted">{risk.security_implications}</p>
+                <div className="subhead">Operational & business impact</div>
+                {[...risk.operational_impact, ...risk.business_impact].map((x, i) => (
+                  <p key={i} className="muted">• {x}</p>
+                ))}
+                <div className="subhead">Assumptions & unavailable data</div>
+                {[...risk.assumptions, ...risk.unavailable_information].map((x, i) => (
+                  <p key={i} className="muted">• {x}</p>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+    </>
+  );
+}
+
+export function ApprovalsPage({
+  result,
+  incidents,
+  open,
+  refresh,
+}: {
+  result: Result | null;
+  incidents: Incident[];
+  open: (id: string, targetPath?: string) => void;
+  refresh: () => Promise<void>;
+}) {
+  const nav = useNavigate();
+  const [searchParams] = useSearchParams();
+  const requestedId = searchParams.get('incident');
+  const [statusFilter, setStatusFilter] = useState<string>('ALL');
+  const [reviewer, setReviewer] = useState('Cyril Christopher');
+  const [reviewerRole, setReviewerRole] = useState('lead_sre');
+  const [reviewerToken, setReviewerToken] = useState('');
+  const [comments, setComments] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+  const [feedback, setFeedback] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
+  const [tab, setTab] = useState<'summary' | 'remediation' | 'risk' | 'json'>('summary');
+
+  useEffect(() => {
+    if (requestedId && (!result || result.incident_id !== requestedId)) {
+      open(requestedId, '/approvals');
+    } else if (!result && incidents.length > 0) {
+      open(incidents[0].incident_id, '/approvals');
+    }
+  }, [requestedId, incidents.length]);
+
+  const filtered = incidents.filter(
+    (x) => statusFilter === 'ALL' || (x.approval_status || 'PENDING') === statusFilter
+  );
+
+  async function handleDecision(decision: ApprovalDecision) {
+    if (!result) return;
+    setSubmitting(true);
+    setFeedback(null);
+    try {
+      const headers: Record<string, string> = {};
+      if (reviewerToken.trim()) headers['X-Reviewer-Token'] = reviewerToken.trim();
+      const resp = await postJson<any>(
+        `/api/incidents/${result.incident_id}/approval`,
+        {
+          decision,
+          reviewer: reviewer.trim() || 'Reviewer',
+          reviewer_role: reviewerRole,
+          comments: comments.trim(),
+        },
+        headers
+      );
+      setFeedback({
+        kind: 'ok',
+        text: resp.message || `Decision recorded (${resp.approval?.status}). Execution status: NOT_EXECUTED.`,
+      });
+      await refresh();
+      await open(result.incident_id, '/approvals');
+    } catch (err: any) {
+      setFeedback({ kind: 'err', text: err.message || 'Approval request rejected by backend authorization.' });
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  async function handleReinvestigate() {
+    if (!result) return;
+    setSubmitting(true);
+    setFeedback(null);
+    try {
+      const headers: Record<string, string> = {};
+      if (reviewerToken.trim()) headers['X-Reviewer-Token'] = reviewerToken.trim();
+      const next = await postJson<Result>(
+        `/api/incidents/${result.incident_id}/reinvestigate`,
+        {
+          reviewer: reviewer.trim() || 'Reviewer',
+          reviewer_role: reviewerRole,
+          focus_notes: comments.trim() || 'Requested further read-only verification.',
+        },
+        headers
+      );
+      setFeedback({
+        kind: 'ok',
+        text: `Started follow-up read-only investigation ${next.incident_id} from ${result.incident_id}. Execution remains disabled.`,
+      });
+      await refresh();
+      await open(next.incident_id, '/approvals');
+    } catch (err: any) {
+      setFeedback({ kind: 'err', text: err.message });
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  const pkg = result?.approval_package || {};
+  const approval = result?.approval || pkg.approval || { status: 'PENDING' };
+
+  return (
+    <>
+      <div className="page-head">
+        <div>
+          <h1>Approval Packages & Human Approval Gate</h1>
+          <div className="muted">
+            Inspect machine-readable & human-readable approval packages and record human decisions. Execution is permanently blocked.
+          </div>
+        </div>
+        {result && (
+          <div className="row" style={{ flexWrap: 'wrap' }}>
+            <a
+              className="btn"
+              href={`${API}/api/incidents/${result.incident_id}/approval-package?download=1`}
+              download={`${result.incident_id}-approval-package.json`}
+            >
+              <Download size={14} /> Package JSON
+            </a>
+            <a
+              className="btn"
+              href={`${API}/api/incidents/${result.incident_id}/approval-package/markdown?download=1`}
+              download={`${result.incident_id}-approval-report.md`}
+            >
+              <FileText size={14} /> Markdown
+            </a>
+            <a
+              className="btn"
+              href={`${API}/api/incidents/${result.incident_id}/report`}
+              target="_blank"
+              rel="noreferrer"
+            >
+              <ExternalLink size={14} /> HTML Report
+            </a>
+          </div>
+        )}
+      </div>
+
+      <div className="card" style={{ marginBottom: 16 }}>
+        <div className="row" style={{ justifyContent: 'space-between', flexWrap: 'wrap' }}>
+          <div className="row" style={{ flexWrap: 'wrap' }}>
+            <label className="muted">Reviewer:</label>
+            <input
+              className="input"
+              aria-label="Reviewer identity"
+              value={reviewer}
+              onChange={(e) => setReviewer(e.target.value)}
+              style={{ width: 170 }}
+            />
+            <label className="muted">Role:</label>
+            <select
+              className="select"
+              aria-label="Reviewer role"
+              value={reviewerRole}
+              onChange={(e) => setReviewerRole(e.target.value)}
+            >
+              <option value="lead_sre">Lead SRE (Authorized)</option>
+              <option value="incident_commander">Incident Commander (Authorized)</option>
+              <option value="reviewer">Reviewer (Authorized)</option>
+              <option value="observer">Observer (Read-Only · Blocked)</option>
+            </select>
+            <input
+              className="input"
+              type="password"
+              placeholder="Optional APPROVAL_API_TOKEN"
+              value={reviewerToken}
+              onChange={(e) => setReviewerToken(e.target.value)}
+              style={{ width: 185 }}
+            />
+          </div>
+          <div className="row" style={{ flexWrap: 'wrap' }}>
+            {(['ALL', 'PENDING', 'APPROVED', 'REJECTED', 'FURTHER_INVESTIGATION_REQUESTED'] as const).map((st) => (
+              <button
+                key={st}
+                type="button"
+                className={`btn ${statusFilter === st ? 'primary' : ''}`}
+                onClick={() => setStatusFilter(st)}
+                style={{ padding: '6px 10px', fontSize: 11 }}
+              >
+                {st === 'FURTHER_INVESTIGATION_REQUESTED' ? 'FURTHER INVEST.' : st}
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      <div className="grid detail-grid">
+        <div className="stack">
+          <div className="card">
+            <div className="section-title">Approval Queue ({filtered.length})</div>
+            {filtered.length ? (
+              <div className="table-wrap">
+                <table className="table">
+                  <thead>
+                    <tr>
+                      <th>Incident</th>
+                      <th>Component</th>
+                      <th>Severity</th>
+                      <th>Risk</th>
+                      <th>Approval</th>
+                      <th>Execution</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {filtered.map((item) => (
+                      <tr
+                        key={item.incident_id}
+                        onClick={() => open(item.incident_id, '/approvals')}
+                        style={{
+                          cursor: 'pointer',
+                          background: result?.incident_id === item.incident_id ? '#f3f7ff' : undefined,
+                        }}
+                      >
+                        <td><a className="link">{item.incident_id}</a></td>
+                        <td>{item.component}</td>
+                        <td><span className={`badge ${item.severity}`}>{item.severity}</span></td>
+                        <td><span className={`badge ${riskBadgeClass(item.risk_level)}`}>{item.risk_level || 'Medium'}</span></td>
+                        <td>
+                          <span className={`badge ${statusBadgeClass(item.approval_status)}`}>
+                            {item.approval_status || 'PENDING'}
+                          </span>
+                        </td>
+                        <td><span className="badge demo">NOT_EXECUTED</span></td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            ) : (
+              <div className="empty">No approval packages match the selected filter.</div>
+            )}
+          </div>
+
+          {result && (
+            <div className="card">
+              <div className="row" style={{ justifyContent: 'space-between', flexWrap: 'wrap', marginBottom: 14 }}>
+                <div className="row">
+                  <span className="section-title" style={{ margin: 0 }}>
+                    Package Inspector · {result.incident_id}
+                  </span>
+                  <span className={`badge ${statusBadgeClass(approval.status)}`}>{approval.status}</span>
+                  <span className="badge demo">execution_status: NOT_EXECUTED</span>
+                </div>
+                <div className="row">
+                  {(['summary', 'remediation', 'risk', 'json'] as const).map((t) => (
+                    <button
+                      key={t}
+                      type="button"
+                      className={`btn ${tab === t ? 'primary' : ''}`}
+                      onClick={() => setTab(t)}
+                      style={{ padding: '6px 10px', fontSize: 11 }}
+                    >
+                      {t === 'summary'
+                        ? 'Diagnosis'
+                        : t === 'remediation'
+                          ? 'Remediation'
+                          : t === 'risk'
+                            ? 'Risk & Rollback'
+                            : 'JSON Package'}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {tab === 'summary' && (
+                <div>
+                  <p style={{ fontSize: 13, marginTop: 0 }}>
+                    <b>Incident summary:</b> {pkg.incident_summary || result.detection.symptom}
+                  </p>
+                  <p style={{ fontSize: 13 }}>
+                    <b>Root cause ({pkg.failure_class || result.detection.classification}):</b> {result.diagnosis.root_cause}
+                  </p>
+                  <p className="muted">
+                    <b>Confidence:</b> {result.diagnosis.confidence_score}/100 ({result.diagnosis.confidence_band}) ·{' '}
+                    <b>Affected components:</b> {(result.diagnosis.affected_components || []).join(', ')}
+                  </p>
+                  <div className="subhead">Hypotheses evaluated</div>
+                  {result.investigation.hypotheses.map((h: any) => (
+                    <div key={h.hypothesis_id} className="evidence">
+                      <div className="row" style={{ justifyContent: 'space-between' }}>
+                        <b style={{ fontSize: 12 }}>{h.statement}</b>
+                        <span className={`badge ${h.status === 'supported' ? 'low' : h.status === 'rejected' ? 'high' : 'medium'}`}>
+                          {h.status}
+                        </span>
+                      </div>
+                      <p>{h.rationale}</p>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {tab === 'remediation' && result.remediation && (
+                <div>
+                  <p style={{ fontSize: 13, fontWeight: 600, marginTop: 0 }}>{result.remediation.action}</p>
+                  <p className="muted">
+                    <b>Targets:</b> {result.remediation.affected_files_or_services.join(', ')}
+                  </p>
+                  <p className="muted">
+                    <b>Justification:</b> {result.remediation.justification}
+                  </p>
+                  {result.remediation.proposed_patch && (
+                    <div className="code-box" style={{ marginTop: 10 }}>
+                      <div className="code-label">Proposed patch (unexecuted)</div>
+                      <pre className="diff-pre">{result.remediation.proposed_patch}</pre>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {tab === 'risk' && result.risk_assessment && result.validation_plan && result.rollback_plan && (
+                <div>
+                  <div className="row" style={{ marginBottom: 10 }}>
+                    <span className={`badge ${riskBadgeClass(result.risk_assessment.risk_level)}`}>
+                      Risk: {result.risk_assessment.risk_level}
+                    </span>
+                    <span className="pill">{result.risk_assessment.probability}</span>
+                  </div>
+                  <p className="muted"><b>Possible downtime:</b> {result.risk_assessment.possible_downtime}</p>
+                  <p className="muted"><b>Data integrity:</b> {result.risk_assessment.data_loss_or_integrity_risks}</p>
+                  <p className="muted"><b>Security:</b> {result.risk_assessment.security_implications}</p>
+                  <div className="subhead">Validation checks ({result.validation_plan.pre_remediation_checks.length + result.validation_plan.acceptance_criteria.length})</div>
+                  {[...result.validation_plan.pre_remediation_checks, ...result.validation_plan.acceptance_criteria].map((x, i) => (
+                    <p key={i} className="muted">• {x}</p>
+                  ))}
+                  <div className="subhead">Rollback plan ({result.rollback_plan.previous_version_or_config})</div>
+                  {result.rollback_plan.rollback_steps.map((x, i) => (
+                    <p key={i} className="muted">{i + 1}. {x}</p>
+                  ))}
+                </div>
+              )}
+
+              {tab === 'json' && (
+                <div className="code-box">
+                  <div className="code-label">Validated JSON Approval Package</div>
+                  <pre style={{ maxHeight: 420, overflow: 'auto' }}>
+                    {JSON.stringify(pkg, null, 2)}
+                  </pre>
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+
+        <div className="stack">
+          <div className="card">
+            <div className="row" style={{ justifyContent: 'space-between', marginBottom: 10 }}>
+              <div className="section-title" style={{ margin: 0 }}>Human Approval Gate</div>
+              <ShieldAlert size={16} color="#2065ca" />
+            </div>
+            <div className="callout" style={{ marginBottom: 12 }}>
+              <ShieldCheck size={14} style={{ verticalAlign: 'text-bottom', marginRight: 6 }} />
+              <b>Safety Guarantee:</b> Approving records human authorization only. No automated script, SQL mutation, config patch, or deployment will run.
+            </div>
+
+            {result ? (
+              <>
+                <div className="settings-row">
+                  <span>Current status</span>
+                  <span className={`badge ${statusBadgeClass(approval.status)}`}>{approval.status}</span>
+                </div>
+                <div className="settings-row">
+                  <span>Execution status</span>
+                  <b>NOT_EXECUTED</b>
+                </div>
+                {approval.reviewer && (
+                  <div className="settings-row">
+                    <span>Last reviewed by</span>
+                    <b>{approval.reviewer} ({approval.reviewer_role})</b>
+                  </div>
+                )}
+
+                <label className="subhead" style={{ display: 'block', marginTop: 12 }}>
+                  Reviewer comments / investigation guidance
+                </label>
+                <textarea
+                  className="input"
+                  rows={3}
+                  style={{ width: '100%', resize: 'vertical', marginBottom: 12 }}
+                  placeholder="Add rationale, preconditions, or requests for further read-only evidence..."
+                  value={comments}
+                  onChange={(e) => setComments(e.target.value)}
+                />
+
+                <div className="stack" style={{ gap: 8 }}>
+                  <button
+                    type="button"
+                    className="btn approve-btn"
+                    disabled={submitting}
+                    onClick={() => handleDecision('APPROVE')}
+                  >
+                    <CheckCircle2 size={15} /> Approve recommendation (No execution)
+                  </button>
+                  <button
+                    type="button"
+                    className="btn reject-btn"
+                    disabled={submitting}
+                    onClick={() => handleDecision('REJECT')}
+                  >
+                    <XCircle size={15} /> Reject recommendation
+                  </button>
+                  <button
+                    type="button"
+                    className="btn"
+                    disabled={submitting}
+                    onClick={() => handleDecision('REQUEST_FURTHER_INVESTIGATION')}
+                  >
+                    <HelpCircle size={15} /> Request further investigation
+                  </button>
+                  {approval.status === 'FURTHER_INVESTIGATION_REQUESTED' && (
+                    <button
+                      type="button"
+                      className="btn primary"
+                      disabled={submitting}
+                      onClick={handleReinvestigate}
+                    >
+                      <RefreshCw size={14} /> Run read-only re-investigation
+                    </button>
+                  )}
+                </div>
+
+                {feedback && (
+                  <div
+                    className={`callout ${feedback.kind === 'err' ? 'warn' : ''}`}
+                    style={{ marginTop: 12 }}
+                    role="status"
+                  >
+                    {feedback.kind === 'err' ? <AlertTriangle size={14} style={{ marginRight: 6 }} /> : null}
+                    {feedback.text}
+                  </div>
+                )}
+              </>
+            ) : (
+              <div className="empty">Select an approval package to review.</div>
+            )}
+          </div>
+
+          {result && (pkg.approval_history?.length ?? 0) > 0 && (
+            <div className="card">
+              <div className="section-title">Approval Decision History</div>
+              {pkg.approval_history.map((entry: any, i: number) => (
+                <div key={i} className="evidence">
+                  <div className="row" style={{ justifyContent: 'space-between' }}>
+                    <b style={{ fontSize: 12 }}>{entry.status}</b>
+                    <span className="badge demo">{entry.execution_status || 'NOT_EXECUTED'}</span>
+                  </div>
+                  <div className="muted">
+                    {entry.reviewer} ({entry.reviewer_role}) · {new Date(entry.timestamp).toLocaleString()}
+                  </div>
+                  {entry.comments && <p>{entry.comments}</p>}
+                </div>
+              ))}
+            </div>
+          )}
+
+          {result && (
+            <button type="button" className="btn" onClick={() => nav(`/incidents/${result.incident_id}`)}>
+              View full incident diagnosis
+            </button>
+          )}
+        </div>
+      </div>
+    </>
+  );
+}
+
+const SAMPLE_UNSEEN_BUNDLE = {
+  title: 'Inventory API throttled after partner burst',
+  component: 'inventory-sync',
+  environment: 'production',
+  observed_at: '2026-12-26T10:15:00Z',
+  description: 'Sync workers receiving HTTP 429 from partner warehouse API during inventory sweep.',
+  alerts: [
+    {
+      alert_id: 'al-custom-1',
+      fingerprint: 'inventory-sync:429',
+      name: 'Partner API throttling',
+      component: 'inventory-sync',
+      metric: 'http_429_rate',
+      timestamp: '2026-12-26T10:12:00Z',
+      message: 'HTTP 429 rate 35%',
+    },
+    {
+      alert_id: 'al-custom-2',
+      fingerprint: 'inventory-sync:429',
+      name: 'Partner API throttling',
+      component: 'inventory-sync',
+      metric: 'http_429_rate',
+      timestamp: '2026-12-26T10:13:00Z',
+      message: 'Duplicate alert: HTTP 429 rate 35%',
+    },
+  ],
+  metrics: [
+    {
+      name: 'http_429_ratio',
+      resource: 'inventory-sync',
+      value: 35,
+      baseline: 0.2,
+      unit: '%',
+      timestamp: '2026-12-26T10:12:00Z',
+      summary: 'HTTP 429 rate jumped to 35% while latency increased.',
+    },
+  ],
+  logs: [
+    {
+      source: 'logs',
+      type: 'application_log',
+      resource: 'inventory-sync',
+      timestamp: '2026-12-26T10:11:00Z',
+      excerpt: 'Upstream API returned HTTP 429 Too Many Requests; Retry-After: 20.',
+    },
+  ],
+  dependencies: [
+    {
+      source: 'partner-warehouse-api',
+      target: 'inventory-sync',
+      relationship: 'upstream API',
+      timestamp: '2026-12-26T10:11:00Z',
+      evidence: 'inventory-sync polls partner-warehouse-api',
+    },
+  ],
+};
+
+export function CustomBundleRunner({
+  onRunBundle,
+}: {
+  onRunBundle: (bundle: Record<string, any>) => Promise<void>;
+}) {
+  const [rawJson, setRawJson] = useState(JSON.stringify(SAMPLE_UNSEEN_BUNDLE, null, 2));
+  const [error, setError] = useState('');
+  const [running, setRunning] = useState(false);
+
+  async function handleSubmit() {
+    setError('');
+    try {
+      const parsed = JSON.parse(rawJson);
+      setRunning(true);
+      await onRunBundle(parsed);
+    } catch (e: any) {
+      setError(e.message || 'Invalid JSON bundle');
+    } finally {
+      setRunning(false);
+    }
+  }
+
+  function handleFileUpload(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === 'string') setRawJson(reader.result);
+    };
+    reader.readAsText(file);
+  }
+
+  return (
+    <div className="card" style={{ marginTop: 18 }}>
+      <div className="row" style={{ justifyContent: 'space-between', flexWrap: 'wrap', marginBottom: 10 }}>
+        <div>
+          <h3 className="card-title">Submit Unseen / Custom Incident Bundle (JSON)</h3>
+          <div className="card-sub" style={{ marginBottom: 0 }}>
+            Test autonomous generalization on any raw telemetry bundle without expected-answer labels.
+          </div>
+        </div>
+        <label className="btn" style={{ cursor: 'pointer' }}>
+          <Upload size={14} /> Load .json file
+          <input type="file" accept=".json,application/json" style={{ display: 'none' }} onChange={handleFileUpload} />
+        </label>
+      </div>
+      <textarea
+        className="input"
+        aria-label="Custom incident bundle JSON"
+        rows={10}
+        style={{ width: '100%', fontFamily: 'ui-monospace, monospace', fontSize: 11, marginBottom: 10 }}
+        value={rawJson}
+        onChange={(e) => setRawJson(e.target.value)}
+      />
+      {error && (
+        <div className="callout warn" style={{ marginBottom: 10 }}>
+          {error}
+        </div>
+      )}
+      <div className="row">
+        <button type="button" className="btn primary" disabled={running} onClick={handleSubmit}>
+          {running ? 'Investigating…' : 'Investigate custom bundle'}
+        </button>
+        <button
+          type="button"
+          className="btn"
+          onClick={() => setRawJson(JSON.stringify(SAMPLE_UNSEEN_BUNDLE, null, 2))}
+        >
+          Reset unseen sample
+        </button>
+      </div>
+    </div>
+  );
+}

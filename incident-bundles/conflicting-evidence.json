@@ -1,0 +1,76 @@
+{
+  "incident_id": null,
+  "title": "Checkout worker error spike with conflicting downstream health status",
+  "service": "checkout-worker",
+  "component": "checkout-worker",
+  "environment": "staging",
+  "observed_at": "2026-12-19T12:00:00Z",
+  "time_window": {
+    "start": "2026-12-19T11:45:00Z",
+    "end": "2026-12-19T12:00:00Z"
+  },
+  "description": "Worker reports elevated error rate while concurrent synthetic health checks and downstream service report normal status.",
+  "symptoms": [
+    "Worker error rate climbed to 8.2%",
+    "Concurrent health probe reports 200 OK with no degradation observed"
+  ],
+  "alerts": [
+    {
+      "alert_id": "al-con-1201",
+      "fingerprint": "checkout-worker:error_spike",
+      "name": "Checkout worker elevated error rate",
+      "component": "checkout-worker",
+      "metric": "worker_error_pct",
+      "severity_hint": "medium",
+      "timestamp": "2026-12-19T11:52:00Z",
+      "message": "checkout-worker error rate 8.2% (baseline 0.4%)"
+    }
+  ],
+  "metrics": [
+    {
+      "name": "worker_error_pct",
+      "resource": "checkout-worker",
+      "value": 8.2,
+      "baseline": 0.4,
+      "unit": "%",
+      "timestamp": "2026-12-19T11:52:00Z",
+      "summary": "Worker task failure rate increased to 8.2% against 0.4% baseline."
+    }
+  ],
+  "logs": [
+    {
+      "source": "logs",
+      "type": "application_log",
+      "level": "ERROR",
+      "resource": "checkout-worker",
+      "timestamp": "2026-12-19T11:50:00Z",
+      "excerpt": "Task execution timeout contacting payment-gateway endpoint during shard-3 burst."
+    }
+  ],
+  "events": [
+    {
+      "source": "health",
+      "type": "health_check",
+      "resource": "payment-gateway",
+      "timestamp": "2026-12-19T11:54:00Z",
+      "excerpt": "No degradation observed on payment-gateway; synthetic health checks remained normal and within baseline throughout window."
+    },
+    {
+      "source": "health",
+      "type": "health_check",
+      "resource": "checkout-worker",
+      "timestamp": "2026-12-19T11:55:00Z",
+      "excerpt": "Liveness probe returned to baseline with no downstream error reported on primary pool."
+    }
+  ],
+  "dependencies": [
+    {
+      "source": "payment-gateway",
+      "target": "checkout-worker",
+      "relationship": "upstream dependency",
+      "timestamp": "2026-12-19T11:54:00Z",
+      "evidence": "checkout-worker calls payment-gateway for settlement"
+    }
+  ],
+  "artifacts": []
+}

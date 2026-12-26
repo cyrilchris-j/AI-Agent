@@ -1,0 +1,262 @@
+{
+  "package_version": "2.0.0",
+  "generated_at": "2026-12-26T14:34:27.143428Z",
+  "incident_id": "inc-412e669b",
+  "incident_summary": "Single latency threshold crossing followed by immediate return to baseline and healthy probe responses. (component: edge-gateway, outcome: false_alarm)",
+  "failure_class": "unknown",
+  "severity": "low",
+  "outcome": "false_alarm",
+  "root_cause": "Transient alert / false alarm on edge-gateway; latency or metric sample briefly crossed threshold and returned to baseline while health checks remained normal.",
+  "confidence": 67,
+  "confidence_band": "medium",
+  "confidence_justification": [
+    "2 supporting record(s); mean evidence-strength rating 0.77.",
+    "1 independent source cluster(s) corroborate the claim.",
+    "Evidence consistency is 100%; 0 contradictory record(s).",
+    "Synthetic bundle evidence caps confidence at 70; live telemetry corroboration is absent."
+  ],
+  "affected_components": [
+    "edge-gateway"
+  ],
+  "incident_timeline": [
+    {
+      "timestamp": "2026-12-19T11:56:00Z",
+      "source": "metrics",
+      "type": "metric",
+      "resource": "edge-gateway",
+      "summary": "One sampled latency value briefly reached 620ms at 11:52Z; subsequent samples at 11:54Z and 11:56Z returned to baseline (182ms vs 180ms).",
+      "evidence_id": "ev-f465e0359b"
+    },
+    {
+      "timestamp": "2026-12-19T11:58:00Z",
+      "source": "health",
+      "type": "health_check",
+      "resource": "edge-gateway",
+      "summary": "Service health checks remained normal (HTTP 200 OK, zero errors) throughout the observation window.",
+      "evidence_id": "ev-d7d80edf5a"
+    }
+  ],
+  "dependency_and_blast_radius": {
+    "nodes": [
+      {
+        "id": "edge-gateway",
+        "label": "edge-gateway",
+        "affected": true,
+        "role": "primary"
+      }
+    ],
+    "edges": [],
+    "upstream": [],
+    "downstream": [],
+    "blast_radius": "isolated to primary component (no cross-service edges in evidence)"
+  },
+  "evidence": [
+    {
+      "evidence_id": "ev-f465e0359b",
+      "source_name": "metrics",
+      "source_type": "metric",
+      "resource_ref": "edge-gateway",
+      "event_timestamp": "2026-12-19T11:56:00Z",
+      "retrieved_at": "2026-12-26T14:34:27.142291Z",
+      "excerpt": {
+        "summary": "One sampled latency value briefly reached 620ms at 11:52Z; subsequent samples at 11:54Z and 11:56Z returned to baseline (182ms vs 180ms).",
+        "name": "p95_latency_ms",
+        "value": 182,
+        "baseline": 180,
+        "unit": "ms"
+      },
+      "content_hash": "6ff7c4de8166622613416cfc57f4dff27c46f6a92895d34e9c55256ea2707626",
+      "source_reference": null,
+      "redaction_status": "checked",
+      "simulated": true,
+      "prompt_injection_detected": false,
+      "stage": "telemetry"
+    },
+    {
+      "evidence_id": "ev-d7d80edf5a",
+      "source_name": "health",
+      "source_type": "health_check",
+      "resource_ref": "edge-gateway",
+      "event_timestamp": "2026-12-19T11:58:00Z",
+      "retrieved_at": "2026-12-26T14:34:27.142333Z",
+      "excerpt": "Service health checks remained normal (HTTP 200 OK, zero errors) throughout the observation window.",
+      "content_hash": "6363403a2cdabff83b0ac46b5697f2c4f2abd4fd33b4ad7aa081e7d1b0d210ed",
+      "source_reference": null,
+      "redaction_status": "checked",
+      "simulated": true,
+      "prompt_injection_detected": false,
+      "stage": "telemetry"
+    }
+  ],
+  "hypotheses": [
+    {
+      "hypothesis_id": "hyp-1",
+      "statement": "Infrastructure or runtime configuration change affecting edge-gateway",
+      "failure_domain": "infrastructure_config",
+      "status": "rejected",
+      "supporting_evidence_ids": [],
+      "contradicting_evidence_ids": [
+        "ev-f465e0359b",
+        "ev-d7d80edf5a"
+      ],
+      "rationale": "Rejected: concurrent health checks remained normal and no sustained failures occurred.",
+      "confidence_impact": "Eliminated by healthy probe evidence"
+    },
+    {
+      "hypothesis_id": "hyp-2",
+      "statement": "Application-code defect affecting edge-gateway",
+      "failure_domain": "application_code",
+      "status": "rejected",
+      "supporting_evidence_ids": [],
+      "contradicting_evidence_ids": [
+        "ev-f465e0359b",
+        "ev-d7d80edf5a"
+      ],
+      "rationale": "Rejected: concurrent health checks remained normal and no sustained failures occurred.",
+      "confidence_impact": "Eliminated by healthy probe evidence"
+    },
+    {
+      "hypothesis_id": "hyp-3",
+      "statement": "Transient telemetry spike or false alarm without sustained service degradation",
+      "failure_domain": "unknown",
+      "status": "supported",
+      "supporting_evidence_ids": [
+        "ev-f465e0359b",
+        "ev-d7d80edf5a"
+      ],
+      "contradicting_evidence_ids": [],
+      "rationale": "Confirmed by recovery to baseline and normal concurrent health checks.",
+      "confidence_impact": "Primary supported explanation"
+    }
+  ],
+  "missing_evidence_and_limitations": [
+    "Additional independent metric, log, or trace observations across the incident window.",
+    "Live external monitoring connector corroboration (GitHub/GCP/Instana/Prometheus) not configured."
+  ],
+  "recommended_remediation": {
+    "recommendation_id": "rem-26146b31",
+    "action": "No code or infrastructure change recommended; review alert threshold hysteresis on edge-gateway.",
+    "affected_files_or_services": [
+      "edge-gateway"
+    ],
+    "current_observed_state": "One sampled latency value briefly reached 620ms at 11:52Z; subsequent samples at 11:54Z and 11:56Z returned to baseline (182ms vs 180ms).",
+    "proposed_state": "Require consecutive anomalous samples (e.g., 2-of-3 evaluation windows) before paging.",
+    "proposed_changes": [
+      {
+        "target": "edge-gateway alert monitor policy",
+        "change_type": "alert_rule_review",
+        "current_state": "Single-sample latency alert triggered page despite immediate baseline recovery.",
+        "proposed_state": "Evaluate multi-sample sustained threshold before firing high-urgency alert.",
+        "patch_preview": null
+      }
+    ],
+    "proposed_patch": null,
+    "justification": "Health checks remained normal and metrics returned to baseline; modifying production services would introduce unnecessary risk.",
+    "minimal_remediation_rationale": "Avoids any service restart, deployment, or configuration mutation for a transient false alarm.",
+    "alternative_options": [
+      "Keep existing alert rule unchanged and log occurrence as transient noise.",
+      "Add synthetic canary correlation check before alert escalation."
+    ],
+    "execution_allowed": false
+  },
+  "risk_assessment": {
+    "risk_level": "Low",
+    "probability": "Low (<10% heuristic estimate \u2014 uncalibrated)",
+    "probability_rationale": "No service or infrastructure mutation is proposed; only alert threshold review.",
+    "operational_impact": [
+      "Primary affected service: edge-gateway.",
+      "Blast radius scope: isolated to primary component (no cross-service edges in evidence).",
+      "Recommended change target(s): edge-gateway."
+    ],
+    "affected_services_and_dependencies": [
+      "edge-gateway"
+    ],
+    "possible_downtime": "None expected (read-only / alert policy tuning only).",
+    "data_loss_or_integrity_risks": "None; no data pipeline or storage changes proposed.",
+    "security_implications": "None.",
+    "business_impact": [
+      "Unavailable from technical telemetry \u2014 confirm business criticality, SLA penalty, and user exposure with service owner."
+    ],
+    "assumptions": [
+      "Remediation will be reviewed and manually executed by an authorized engineer outside TraceRoot AI.",
+      "Staging/canary verification will precede production rollout where applicable.",
+      "Diagnosis relied partially or wholly on bundle/demo telemetry without live production confirmation."
+    ],
+    "unavailable_information": [
+      "Additional independent metric, log, or trace observations across the incident window.",
+      "Live external monitoring connector corroboration (GitHub/GCP/Instana/Prometheus) not configured.",
+      "Business revenue/SLA impact figures are unavailable in bundle telemetry."
+    ]
+  },
+  "validation_plan": [
+    "Confirm edge-gateway health checks and p95 latency remain within baseline over last 15 minutes (read-only).",
+    "GET edge-gateway /health returns HTTP 200 OK across consecutive probes.",
+    "p95_latency_ms",
+    "No degradation observed for 30 minutes post-review."
+  ],
+  "validation_details": {
+    "pre_remediation_checks": [
+      "Confirm edge-gateway health checks and p95 latency remain within baseline over last 15 minutes (read-only)."
+    ],
+    "expected_result": "Zero sustained error spikes; false-positive alert noise reduced.",
+    "test_cases": [
+      "Verify synthetic alert simulation triggers only when consecutive windows exceed threshold."
+    ],
+    "health_checks": [
+      "GET edge-gateway /health returns HTTP 200 OK across consecutive probes."
+    ],
+    "metrics_to_monitor": [
+      "p95_latency_ms",
+      "http_5xx_ratio"
+    ],
+    "log_conditions_to_verify": [
+      "Zero new ERROR/FATAL entries in application logs."
+    ],
+    "acceptance_criteria": [
+      "No degradation observed for 30 minutes post-review."
+    ],
+    "post_remediation_verification_steps": [
+      "Archive incident after human review sign-off."
+    ]
+  },
+  "rollback_plan": [
+    "Trigger: Missed real latency degradation after alert threshold adjustment.",
+    "Restore: Prior single-sample alert rule definition (capture snapshot before editing).",
+    "Restore previous alert threshold evaluation window in monitoring configuration."
+  ],
+  "rollback_details": {
+    "trigger_conditions": [
+      "Missed real latency degradation after alert threshold adjustment."
+    ],
+    "previous_version_or_config": "Prior single-sample alert rule definition (capture snapshot before editing).",
+    "rollback_steps": [
+      "Restore previous alert threshold evaluation window in monitoring configuration."
+    ],
+    "rollback_risks": [
+      "Temporary return of transient alert noise."
+    ],
+    "post_rollback_validation": [
+      "Verify alert evaluation returns to active state without error."
+    ]
+  },
+  "execution_status": "NOT_EXECUTED",
+  "approval": {
+    "status": "REJECTED",
+    "reviewer": "Cyril Christopher",
+    "reviewer_role": "reviewer",
+    "timestamp": "2026-12-26T14:34:27.147091+00:00",
+    "comments": "Keep single-sample warning active during peak launch week."
+  },
+  "approval_history": [
+    {
+      "status": "REJECTED",
+      "reviewer": "Cyril Christopher",
+      "reviewer_role": "reviewer",
+      "timestamp": "2026-12-26T14:34:27.147091+00:00",
+      "comments": "Keep single-sample warning active during peak launch week.",
+      "action": "REJECT",
+      "execution_status": "NOT_EXECUTED",
+      "note": "Human decision recorded; remediation NOT executed per read-only policy."
+    }
+  ]
+}

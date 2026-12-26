@@ -1,0 +1,417 @@
+{
+  "package_version": "2.0.0",
+  "generated_at": "2026-12-26T14:34:27.099294Z",
+  "incident_id": "inc-1496b0fa",
+  "incident_summary": "Upstream API rate limiting causing cascading retry amplification and high client latency. (component: enrichment-client, outcome: incident)",
+  "failure_class": "api_dependency",
+  "severity": "critical",
+  "outcome": "incident",
+  "root_cause": "API failure or rate limiting on enrichment-client: Upstream API (upstream-api) returned HTTP 429 Too Many Requests; Retry-After: 30 ignored by tight retry loop.",
+  "confidence": 70,
+  "confidence_band": "medium",
+  "confidence_justification": [
+    "6 supporting record(s); mean evidence-strength rating 0.78.",
+    "1 independent source cluster(s) corroborate the claim.",
+    "Evidence consistency is 100%; 0 contradictory record(s).",
+    "Synthetic bundle evidence caps confidence at 70; live telemetry corroboration is absent."
+  ],
+  "affected_components": [
+    "enrichment-client",
+    "upstream-api",
+    "checkout-service"
+  ],
+  "incident_timeline": [
+    {
+      "timestamp": "2026-12-19T11:45:00Z",
+      "source": "repository_artifact",
+      "type": "configuration_snapshot",
+      "resource": "enrichment-client",
+      "summary": "HTTP client uses aggressive fixed 100ms retries (max_retries=10) and ignores Retry-After headers.",
+      "evidence_id": "ev-8dd282d8c8"
+    },
+    {
+      "timestamp": "2026-12-19T11:48:00Z",
+      "source": "logs",
+      "type": "application_log",
+      "resource": "enrichment-client",
+      "summary": "Upstream API (upstream-api) returned HTTP 429 Too Many Requests; Retry-After: 30 ignored by tight retry loop.",
+      "evidence_id": "ev-a2bf47547d"
+    },
+    {
+      "timestamp": "2026-12-19T11:52:00Z",
+      "source": "metrics",
+      "type": "metric",
+      "resource": "enrichment-client",
+      "summary": "Request latency (2150ms vs 140ms) and retry count increased while successful responses dropped to 53.5%.",
+      "evidence_id": "ev-cec9622c12"
+    },
+    {
+      "timestamp": "2026-12-19T11:56:00Z",
+      "source": "dependency",
+      "type": "service_map",
+      "resource": "upstream-api",
+      "summary": "enrichment-client depends on external upstream-api for customer risk scoring.",
+      "evidence_id": "ev-af4eca4824"
+    },
+    {
+      "timestamp": "2026-12-19T11:56:00Z",
+      "source": "dependency",
+      "type": "service_map",
+      "resource": "upstream-api",
+      "summary": "enrichment-client sends synchronous enrichment requests to upstream-api",
+      "evidence_id": "ev-a2271a8351"
+    },
+    {
+      "timestamp": "2026-12-19T11:56:00Z",
+      "source": "dependency",
+      "type": "service_map",
+      "resource": "enrichment-client",
+      "summary": "checkout-service awaits synchronous risk score from enrichment-client",
+      "evidence_id": "ev-0da28d73b1"
+    }
+  ],
+  "dependency_and_blast_radius": {
+    "nodes": [
+      {
+        "id": "enrichment-client",
+        "label": "enrichment-client",
+        "affected": true,
+        "role": "primary"
+      },
+      {
+        "id": "upstream-api",
+        "label": "upstream-api",
+        "affected": false,
+        "role": "upstream",
+        "relationship_evidence_id": "ev-af4eca4824"
+      },
+      {
+        "id": "checkout-service",
+        "label": "checkout-service",
+        "affected": false,
+        "role": "downstream",
+        "relationship_evidence_id": "ev-0da28d73b1"
+      }
+    ],
+    "edges": [
+      {
+        "source": "upstream-api",
+        "target": "enrichment-client",
+        "label": "upstream dependency",
+        "evidence_id": "ev-af4eca4824"
+      },
+      {
+        "source": "upstream-api",
+        "target": "enrichment-client",
+        "label": "external API provider",
+        "evidence_id": "ev-a2271a8351"
+      },
+      {
+        "source": "enrichment-client",
+        "target": "checkout-service",
+        "label": "downstream caller",
+        "evidence_id": "ev-0da28d73b1"
+      }
+    ],
+    "upstream": [
+      "upstream-api"
+    ],
+    "downstream": [
+      "checkout-service"
+    ],
+    "blast_radius": "1 upstream dependency(ies); 1 downstream consumer(s)"
+  },
+  "evidence": [
+    {
+      "evidence_id": "ev-a2bf47547d",
+      "source_name": "logs",
+      "source_type": "application_log",
+      "resource_ref": "enrichment-client",
+      "event_timestamp": "2026-12-19T11:48:00Z",
+      "retrieved_at": "2026-12-26T14:34:27.097249Z",
+      "excerpt": "Upstream API (upstream-api) returned HTTP 429 Too Many Requests; Retry-After: 30 ignored by tight retry loop.",
+      "content_hash": "7d8058d74c4819a5755fb56e080b7a05d4928ada46f4aa09f9c866f587acdd60",
+      "source_reference": null,
+      "redaction_status": "checked",
+      "simulated": true,
+      "prompt_injection_detected": false,
+      "stage": "telemetry"
+    },
+    {
+      "evidence_id": "ev-cec9622c12",
+      "source_name": "metrics",
+      "source_type": "metric",
+      "resource_ref": "enrichment-client",
+      "event_timestamp": "2026-12-19T11:52:00Z",
+      "retrieved_at": "2026-12-26T14:34:27.097300Z",
+      "excerpt": {
+        "summary": "Request latency (2150ms vs 140ms) and retry count increased while successful responses dropped to 53.5%.",
+        "name": "http_429_ratio",
+        "value": 46.5,
+        "baseline": 0.1,
+        "unit": "%"
+      },
+      "content_hash": "fd5ca21ec8c1e688c6e0b0451bba4e2b60c56913120f60be5118728bb3945478",
+      "source_reference": null,
+      "redaction_status": "checked",
+      "simulated": true,
+      "prompt_injection_detected": false,
+      "stage": "telemetry"
+    },
+    {
+      "evidence_id": "ev-af4eca4824",
+      "source_name": "dependency",
+      "source_type": "service_map",
+      "resource_ref": "upstream-api",
+      "event_timestamp": "2026-12-19T11:56:00Z",
+      "retrieved_at": "2026-12-26T14:34:27.097326Z",
+      "excerpt": "enrichment-client depends on external upstream-api for customer risk scoring.",
+      "content_hash": "55f2f56775ead74fe68c505da4f91d1f4056e60f88e14bf4cc5139ae082ebaab",
+      "source_reference": null,
+      "redaction_status": "checked",
+      "simulated": true,
+      "prompt_injection_detected": false,
+      "stage": "telemetry"
+    },
+    {
+      "evidence_id": "ev-a2271a8351",
+      "source_name": "dependency",
+      "source_type": "service_map",
+      "resource_ref": "upstream-api",
+      "event_timestamp": "2026-12-19T11:56:00Z",
+      "retrieved_at": "2026-12-26T14:34:27.097964Z",
+      "excerpt": {
+        "summary": "enrichment-client sends synchronous enrichment requests to upstream-api",
+        "source": "upstream-api",
+        "target": "enrichment-client",
+        "relationship": "external API provider"
+      },
+      "content_hash": "31d479370eb54a018d93cb01b9baa76978aa608f244359ba4e2ad2fa61a760c8",
+      "source_reference": null,
+      "redaction_status": "checked",
+      "simulated": true,
+      "prompt_injection_detected": false,
+      "stage": "artifacts"
+    },
+    {
+      "evidence_id": "ev-0da28d73b1",
+      "source_name": "dependency",
+      "source_type": "service_map",
+      "resource_ref": "enrichment-client",
+      "event_timestamp": "2026-12-19T11:56:00Z",
+      "retrieved_at": "2026-12-26T14:34:27.098011Z",
+      "excerpt": {
+        "summary": "checkout-service awaits synchronous risk score from enrichment-client",
+        "source": "enrichment-client",
+        "target": "checkout-service",
+        "relationship": "downstream caller"
+      },
+      "content_hash": "50de0c3c5a64cbc052f8691a83b732f08ed4d65870f3d7338547f895108e84a4",
+      "source_reference": null,
+      "redaction_status": "checked",
+      "simulated": true,
+      "prompt_injection_detected": false,
+      "stage": "artifacts"
+    },
+    {
+      "evidence_id": "ev-8dd282d8c8",
+      "source_name": "repository_artifact",
+      "source_type": "configuration_snapshot",
+      "resource_ref": "enrichment-client",
+      "event_timestamp": "2026-12-19T11:45:00Z",
+      "retrieved_at": "2026-12-26T14:34:27.098100Z",
+      "excerpt": {
+        "summary": "HTTP client uses aggressive fixed 100ms retries (max_retries=10) and ignores Retry-After headers.",
+        "path": "services/enrichment-client/http_client.yaml",
+        "artifact_type": "configuration_snapshot",
+        "current_snippet": "http_client:\n  max_retries: 10\n  backoff_ms: 100\n  respect_retry_after: false\n  rate_limit_rps: null",
+        "previous_snippet": null,
+        "commit_sha": null
+      },
+      "content_hash": "d0a0b9c6a752a3d0e3f09bd6d6c127abbaeb831df19a15def3b0aa8516118473",
+      "source_reference": "services/enrichment-client/http_client.yaml",
+      "redaction_status": "checked",
+      "simulated": true,
+      "prompt_injection_detected": false,
+      "stage": "artifacts"
+    }
+  ],
+  "hypotheses": [
+    {
+      "hypothesis_id": "hyp-1",
+      "statement": "API failure or rate limiting affecting enrichment-client",
+      "failure_domain": "api_dependency",
+      "status": "supported",
+      "supporting_evidence_ids": [
+        "ev-a2bf47547d",
+        "ev-af4eca4824",
+        "ev-a2271a8351",
+        "ev-8dd282d8c8"
+      ],
+      "contradicting_evidence_ids": [],
+      "rationale": "Supported by 4 domain-aligned record(s) (domain score 28.0).",
+      "confidence_impact": "Primary supported root-cause hypothesis"
+    },
+    {
+      "hypothesis_id": "hyp-2",
+      "statement": "Transient telemetry spike or false alarm without sustained service degradation",
+      "failure_domain": "unknown",
+      "status": "rejected",
+      "supporting_evidence_ids": [],
+      "contradicting_evidence_ids": [
+        "ev-a2bf47547d",
+        "ev-cec9622c12"
+      ],
+      "rationale": "Rejected: 2 corroborated error/anomaly record(s) contradict a transient false alarm.",
+      "confidence_impact": "Rejected by error evidence"
+    },
+    {
+      "hypothesis_id": "hyp-3",
+      "statement": "Recent runtime configuration or infrastructure resource modification",
+      "failure_domain": "infrastructure_config",
+      "status": "rejected",
+      "supporting_evidence_ids": [],
+      "contradicting_evidence_ids": [
+        "ev-a2bf47547d",
+        "ev-cec9622c12"
+      ],
+      "rationale": "Rejected: retrieved logs, metrics, and change artifacts do not implicate this failure domain.",
+      "confidence_impact": "Low alignment with retrieved evidence"
+    }
+  ],
+  "missing_evidence_and_limitations": [
+    "Live external monitoring connector corroboration (GitHub/GCP/Instana/Prometheus) not configured."
+  ],
+  "recommended_remediation": {
+    "recommendation_id": "rem-f7484688",
+    "action": "Configure client to honor Retry-After headers, reduce max_retries to 3, and add exponential backoff in services/enrichment-client/http_client.yaml.",
+    "affected_files_or_services": [
+      "enrichment-client",
+      "services/enrichment-client/http_client.yaml"
+    ],
+    "current_observed_state": "http_client:\n  max_retries: 10\n  backoff_ms: 100\n  respect_retry_after: false\n  rate_limit_rps: null",
+    "proposed_state": "http_client:\n  max_retries: 3\n  backoff_ms: 1000\n  respect_retry_after: true\n  rate_limit_rps: null",
+    "proposed_changes": [
+      {
+        "target": "services/enrichment-client/http_client.yaml",
+        "change_type": "rate_limit_backoff_config",
+        "current_state": "http_client:\n  max_retries: 10\n  backoff_ms: 100\n  respect_retry_after: false\n  rate_limit_rps: null",
+        "proposed_state": "http_client:\n  max_retries: 3\n  backoff_ms: 1000\n  respect_retry_after: true\n  rate_limit_rps: null",
+        "patch_preview": "--- a/services/enrichment-client/http_client.yaml\n+++ b/services/enrichment-client/http_client.yaml\n@@ -1,5 +1,5 @@\n http_client:\n-  max_retries: 10\n-  backoff_ms: 100\n-  respect_retry_after: false\n+  max_retries: 3\n+  backoff_ms: 1000\n+  respect_retry_after: true\n   rate_limit_rps: null"
+      }
+    ],
+    "proposed_patch": "--- a/services/enrichment-client/http_client.yaml\n+++ b/services/enrichment-client/http_client.yaml\n@@ -1,5 +1,5 @@\n http_client:\n-  max_retries: 10\n-  backoff_ms: 100\n-  respect_retry_after: false\n+  max_retries: 3\n+  backoff_ms: 1000\n+  respect_retry_after: true\n   rate_limit_rps: null",
+    "justification": "HTTP 429 responses escalated due to fixed 100ms retries ignoring Retry-After: 30 headers.",
+    "minimal_remediation_rationale": "Stops retry-storm amplification immediately from client configuration without requiring upstream quota changes.",
+    "alternative_options": [
+      "Enable response caching for repeatable enrichment lookups.",
+      "Request higher rate quota from upstream-api provider."
+    ],
+    "execution_allowed": false
+  },
+  "risk_assessment": {
+    "risk_level": "High",
+    "probability": "Low-to-Medium (15\u201330% heuristic estimate \u2014 uncalibrated)",
+    "probability_rationale": "Derived qualitatively from confidence=70/100, 0 contradiction(s), and 3 connected component(s). Not calibrated against historical remediation outcomes.",
+    "operational_impact": [
+      "Primary affected service: enrichment-client.",
+      "Blast radius scope: 1 upstream dependency(ies); 1 downstream consumer(s).",
+      "Recommended change target(s): enrichment-client, services/enrichment-client/http_client.yaml."
+    ],
+    "affected_services_and_dependencies": [
+      "checkout-service",
+      "enrichment-client",
+      "upstream-api"
+    ],
+    "possible_downtime": "Brief rolling restart window possible if runtime config/code reload is applied by operator; exact duration unavailable without deployment orchestration telemetry.",
+    "data_loss_or_integrity_risks": "Low direct data-loss risk; verify in-flight request draining during any operator restart.",
+    "security_implications": "No credential elevation proposed; maintain existing secret redaction and least-privilege access.",
+    "business_impact": [
+      "Unavailable from technical telemetry \u2014 confirm business criticality, SLA penalty, and user exposure with service owner."
+    ],
+    "assumptions": [
+      "Remediation will be reviewed and manually executed by an authorized engineer outside TraceRoot AI.",
+      "Staging/canary verification will precede production rollout where applicable.",
+      "Diagnosis relied partially or wholly on bundle/demo telemetry without live production confirmation."
+    ],
+    "unavailable_information": [
+      "Live external monitoring connector corroboration (GitHub/GCP/Instana/Prometheus) not configured.",
+      "Business revenue/SLA impact figures are unavailable in bundle telemetry."
+    ]
+  },
+  "validation_plan": [
+    "Capture read-only snapshot of current configuration/version for enrichment-client, services/enrichment-client/http_client.yaml.",
+    "Verify read-only baseline metrics and error logs for enrichment-client immediately prior to change.",
+    "Verify enrichment-client readiness and liveness health endpoints return HTTP 200 OK.",
+    "Error rate (HTTP 4xx/5xx or failed job count)",
+    "Error rate returns within 2x baseline for >= 15 consecutive minutes."
+  ],
+  "validation_details": {
+    "pre_remediation_checks": [
+      "Capture read-only snapshot of current configuration/version for enrichment-client, services/enrichment-client/http_client.yaml.",
+      "Verify read-only baseline metrics and error logs for enrichment-client immediately prior to change."
+    ],
+    "expected_result": "enrichment-client error rate returns to baseline and normal processing resumes without regressions.",
+    "test_cases": [
+      "Run staging/dry-run validation of proposed change for api dependency before production apply.",
+      "Verify edge cases (null fields / rate-limit headers / schema compatibility / memory headroom)."
+    ],
+    "health_checks": [
+      "Verify enrichment-client readiness and liveness health endpoints return HTTP 200 OK.",
+      "Confirm downstream dependent services report healthy intake."
+    ],
+    "metrics_to_monitor": [
+      "Error rate (HTTP 4xx/5xx or failed job count)",
+      "Throughput / successful records per minute",
+      "p95 latency and resource utilization (memory/connections)"
+    ],
+    "log_conditions_to_verify": [
+      "Absence of recurring timeout / 403 / 429 / 503 / OOMKilled / compilation errors in service logs.",
+      "Clean completion of next scheduled or test execution cycle."
+    ],
+    "acceptance_criteria": [
+      "Error rate returns within 2x baseline for >= 15 consecutive minutes.",
+      "Zero new data-quality or schema contract rejections."
+    ],
+    "post_remediation_verification_steps": [
+      "Observe enrichment-client metrics and logs for 15\u201330 minutes after human-applied change.",
+      "Confirm downstream consumers clear any accumulated backlog cleanly."
+    ]
+  },
+  "rollback_plan": [
+    "Trigger: Error rate on enrichment-client increases or fails to recover within 10 minutes of change.",
+    "Trigger: New regressions appear in downstream consumers or resource exhaustion recurs.",
+    "Restore: Unavailable in retrieved evidence \u2014 operator must export current config/commit hash prior to applying change.",
+    "Restore previous configuration or code revision for enrichment-client, services/enrichment-client/http_client.yaml.",
+    "Perform controlled reload/rollout if required by deployment target."
+  ],
+  "rollback_details": {
+    "trigger_conditions": [
+      "Error rate on enrichment-client increases or fails to recover within 10 minutes of change.",
+      "New regressions appear in downstream consumers or resource exhaustion recurs."
+    ],
+    "previous_version_or_config": "Unavailable in retrieved evidence \u2014 operator must export current config/commit hash prior to applying change.",
+    "rollback_steps": [
+      "Restore previous configuration or code revision for enrichment-client, services/enrichment-client/http_client.yaml.",
+      "Perform controlled reload/rollout if required by deployment target.",
+      "Pause replay/backfill tasks until baseline stability is confirmed."
+    ],
+    "rollback_risks": [
+      "Reverting may re-expose the original failure mode until an alternate fix is prepared.",
+      "Partial batches processed during the change window may require idempotency checks."
+    ],
+    "post_rollback_validation": [
+      "Verify enrichment-client returns to pre-change state with no new failure modes.",
+      "Monitor health checks, logs, and queue depth for 15 minutes."
+    ]
+  },
+  "execution_status": "NOT_EXECUTED",
+  "approval": {
+    "status": "PENDING",
+    "reviewer": null,
+    "reviewer_role": null,
+    "timestamp": null,
+    "comments": null
+  },
+  "approval_history": []
+}

@@ -1,0 +1,86 @@
+{
+  "incident_id": null,
+  "title": "Identity connector requests rejected with HTTP 403",
+  "service": "identity-connector",
+  "component": "identity-connector",
+  "environment": "production",
+  "observed_at": "2026-12-19T12:00:00Z",
+  "time_window": {
+    "start": "2026-12-19T11:45:00Z",
+    "end": "2026-12-19T12:00:00Z"
+  },
+  "description": "Connector failing to authenticate against upstream data lake bucket after workload identity update.",
+  "symptoms": [
+    "100% of storage read attempts returning HTTP 403 Forbidden",
+    "Connector sync halted"
+  ],
+  "alerts": [
+    {
+      "alert_id": "al-auth-501",
+      "fingerprint": "identity-connector:auth_403",
+      "name": "Upstream authorization rejected",
+      "component": "identity-connector",
+      "metric": "auth_error_count",
+      "severity_hint": "critical",
+      "timestamp": "2026-12-19T11:49:00Z",
+      "message": "HTTP 403 PermissionDenied on lakehouse-bucket reads"
+    }
+  ],
+  "metrics": [
+    {
+      "name": "http_403_rate",
+      "resource": "identity-connector",
+      "value": 100,
+      "baseline": 0,
+      "unit": "%",
+      "timestamp": "2026-12-19T11:50:00Z",
+      "summary": "Authorization failure ratio jumped from 0% to 100% at 11:48Z."
+    }
+  ],
+  "logs": [
+    {
+      "source": "logs",
+      "type": "application_log",
+      "level": "ERROR",
+      "resource": "identity-connector",
+      "timestamp": "2026-12-19T11:48:00Z",
+      "excerpt": "Repeated HTTP 403 PermissionDenied from lakehouse-bucket; service account lacks storage.objects.get permission."
+    }
+  ],
+  "events": [
+    {
+      "source": "config",
+      "type": "configuration_snapshot",
+      "resource": "identity-connector",
+      "timestamp": "2026-12-19T11:46:00Z",
+      "excerpt": "Configured workload identity binding only includes roles/logging.logWriter; required read role roles/storage.objectViewer is missing."
+    },
+    {
+      "source": "history",
+      "type": "change_history",
+      "resource": "identity-connector",
+      "timestamp": "2026-12-19T11:45:00Z",
+      "excerpt": "Terraform IAM policy change applied at 11:45Z immediately before 403 authentication failures began at 11:48Z."
+    }
+  ],
+  "dependencies": [
+    {
+      "source": "lakehouse-bucket",
+      "target": "identity-connector",
+      "relationship": "upstream object store",
+      "timestamp": "2026-12-19T11:46:00Z",
+      "evidence": "identity-connector reads raw datasets from lakehouse-bucket"
+    }
+  ],
+  "artifacts": [
+    {
+      "artifact_type": "configuration_snapshot",
+      "path": "infra/iam/identity_connector.tf",
+      "resource": "identity-connector",
+      "timestamp": "2026-12-19T11:45:00Z",
+      "summary": "IAM binding replaced roles/storage.objectViewer with roles/logging.logWriter.",
+      "current_snippet": "roles = [\"roles/logging.logWriter\"]",
+      "previous_snippet": "roles = [\"roles/logging.logWriter\", \"roles/storage.objectViewer\"]"
+    }
+  ]
+}

@@ -1,0 +1,468 @@
+{
+  "package_version": "2.0.0",
+  "generated_at": "2026-12-26T14:34:27.002195Z",
+  "incident_id": "inc-99f5d079",
+  "incident_summary": "Scheduled orders ingestion job failed after repeated upstream read timeouts; throughput dropped to zero. (component: orders-ingest, outcome: incident)",
+  "failure_class": "data_pipeline",
+  "severity": "high",
+  "outcome": "incident",
+  "root_cause": "Data pipeline failure on orders-ingest: Latest run status: FAILED; task stopped at extract stage; retry count (3/3) exceeded.",
+  "confidence": 70,
+  "confidence_band": "medium",
+  "confidence_justification": [
+    "8 supporting record(s); mean evidence-strength rating 0.78.",
+    "1 independent source cluster(s) corroborate the claim.",
+    "Evidence consistency is 100%; 0 contradictory record(s).",
+    "Synthetic bundle evidence caps confidence at 70; live telemetry corroboration is absent."
+  ],
+  "affected_components": [
+    "orders-ingest",
+    "orders-source-db",
+    "orders-warehouse"
+  ],
+  "incident_timeline": [
+    {
+      "timestamp": "2026-12-19T11:40:00Z",
+      "source": "repository_artifact",
+      "type": "configuration_snapshot",
+      "resource": "orders-ingest",
+      "summary": "Extractor configuration shows read_timeout_seconds=15, batch_size=50000, max_retries=3 without exponential backoff.",
+      "evidence_id": "ev-f558c31709"
+    },
+    {
+      "timestamp": "2026-12-19T11:44:00Z",
+      "source": "execution",
+      "type": "pipeline_run",
+      "resource": "orders-ingest",
+      "summary": "Latest run status: FAILED; task stopped at extract stage; retry count (3/3) exceeded.",
+      "evidence_id": "ev-d58548d9ef"
+    },
+    {
+      "timestamp": "2026-12-19T11:45:00Z",
+      "source": "dependency",
+      "type": "service_map",
+      "resource": "orders-source-db",
+      "summary": "orders-ingest extracts batches from orders-source-db",
+      "evidence_id": "ev-1bcb14b39e"
+    },
+    {
+      "timestamp": "2026-12-19T11:45:00Z",
+      "source": "dependency",
+      "type": "service_map",
+      "resource": "orders-ingest",
+      "summary": "orders-ingest publishes curated tables to orders-warehouse",
+      "evidence_id": "ev-27eec05979"
+    },
+    {
+      "timestamp": "2026-12-19T11:46:00Z",
+      "source": "metrics",
+      "type": "metric",
+      "resource": "orders-source-db",
+      "summary": "Upstream extract read latency spiked from 380ms to 16200ms, exceeding 15s worker socket timeout.",
+      "evidence_id": "ev-57bd10112a"
+    },
+    {
+      "timestamp": "2026-12-19T11:48:00Z",
+      "source": "logs",
+      "type": "application_log",
+      "resource": "orders-ingest",
+      "summary": "Worker exited after upstream read timeout (15000ms exceeded); run_id=run-demo-42, stage=extract.",
+      "evidence_id": "ev-5e41a4d629"
+    },
+    {
+      "timestamp": "2026-12-19T11:52:00Z",
+      "source": "metrics",
+      "type": "metric",
+      "resource": "orders-ingest",
+      "summary": "Successful row throughput fell to 0 while queue depth rose to 4820 above 20 baseline.",
+      "evidence_id": "ev-c90d115817"
+    },
+    {
+      "timestamp": "2026-12-19T11:56:00Z",
+      "source": "history",
+      "type": "execution_history",
+      "resource": "orders-ingest",
+      "summary": "Previous run succeeded at 11:00Z; failure began after upstream source DB latency increased at 11:43Z.",
+      "evidence_id": "ev-15b2035ae5"
+    }
+  ],
+  "dependency_and_blast_radius": {
+    "nodes": [
+      {
+        "id": "orders-ingest",
+        "label": "orders-ingest",
+        "affected": true,
+        "role": "primary"
+      },
+      {
+        "id": "orders-source-db",
+        "label": "orders-source-db",
+        "affected": false,
+        "role": "upstream",
+        "relationship_evidence_id": "ev-1bcb14b39e"
+      },
+      {
+        "id": "orders-warehouse",
+        "label": "orders-warehouse",
+        "affected": false,
+        "role": "downstream",
+        "relationship_evidence_id": "ev-27eec05979"
+      }
+    ],
+    "edges": [
+      {
+        "source": "orders-source-db",
+        "target": "orders-ingest",
+        "label": "upstream data source",
+        "evidence_id": "ev-1bcb14b39e"
+      },
+      {
+        "source": "orders-ingest",
+        "target": "orders-warehouse",
+        "label": "downstream sink",
+        "evidence_id": "ev-27eec05979"
+      }
+    ],
+    "upstream": [
+      "orders-source-db"
+    ],
+    "downstream": [
+      "orders-warehouse"
+    ],
+    "blast_radius": "1 upstream dependency(ies); 1 downstream consumer(s)"
+  },
+  "evidence": [
+    {
+      "evidence_id": "ev-5e41a4d629",
+      "source_name": "logs",
+      "source_type": "application_log",
+      "resource_ref": "orders-ingest",
+      "event_timestamp": "2026-12-19T11:48:00Z",
+      "retrieved_at": "2026-12-26T14:34:26.999890Z",
+      "excerpt": "Worker exited after upstream read timeout (15000ms exceeded); run_id=run-demo-42, stage=extract.",
+      "content_hash": "55951b2313c57c04e3c159a247c623a32f391d3ba2b7077ad3be42b52bd1c4d7",
+      "source_reference": null,
+      "redaction_status": "checked",
+      "simulated": true,
+      "prompt_injection_detected": false,
+      "stage": "telemetry"
+    },
+    {
+      "evidence_id": "ev-c90d115817",
+      "source_name": "metrics",
+      "source_type": "metric",
+      "resource_ref": "orders-ingest",
+      "event_timestamp": "2026-12-19T11:52:00Z",
+      "retrieved_at": "2026-12-26T14:34:26.999941Z",
+      "excerpt": {
+        "summary": "Successful row throughput fell to 0 while queue depth rose to 4820 above 20 baseline.",
+        "name": "rows_ingested_per_min",
+        "value": 0,
+        "baseline": 1240,
+        "unit": "rows/min"
+      },
+      "content_hash": "51f8761d3e49a7c4b7f7b889fbed4061676bb01e6cbc47b5516091efd4154d4b",
+      "source_reference": null,
+      "redaction_status": "checked",
+      "simulated": true,
+      "prompt_injection_detected": false,
+      "stage": "telemetry"
+    },
+    {
+      "evidence_id": "ev-57bd10112a",
+      "source_name": "metrics",
+      "source_type": "metric",
+      "resource_ref": "orders-source-db",
+      "event_timestamp": "2026-12-19T11:46:00Z",
+      "retrieved_at": "2026-12-26T14:34:26.999986Z",
+      "excerpt": {
+        "summary": "Upstream extract read latency spiked from 380ms to 16200ms, exceeding 15s worker socket timeout.",
+        "name": "upstream_query_latency_ms",
+        "value": 16200,
+        "baseline": 380,
+        "unit": "ms"
+      },
+      "content_hash": "a021c742c017708ddc8036c6ac38eb81b0c1e457eb959c099dc4cb98589b3afb",
+      "source_reference": null,
+      "redaction_status": "checked",
+      "simulated": true,
+      "prompt_injection_detected": false,
+      "stage": "telemetry"
+    },
+    {
+      "evidence_id": "ev-d58548d9ef",
+      "source_name": "execution",
+      "source_type": "pipeline_run",
+      "resource_ref": "orders-ingest",
+      "event_timestamp": "2026-12-19T11:44:00Z",
+      "retrieved_at": "2026-12-26T14:34:27.000014Z",
+      "excerpt": "Latest run status: FAILED; task stopped at extract stage; retry count (3/3) exceeded.",
+      "content_hash": "18475949d5c028d59aa43644729bde0719b85526c692e1e70cb4187e7a4a2a93",
+      "source_reference": null,
+      "redaction_status": "checked",
+      "simulated": true,
+      "prompt_injection_detected": false,
+      "stage": "telemetry"
+    },
+    {
+      "evidence_id": "ev-15b2035ae5",
+      "source_name": "history",
+      "source_type": "execution_history",
+      "resource_ref": "orders-ingest",
+      "event_timestamp": "2026-12-19T11:56:00Z",
+      "retrieved_at": "2026-12-26T14:34:27.000043Z",
+      "excerpt": "Previous run succeeded at 11:00Z; failure began after upstream source DB latency increased at 11:43Z.",
+      "content_hash": "338eed724d04e66fb2dc42e004e5ca2ebb7d517f341ca8e8f440f8e8d319f0fb",
+      "source_reference": null,
+      "redaction_status": "checked",
+      "simulated": true,
+      "prompt_injection_detected": false,
+      "stage": "telemetry"
+    },
+    {
+      "evidence_id": "ev-1bcb14b39e",
+      "source_name": "dependency",
+      "source_type": "service_map",
+      "resource_ref": "orders-source-db",
+      "event_timestamp": "2026-12-19T11:45:00Z",
+      "retrieved_at": "2026-12-26T14:34:27.000792Z",
+      "excerpt": {
+        "summary": "orders-ingest extracts batches from orders-source-db",
+        "source": "orders-source-db",
+        "target": "orders-ingest",
+        "relationship": "upstream data source"
+      },
+      "content_hash": "e6cb9dd75a2a7830719fde33338532abff1a19dfec39ff8e7ea564e97acfcf12",
+      "source_reference": null,
+      "redaction_status": "checked",
+      "simulated": true,
+      "prompt_injection_detected": false,
+      "stage": "artifacts"
+    },
+    {
+      "evidence_id": "ev-27eec05979",
+      "source_name": "dependency",
+      "source_type": "service_map",
+      "resource_ref": "orders-ingest",
+      "event_timestamp": "2026-12-19T11:45:00Z",
+      "retrieved_at": "2026-12-26T14:34:27.000832Z",
+      "excerpt": {
+        "summary": "orders-ingest publishes curated tables to orders-warehouse",
+        "source": "orders-ingest",
+        "target": "orders-warehouse",
+        "relationship": "downstream sink"
+      },
+      "content_hash": "d3abc2182c863774f39b8c6f2eeab0d3f54dd9f9735040752f0ed1cfc363f703",
+      "source_reference": null,
+      "redaction_status": "checked",
+      "simulated": true,
+      "prompt_injection_detected": false,
+      "stage": "artifacts"
+    },
+    {
+      "evidence_id": "ev-f558c31709",
+      "source_name": "repository_artifact",
+      "source_type": "configuration_snapshot",
+      "resource_ref": "orders-ingest",
+      "event_timestamp": "2026-12-19T11:40:00Z",
+      "retrieved_at": "2026-12-26T14:34:27.000916Z",
+      "excerpt": {
+        "summary": "Extractor configuration shows read_timeout_seconds=15, batch_size=50000, max_retries=3 without exponential backoff.",
+        "path": "pipelines/orders_ingest/config.yaml",
+        "artifact_type": "configuration_snapshot",
+        "current_snippet": "extract:\n  source: orders-source-db\n  batch_size: 50000\n  read_timeout_seconds: 15\n  max_retries: 3\n  backoff_strategy: none",
+        "previous_snippet": null,
+        "commit_sha": null
+      },
+      "content_hash": "a06e6551e0edc4c60f6a9b5058f73f2c7fa2017d86accdc332c275c4edb696c2",
+      "source_reference": "pipelines/orders_ingest/config.yaml",
+      "redaction_status": "checked",
+      "simulated": true,
+      "prompt_injection_detected": false,
+      "stage": "artifacts"
+    }
+  ],
+  "hypotheses": [
+    {
+      "hypothesis_id": "hyp-1",
+      "statement": "Data pipeline failure affecting orders-ingest",
+      "failure_domain": "data_pipeline",
+      "status": "supported",
+      "supporting_evidence_ids": [
+        "ev-5e41a4d629",
+        "ev-c90d115817",
+        "ev-d58548d9ef",
+        "ev-15b2035ae5",
+        "ev-1bcb14b39e",
+        "ev-27eec05979"
+      ],
+      "contradicting_evidence_ids": [],
+      "rationale": "Supported by 6 domain-aligned record(s) (domain score 32.2).",
+      "confidence_impact": "Primary supported root-cause hypothesis"
+    },
+    {
+      "hypothesis_id": "hyp-2",
+      "statement": "Transient telemetry spike or false alarm without sustained service degradation",
+      "failure_domain": "unknown",
+      "status": "rejected",
+      "supporting_evidence_ids": [],
+      "contradicting_evidence_ids": [
+        "ev-5e41a4d629",
+        "ev-c90d115817",
+        "ev-57bd10112a",
+        "ev-d58548d9ef",
+        "ev-15b2035ae5",
+        "ev-f558c31709"
+      ],
+      "rationale": "Rejected: 6 corroborated error/anomaly record(s) contradict a transient false alarm.",
+      "confidence_impact": "Rejected by error evidence"
+    },
+    {
+      "hypothesis_id": "hyp-3",
+      "statement": "Recent runtime configuration or infrastructure resource modification",
+      "failure_domain": "infrastructure_config",
+      "status": "rejected",
+      "supporting_evidence_ids": [],
+      "contradicting_evidence_ids": [
+        "ev-5e41a4d629",
+        "ev-c90d115817"
+      ],
+      "rationale": "Rejected: retrieved logs, metrics, and change artifacts do not implicate this failure domain.",
+      "confidence_impact": "Low alignment with retrieved evidence"
+    }
+  ],
+  "missing_evidence_and_limitations": [
+    "Live external monitoring connector corroboration (GitHub/GCP/Instana/Prometheus) not configured."
+  ],
+  "recommended_remediation": {
+    "recommendation_id": "rem-a96867f4",
+    "action": "Increase upstream extract read timeout and enable bounded exponential backoff in pipelines/orders_ingest/config.yaml, after verifying upstream DB query health.",
+    "affected_files_or_services": [
+      "orders-ingest",
+      "pipelines/orders_ingest/config.yaml"
+    ],
+    "current_observed_state": "extract:\n  source: orders-source-db\n  batch_size: 50000\n  read_timeout_seconds: 15\n  max_retries: 3\n  backoff_strategy: none",
+    "proposed_state": "read_timeout_seconds: 45 with exponential_jitter backoff while investigating upstream source DB latency.",
+    "proposed_changes": [
+      {
+        "target": "pipelines/orders_ingest/config.yaml",
+        "change_type": "configuration_update",
+        "current_state": "extract:\n  source: orders-source-db\n  batch_size: 50000\n  read_timeout_seconds: 15\n  max_retries: 3\n  backoff_strategy: none",
+        "proposed_state": "extract:\n  source: orders-source-db\n  batch_size: 50000\n  read_timeout_seconds: 45\n  max_retries: 3\n  backoff_strategy: exponential_jitter",
+        "patch_preview": "--- a/pipelines/orders_ingest/config.yaml\n+++ b/pipelines/orders_ingest/config.yaml\n@@ -1,6 +1,6 @@\n extract:\n   source: orders-source-db\n   batch_size: 50000\n-  read_timeout_seconds: 15\n+  read_timeout_seconds: 45\n   max_retries: 3\n-  backoff_strategy: none\n+  backoff_strategy: exponential_jitter"
+      }
+    ],
+    "proposed_patch": "--- a/pipelines/orders_ingest/config.yaml\n+++ b/pipelines/orders_ingest/config.yaml\n@@ -1,6 +1,6 @@\n extract:\n   source: orders-source-db\n   batch_size: 50000\n-  read_timeout_seconds: 15\n+  read_timeout_seconds: 45\n   max_retries: 3\n-  backoff_strategy: none\n+  backoff_strategy: exponential_jitter",
+    "justification": "Worker logs show extraction aborted at 15s read timeout without backoff while upstream DB latency spiked.",
+    "minimal_remediation_rationale": "Adjusts only client timeout/backoff parameters in extract configuration without altering schema, storage, or batch logic.",
+    "alternative_options": [
+      "Temporarily reduce extract batch_size (e.g., 50000 -> 10000) to lower upstream query latency.",
+      "Defer scheduled ingest run until upstream orders-source-db latency returns to baseline."
+    ],
+    "execution_allowed": false
+  },
+  "risk_assessment": {
+    "risk_level": "High",
+    "probability": "Low-to-Medium (15\u201330% heuristic estimate \u2014 uncalibrated)",
+    "probability_rationale": "Derived qualitatively from confidence=70/100, 0 contradiction(s), and 3 connected component(s). Not calibrated against historical remediation outcomes.",
+    "operational_impact": [
+      "Primary affected service: orders-ingest.",
+      "Blast radius scope: 1 upstream dependency(ies); 1 downstream consumer(s).",
+      "Recommended change target(s): orders-ingest, pipelines/orders_ingest/config.yaml."
+    ],
+    "affected_services_and_dependencies": [
+      "orders-ingest",
+      "orders-source-db",
+      "orders-warehouse"
+    ],
+    "possible_downtime": "Minimal to none for pipeline/SQL/IAM update; exact impact depends on execution schedule.",
+    "data_loss_or_integrity_risks": "High care required: do not bypass validation or replay unvalidated DLQ/quarantine records before verifying schema and idempotency.",
+    "security_implications": "No credential elevation proposed; maintain existing secret redaction and least-privilege access.",
+    "business_impact": [
+      "Tier-1 Analytics: Delayed hourly order synchronization to downstream warehouse. (SLA: 30m freshness SLA)"
+    ],
+    "assumptions": [
+      "Remediation will be reviewed and manually executed by an authorized engineer outside TraceRoot AI.",
+      "Staging/canary verification will precede production rollout where applicable.",
+      "Diagnosis relied partially or wholly on bundle/demo telemetry without live production confirmation."
+    ],
+    "unavailable_information": [
+      "Live external monitoring connector corroboration (GitHub/GCP/Instana/Prometheus) not configured."
+    ]
+  },
+  "validation_plan": [
+    "Capture read-only snapshot of current configuration/version for orders-ingest, pipelines/orders_ingest/config.yaml.",
+    "Verify read-only baseline metrics and error logs for orders-ingest immediately prior to change.",
+    "Verify orders-ingest readiness and liveness health endpoints return HTTP 200 OK.",
+    "Error rate (HTTP 4xx/5xx or failed job count)",
+    "Error rate returns within 2x baseline for >= 15 consecutive minutes."
+  ],
+  "validation_details": {
+    "pre_remediation_checks": [
+      "Capture read-only snapshot of current configuration/version for orders-ingest, pipelines/orders_ingest/config.yaml.",
+      "Verify read-only baseline metrics and error logs for orders-ingest immediately prior to change."
+    ],
+    "expected_result": "orders-ingest error rate returns to baseline and normal processing resumes without regressions.",
+    "test_cases": [
+      "Run staging/dry-run validation of proposed change for data pipeline before production apply.",
+      "Verify edge cases (null fields / rate-limit headers / schema compatibility / memory headroom)."
+    ],
+    "health_checks": [
+      "Verify orders-ingest readiness and liveness health endpoints return HTTP 200 OK.",
+      "Confirm downstream dependent services report healthy intake."
+    ],
+    "metrics_to_monitor": [
+      "Error rate (HTTP 4xx/5xx or failed job count)",
+      "Throughput / successful records per minute",
+      "p95 latency and resource utilization (memory/connections)"
+    ],
+    "log_conditions_to_verify": [
+      "Absence of recurring timeout / 403 / 429 / 503 / OOMKilled / compilation errors in service logs.",
+      "Clean completion of next scheduled or test execution cycle."
+    ],
+    "acceptance_criteria": [
+      "Error rate returns within 2x baseline for >= 15 consecutive minutes.",
+      "Zero new data-quality or schema contract rejections."
+    ],
+    "post_remediation_verification_steps": [
+      "Observe orders-ingest metrics and logs for 15\u201330 minutes after human-applied change.",
+      "Confirm downstream consumers clear any accumulated backlog cleanly."
+    ]
+  },
+  "rollback_plan": [
+    "Trigger: Error rate on orders-ingest increases or fails to recover within 10 minutes of change.",
+    "Trigger: New regressions appear in downstream consumers or resource exhaustion recurs.",
+    "Restore: Unavailable in retrieved evidence \u2014 operator must export current config/commit hash prior to applying change.",
+    "Restore previous configuration or code revision for orders-ingest, pipelines/orders_ingest/config.yaml.",
+    "Perform controlled reload/rollout if required by deployment target."
+  ],
+  "rollback_details": {
+    "trigger_conditions": [
+      "Error rate on orders-ingest increases or fails to recover within 10 minutes of change.",
+      "New regressions appear in downstream consumers or resource exhaustion recurs."
+    ],
+    "previous_version_or_config": "Unavailable in retrieved evidence \u2014 operator must export current config/commit hash prior to applying change.",
+    "rollback_steps": [
+      "Restore previous configuration or code revision for orders-ingest, pipelines/orders_ingest/config.yaml.",
+      "Perform controlled reload/rollout if required by deployment target.",
+      "Pause replay/backfill tasks until baseline stability is confirmed."
+    ],
+    "rollback_risks": [
+      "Reverting may re-expose the original failure mode until an alternate fix is prepared.",
+      "Partial batches processed during the change window may require idempotency checks."
+    ],
+    "post_rollback_validation": [
+      "Verify orders-ingest returns to pre-change state with no new failure modes.",
+      "Monitor health checks, logs, and queue depth for 15 minutes."
+    ]
+  },
+  "execution_status": "NOT_EXECUTED",
+  "approval": {
+    "status": "PENDING",
+    "reviewer": null,
+    "reviewer_role": null,
+    "timestamp": null,
+    "comments": null
+  },
+  "approval_history": []
+}

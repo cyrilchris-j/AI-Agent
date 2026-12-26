@@ -1,0 +1,450 @@
+{
+  "package_version": "2.0.0",
+  "generated_at": "2026-12-26T14:34:27.021078Z",
+  "incident_id": "inc-60eda8e4",
+  "incident_summary": "Incoming customer event payloads failed strict contract validation at ingestion gateway. (component: customer-events, outcome: incident)",
+  "failure_class": "schema_contract",
+  "severity": "high",
+  "outcome": "incident",
+  "root_cause": "Schema or data-contract mismatch on customer-events: Contract validation rejected batch_id=b-9921 at schema compatibility check: field customer_ref type mismatch.",
+  "confidence": 70,
+  "confidence_band": "medium",
+  "confidence_justification": [
+    "7 supporting record(s); mean evidence-strength rating 0.80.",
+    "1 independent source cluster(s) corroborate the claim.",
+    "Evidence consistency is 100%; 0 contradictory record(s).",
+    "Synthetic bundle evidence caps confidence at 70; live telemetry corroboration is absent."
+  ],
+  "affected_components": [
+    "customer-events",
+    "crm-producer",
+    "analytics-mart"
+  ],
+  "incident_timeline": [
+    {
+      "timestamp": "2026-12-19T11:45:00Z",
+      "source": "history",
+      "type": "change_history",
+      "resource": "crm-producer",
+      "summary": "Upstream crm-producer payload schema changed at 11:45Z shortly before first rejected batch at 11:48Z.",
+      "evidence_id": "ev-26b6c3cd08"
+    },
+    {
+      "timestamp": "2026-12-19T11:45:00Z",
+      "source": "dependency",
+      "type": "service_map",
+      "resource": "crm-producer",
+      "summary": "crm-producer emits customer events consumed by customer-events",
+      "evidence_id": "ev-9d11f5cd73"
+    },
+    {
+      "timestamp": "2026-12-19T11:48:00Z",
+      "source": "schema",
+      "type": "schema_snapshot",
+      "resource": "customer-events",
+      "summary": "Observed field customer_ref is STRING; published contract v3 expects INTEGER. New nullable field source_region is present.",
+      "evidence_id": "ev-e31238d8b0"
+    },
+    {
+      "timestamp": "2026-12-19T11:48:00Z",
+      "source": "dependency",
+      "type": "service_map",
+      "resource": "customer-events",
+      "summary": "analytics-mart subscribes to validated customer-events topic",
+      "evidence_id": "ev-94c49e2183"
+    },
+    {
+      "timestamp": "2026-12-19T11:48:00Z",
+      "source": "repository_artifact",
+      "type": "schema_snapshot",
+      "resource": "customer-events",
+      "summary": "Published contract v3 requires customer_ref: integer; incoming producer v3.1 emits customer_ref: string.",
+      "evidence_id": "ev-862925ba77"
+    },
+    {
+      "timestamp": "2026-12-19T11:52:00Z",
+      "source": "pipeline",
+      "type": "pipeline_log",
+      "resource": "customer-events",
+      "summary": "Contract validation rejected batch_id=b-9921 at schema compatibility check: field customer_ref type mismatch.",
+      "evidence_id": "ev-236ed32298"
+    },
+    {
+      "timestamp": "2026-12-19T11:54:00Z",
+      "source": "metrics",
+      "type": "metric",
+      "resource": "customer-events",
+      "summary": "Schema validation error rate spiked from 0% to 100% across incoming events.",
+      "evidence_id": "ev-c65ecbb279"
+    }
+  ],
+  "dependency_and_blast_radius": {
+    "nodes": [
+      {
+        "id": "customer-events",
+        "label": "customer-events",
+        "affected": true,
+        "role": "primary"
+      },
+      {
+        "id": "crm-producer",
+        "label": "crm-producer",
+        "affected": false,
+        "role": "upstream",
+        "relationship_evidence_id": "ev-9d11f5cd73"
+      },
+      {
+        "id": "analytics-mart",
+        "label": "analytics-mart",
+        "affected": false,
+        "role": "downstream",
+        "relationship_evidence_id": "ev-94c49e2183"
+      }
+    ],
+    "edges": [
+      {
+        "source": "crm-producer",
+        "target": "customer-events",
+        "label": "upstream event producer",
+        "evidence_id": "ev-9d11f5cd73"
+      },
+      {
+        "source": "customer-events",
+        "target": "analytics-mart",
+        "label": "downstream consumer",
+        "evidence_id": "ev-94c49e2183"
+      }
+    ],
+    "upstream": [
+      "crm-producer"
+    ],
+    "downstream": [
+      "analytics-mart"
+    ],
+    "blast_radius": "1 upstream dependency(ies); 1 downstream consumer(s)"
+  },
+  "evidence": [
+    {
+      "evidence_id": "ev-236ed32298",
+      "source_name": "pipeline",
+      "source_type": "pipeline_log",
+      "resource_ref": "customer-events",
+      "event_timestamp": "2026-12-19T11:52:00Z",
+      "retrieved_at": "2026-12-26T14:34:27.019032Z",
+      "excerpt": "Contract validation rejected batch_id=b-9921 at schema compatibility check: field customer_ref type mismatch.",
+      "content_hash": "772cf09add2645e13dc18d97635e8f40431729865ac9250a9562e928323b1126",
+      "source_reference": null,
+      "redaction_status": "checked",
+      "simulated": true,
+      "prompt_injection_detected": false,
+      "stage": "telemetry"
+    },
+    {
+      "evidence_id": "ev-c65ecbb279",
+      "source_name": "metrics",
+      "source_type": "metric",
+      "resource_ref": "customer-events",
+      "event_timestamp": "2026-12-19T11:54:00Z",
+      "retrieved_at": "2026-12-26T14:34:27.019079Z",
+      "excerpt": {
+        "summary": "Schema validation error rate spiked from 0% to 100% across incoming events.",
+        "name": "schema_validation_error_rate",
+        "value": 100,
+        "baseline": 0,
+        "unit": "%"
+      },
+      "content_hash": "718d7cb50d08557aa5da986e0c3d403bebd05248481991d33a3d74d71df64267",
+      "source_reference": null,
+      "redaction_status": "checked",
+      "simulated": true,
+      "prompt_injection_detected": false,
+      "stage": "telemetry"
+    },
+    {
+      "evidence_id": "ev-e31238d8b0",
+      "source_name": "schema",
+      "source_type": "schema_snapshot",
+      "resource_ref": "customer-events",
+      "event_timestamp": "2026-12-19T11:48:00Z",
+      "retrieved_at": "2026-12-26T14:34:27.019683Z",
+      "excerpt": "Observed field customer_ref is STRING; published contract v3 expects INTEGER. New nullable field source_region is present.",
+      "content_hash": "39ca109413e5091b0fabceaf7361d04d95787fc1f521a758b599ebf2f8a8a076",
+      "source_reference": null,
+      "redaction_status": "checked",
+      "simulated": true,
+      "prompt_injection_detected": false,
+      "stage": "artifacts"
+    },
+    {
+      "evidence_id": "ev-26b6c3cd08",
+      "source_name": "history",
+      "source_type": "change_history",
+      "resource_ref": "crm-producer",
+      "event_timestamp": "2026-12-19T11:45:00Z",
+      "retrieved_at": "2026-12-26T14:34:27.019716Z",
+      "excerpt": "Upstream crm-producer payload schema changed at 11:45Z shortly before first rejected batch at 11:48Z.",
+      "content_hash": "2dbf6b2ca5518a892b8fb0b3acf9389c98d059b102a37da53ef56195f09f17db",
+      "source_reference": null,
+      "redaction_status": "checked",
+      "simulated": true,
+      "prompt_injection_detected": false,
+      "stage": "artifacts"
+    },
+    {
+      "evidence_id": "ev-9d11f5cd73",
+      "source_name": "dependency",
+      "source_type": "service_map",
+      "resource_ref": "crm-producer",
+      "event_timestamp": "2026-12-19T11:45:00Z",
+      "retrieved_at": "2026-12-26T14:34:27.019759Z",
+      "excerpt": {
+        "summary": "crm-producer emits customer events consumed by customer-events",
+        "source": "crm-producer",
+        "target": "customer-events",
+        "relationship": "upstream event producer"
+      },
+      "content_hash": "c7f2d3e79874ebccfcfaa7fb87c6bb062bf0f15c8c3b255dc7dd75ef3f35c4ce",
+      "source_reference": null,
+      "redaction_status": "checked",
+      "simulated": true,
+      "prompt_injection_detected": false,
+      "stage": "artifacts"
+    },
+    {
+      "evidence_id": "ev-94c49e2183",
+      "source_name": "dependency",
+      "source_type": "service_map",
+      "resource_ref": "customer-events",
+      "event_timestamp": "2026-12-19T11:48:00Z",
+      "retrieved_at": "2026-12-26T14:34:27.019799Z",
+      "excerpt": {
+        "summary": "analytics-mart subscribes to validated customer-events topic",
+        "source": "customer-events",
+        "target": "analytics-mart",
+        "relationship": "downstream consumer"
+      },
+      "content_hash": "e190c2ad7a3dd3594737918451593dfc4c1cc3910de2fbbb99ea0301fa02054f",
+      "source_reference": null,
+      "redaction_status": "checked",
+      "simulated": true,
+      "prompt_injection_detected": false,
+      "stage": "artifacts"
+    },
+    {
+      "evidence_id": "ev-862925ba77",
+      "source_name": "repository_artifact",
+      "source_type": "schema_snapshot",
+      "resource_ref": "customer-events",
+      "event_timestamp": "2026-12-19T11:48:00Z",
+      "retrieved_at": "2026-12-26T14:34:27.019874Z",
+      "excerpt": {
+        "summary": "Published contract v3 requires customer_ref: integer; incoming producer v3.1 emits customer_ref: string.",
+        "path": "contracts/customer_events_v3.json",
+        "artifact_type": "schema_snapshot",
+        "current_snippet": "{\"customer_ref\": \"string\", \"source_region\": \"string|null\"}",
+        "previous_snippet": "{\"customer_ref\": \"integer\"}",
+        "commit_sha": null
+      },
+      "content_hash": "2094ea10a19a7e8ffbe1da016bb3ab346aa8f1c6e1f3af8b12fb87672f7c512b",
+      "source_reference": "contracts/customer_events_v3.json",
+      "redaction_status": "checked",
+      "simulated": true,
+      "prompt_injection_detected": false,
+      "stage": "artifacts"
+    }
+  ],
+  "hypotheses": [
+    {
+      "hypothesis_id": "hyp-1",
+      "statement": "Schema or data-contract mismatch affecting customer-events",
+      "failure_domain": "schema_contract",
+      "status": "supported",
+      "supporting_evidence_ids": [
+        "ev-236ed32298",
+        "ev-c65ecbb279",
+        "ev-e31238d8b0",
+        "ev-26b6c3cd08",
+        "ev-862925ba77"
+      ],
+      "contradicting_evidence_ids": [],
+      "rationale": "Supported by 5 domain-aligned record(s) (domain score 37.8).",
+      "confidence_impact": "Primary supported root-cause hypothesis"
+    },
+    {
+      "hypothesis_id": "hyp-2",
+      "statement": "Data pipeline failure affecting customer-events",
+      "failure_domain": "data_pipeline",
+      "status": "unresolved",
+      "supporting_evidence_ids": [
+        "ev-236ed32298"
+      ],
+      "contradicting_evidence_ids": [
+        "ev-c65ecbb279",
+        "ev-26b6c3cd08"
+      ],
+      "rationale": "Insufficient direct evidence to confirm or eliminate.",
+      "confidence_impact": "Low alignment with retrieved evidence"
+    },
+    {
+      "hypothesis_id": "hyp-3",
+      "statement": "Transient telemetry spike or false alarm without sustained service degradation",
+      "failure_domain": "unknown",
+      "status": "rejected",
+      "supporting_evidence_ids": [],
+      "contradicting_evidence_ids": [
+        "ev-236ed32298",
+        "ev-c65ecbb279",
+        "ev-26b6c3cd08"
+      ],
+      "rationale": "Rejected: 3 corroborated error/anomaly record(s) contradict a transient false alarm.",
+      "confidence_impact": "Rejected by error evidence"
+    },
+    {
+      "hypothesis_id": "hyp-4",
+      "statement": "Recent runtime configuration or infrastructure resource modification",
+      "failure_domain": "infrastructure_config",
+      "status": "rejected",
+      "supporting_evidence_ids": [],
+      "contradicting_evidence_ids": [
+        "ev-236ed32298",
+        "ev-c65ecbb279"
+      ],
+      "rationale": "Rejected: retrieved logs, metrics, and change artifacts do not implicate this failure domain.",
+      "confidence_impact": "Low alignment with retrieved evidence"
+    }
+  ],
+  "missing_evidence_and_limitations": [
+    "Live external monitoring connector corroboration (GitHub/GCP/Instana/Prometheus) not configured."
+  ],
+  "recommended_remediation": {
+    "recommendation_id": "rem-cf650aa0",
+    "action": "Coordinate with upstream producer to restore integer customer_ref or stage a backward-compatible schema mapping in contracts/customer_events_v3.json.",
+    "affected_files_or_services": [
+      "customer-events",
+      "contracts/customer_events_v3.json"
+    ],
+    "current_observed_state": "{\"customer_ref\": \"string\", \"source_region\": \"string|null\"}",
+    "proposed_state": "Producer and consumer contracts aligned (customer_ref integer type preserved or explicitly versioned in v4).",
+    "proposed_changes": [
+      {
+        "target": "contracts/customer_events_v3.json",
+        "change_type": "schema_contract_alignment",
+        "current_state": "{\"customer_ref\": \"string\", \"source_region\": \"string|null\"}",
+        "proposed_state": "Revert breaking string cast at crm-producer or register compatible contract migration.",
+        "patch_preview": "--- a/contracts/customer_events_v3.json\n+++ b/contracts/customer_events_v3.json\n@@ -1 +1 @@\n-{\"customer_ref\": \"string\", \"source_region\": \"string|null\"}\n+{\"customer_ref\": \"integer|string_coercible\", \"source_region\": \"string|null\"}"
+      }
+    ],
+    "proposed_patch": "--- a/contracts/customer_events_v3.json\n+++ b/contracts/customer_events_v3.json\n@@ -1 +1 @@\n-{\"customer_ref\": \"string\", \"source_region\": \"string|null\"}\n+{\"customer_ref\": \"integer|string_coercible\", \"source_region\": \"string|null\"}",
+    "justification": "Schema snapshot shows customer_ref arrived as STRING instead of INTEGER, causing 100% batch rejection to DLQ.",
+    "minimal_remediation_rationale": "Prevents corrupting downstream analytics-mart tables by validating contract compatibility before replaying DLQ batches.",
+    "alternative_options": [
+      "Roll back upstream crm-producer schema release.",
+      "Add strict cast/validation shim in ingestion adapter and quarantine non-numeric customer_ref values."
+    ],
+    "execution_allowed": false
+  },
+  "risk_assessment": {
+    "risk_level": "High",
+    "probability": "Low-to-Medium (15\u201330% heuristic estimate \u2014 uncalibrated)",
+    "probability_rationale": "Derived qualitatively from confidence=70/100, 0 contradiction(s), and 3 connected component(s). Not calibrated against historical remediation outcomes.",
+    "operational_impact": [
+      "Primary affected service: customer-events.",
+      "Blast radius scope: 1 upstream dependency(ies); 1 downstream consumer(s).",
+      "Recommended change target(s): customer-events, contracts/customer_events_v3.json."
+    ],
+    "affected_services_and_dependencies": [
+      "analytics-mart",
+      "crm-producer",
+      "customer-events"
+    ],
+    "possible_downtime": "Minimal to none for pipeline/SQL/IAM update; exact impact depends on execution schedule.",
+    "data_loss_or_integrity_risks": "High care required: do not bypass validation or replay unvalidated DLQ/quarantine records before verifying schema and idempotency.",
+    "security_implications": "No credential elevation proposed; maintain existing secret redaction and least-privilege access.",
+    "business_impact": [
+      "Tier-2 Customer Analytics: Customer segmentation mart missing latest CRM events; records preserved in DLQ. (SLA: 1h batch SLA)"
+    ],
+    "assumptions": [
+      "Remediation will be reviewed and manually executed by an authorized engineer outside TraceRoot AI.",
+      "Staging/canary verification will precede production rollout where applicable.",
+      "Diagnosis relied partially or wholly on bundle/demo telemetry without live production confirmation."
+    ],
+    "unavailable_information": [
+      "Live external monitoring connector corroboration (GitHub/GCP/Instana/Prometheus) not configured."
+    ]
+  },
+  "validation_plan": [
+    "Capture read-only snapshot of current configuration/version for customer-events, contracts/customer_events_v3.json.",
+    "Verify read-only baseline metrics and error logs for customer-events immediately prior to change.",
+    "Verify customer-events readiness and liveness health endpoints return HTTP 200 OK.",
+    "Error rate (HTTP 4xx/5xx or failed job count)",
+    "Error rate returns within 2x baseline for >= 15 consecutive minutes."
+  ],
+  "validation_details": {
+    "pre_remediation_checks": [
+      "Capture read-only snapshot of current configuration/version for customer-events, contracts/customer_events_v3.json.",
+      "Verify read-only baseline metrics and error logs for customer-events immediately prior to change."
+    ],
+    "expected_result": "customer-events error rate returns to baseline and normal processing resumes without regressions.",
+    "test_cases": [
+      "Run staging/dry-run validation of proposed change for schema contract before production apply.",
+      "Verify edge cases (null fields / rate-limit headers / schema compatibility / memory headroom)."
+    ],
+    "health_checks": [
+      "Verify customer-events readiness and liveness health endpoints return HTTP 200 OK.",
+      "Confirm downstream dependent services report healthy intake."
+    ],
+    "metrics_to_monitor": [
+      "Error rate (HTTP 4xx/5xx or failed job count)",
+      "Throughput / successful records per minute",
+      "p95 latency and resource utilization (memory/connections)"
+    ],
+    "log_conditions_to_verify": [
+      "Absence of recurring timeout / 403 / 429 / 503 / OOMKilled / compilation errors in service logs.",
+      "Clean completion of next scheduled or test execution cycle."
+    ],
+    "acceptance_criteria": [
+      "Error rate returns within 2x baseline for >= 15 consecutive minutes.",
+      "Zero new data-quality or schema contract rejections."
+    ],
+    "post_remediation_verification_steps": [
+      "Observe customer-events metrics and logs for 15\u201330 minutes after human-applied change.",
+      "Confirm downstream consumers clear any accumulated backlog cleanly."
+    ]
+  },
+  "rollback_plan": [
+    "Trigger: Error rate on customer-events increases or fails to recover within 10 minutes of change.",
+    "Trigger: New regressions appear in downstream consumers or resource exhaustion recurs.",
+    "Restore: {\"customer_ref\": \"integer\"}",
+    "Restore previous configuration or code revision for customer-events, contracts/customer_events_v3.json.",
+    "Perform controlled reload/rollout if required by deployment target."
+  ],
+  "rollback_details": {
+    "trigger_conditions": [
+      "Error rate on customer-events increases or fails to recover within 10 minutes of change.",
+      "New regressions appear in downstream consumers or resource exhaustion recurs."
+    ],
+    "previous_version_or_config": "{\"customer_ref\": \"integer\"}",
+    "rollback_steps": [
+      "Restore previous configuration or code revision for customer-events, contracts/customer_events_v3.json.",
+      "Perform controlled reload/rollout if required by deployment target.",
+      "Pause replay/backfill tasks until baseline stability is confirmed."
+    ],
+    "rollback_risks": [
+      "Reverting may re-expose the original failure mode until an alternate fix is prepared.",
+      "Partial batches processed during the change window may require idempotency checks."
+    ],
+    "post_rollback_validation": [
+      "Verify customer-events returns to pre-change state with no new failure modes.",
+      "Monitor health checks, logs, and queue depth for 15 minutes."
+    ]
+  },
+  "execution_status": "NOT_EXECUTED",
+  "approval": {
+    "status": "PENDING",
+    "reviewer": null,
+    "reviewer_role": null,
+    "timestamp": null,
+    "comments": null
+  },
+  "approval_history": []
+}

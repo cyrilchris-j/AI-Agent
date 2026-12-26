@@ -24,7 +24,7 @@ body {
 }
 
 .sidebar {
-  width: 248px;
+  width: 276px;
   flex-shrink: 0;
   background: #ffffff;
   border-right: 1px solid #e7ebf1;
@@ -285,8 +285,13 @@ body {
   text-decoration: none;
 }
 
-.btn:hover {
+.btn:hover:not(:disabled) {
   background: #f7f9fc;
+}
+
+.btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
 }
 
 .btn.primary {
@@ -295,8 +300,28 @@ body {
   border-color: #2467ce;
 }
 
-.btn.primary:hover {
+.btn.primary:hover:not(:disabled) {
   background: #1c58b4;
+}
+
+.btn.approve-btn {
+  background: #1e7e4f;
+  color: #ffffff;
+  border-color: #1e7e4f;
+}
+
+.btn.approve-btn:hover:not(:disabled) {
+  background: #17663f;
+}
+
+.btn.reject-btn {
+  background: #c53b27;
+  color: #ffffff;
+  border-color: #c53b27;
+}
+
+.btn.reject-btn:hover:not(:disabled) {
+  background: #a5301f;
 }
 
 .grid {
@@ -364,6 +389,51 @@ body {
   font-size: 11px;
   color: #8792a2;
   margin-bottom: 16px;
+}
+
+.subhead {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #6b778a;
+  margin: 12px 0 4px;
+}
+
+.code-box {
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  overflow: hidden;
+  background: #f8fafc;
+}
+
+.code-label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  font-weight: 650;
+  color: #475569;
+  padding: 7px 11px;
+  background: #eef2f7;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.code-box pre {
+  margin: 0;
+  padding: 11px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11.5px;
+  line-height: 1.5;
+  overflow-x: auto;
+  white-space: pre-wrap;
+  word-break: break-word;
+  color: #1e293b;
+}
+
+.code-box pre.diff-pre {
+  background: #0f172a;
+  color: #e2e8f0;
 }
 
 .table-wrap {
@@ -559,6 +629,13 @@ body {
   border-radius: 9px;
   background: #ffffff;
   overflow: hidden;
+  color-scheme: light;
+}
+
+.flowbox .react-flow {
+  color-scheme: light;
+  --xy-background-color: #ffffff;
+  --xy-background-color-default: #ffffff;
 }
 
 .callout {

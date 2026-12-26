@@ -1,0 +1,86 @@
+{
+  "incident_id": null,
+  "title": "Stream worker pods crash-looping with OOMKilled after deployment",
+  "service": "stream-worker",
+  "component": "stream-worker",
+  "environment": "staging",
+  "observed_at": "2026-12-19T12:00:00Z",
+  "time_window": {
+    "start": "2026-12-19T11:42:00Z",
+    "end": "2026-12-19T12:00:00Z"
+  },
+  "description": "Stream worker replicas terminating repeatedly due to memory limit exhaustion following Helm values change.",
+  "symptoms": [
+    "Container exit code 137 (OOMKilled)",
+    "Pod restart count increased to 9 in 12 minutes"
+  ],
+  "alerts": [
+    {
+      "alert_id": "al-inf-601",
+      "fingerprint": "stream-worker:oom_killed",
+      "name": "Pod CrashLoopBackOff OOMKilled",
+      "component": "stream-worker",
+      "metric": "container_oom_kills",
+      "severity_hint": "high",
+      "timestamp": "2026-12-19T11:51:00Z",
+      "message": "stream-worker container terminated with OOMKilled"
+    }
+  ],
+  "metrics": [
+    {
+      "name": "container_memory_working_set_mb",
+      "resource": "stream-worker",
+      "value": 256,
+      "baseline": 412,
+      "unit": "MiB",
+      "timestamp": "2026-12-19T11:50:00Z",
+      "summary": "Memory usage hit hard limit 256MiB (historical steady working set 412MiB) triggering OOM kill."
+    }
+  ],
+  "logs": [
+    {
+      "source": "logs",
+      "type": "application_log",
+      "level": "FATAL",
+      "resource": "stream-worker",
+      "timestamp": "2026-12-19T11:52:00Z",
+      "excerpt": "Worker process terminated with exit code 137 (OOMKilled) after memory pressure warning during window buffer aggregation."
+    }
+  ],
+  "events": [
+    {
+      "source": "config",
+      "type": "configuration_snapshot",
+      "resource": "stream-worker",
+      "timestamp": "2026-12-19T11:48:00Z",
+      "excerpt": "Worker memory limit reduced to 256Mi compared with 1024Mi in prior revision."
+    },
+    {
+      "source": "history",
+      "type": "change_history",
+      "resource": "stream-worker",
+      "timestamp": "2026-12-19T11:46:00Z",
+      "excerpt": "Helm chart release r-204 updated runtime resources shortly before first OOM termination."
+    }
+  ],
+  "dependencies": [
+    {
+      "source": "kafka-events",
+      "target": "stream-worker",
+      "relationship": "upstream stream",
+      "timestamp": "2026-12-19T11:48:00Z",
+      "evidence": "stream-worker consumes partitioned events from kafka-events"
+    }
+  ],
+  "artifacts": [
+    {
+      "artifact_type": "configuration_snapshot",
+      "path": "deploy/helm/stream-worker/values.yaml",
+      "resource": "stream-worker",
+      "timestamp": "2026-12-19T11:46:00Z",
+      "summary": "Memory limit was lowered from 1024Mi to 256Mi in release r-204.",
+      "current_snippet": "resources:\n  requests:\n    memory: 256Mi\n  limits:\n    memory: 256Mi",
+      "previous_snippet": "resources:\n  requests:\n    memory: 512Mi\n  limits:\n    memory: 1024Mi"
+    }
+  ]
+}

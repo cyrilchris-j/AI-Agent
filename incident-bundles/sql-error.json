@@ -1,0 +1,94 @@
+{
+  "incident_id": null,
+  "title": "Daily orders transformation SQL query failed compilation",
+  "service": "daily-transform",
+  "component": "daily-transform",
+  "environment": "staging",
+  "observed_at": "2026-12-19T12:00:00Z",
+  "time_window": {
+    "start": "2026-12-19T11:40:00Z",
+    "end": "2026-12-19T12:00:00Z"
+  },
+  "description": "Scheduled SQL transformation run failed with grouping compilation error; downstream materialization blocked.",
+  "symptoms": [
+    "SQL compilation error in daily_orders model",
+    "Downstream revenue materialization did not execute"
+  ],
+  "alerts": [
+    {
+      "alert_id": "al-sql-301",
+      "fingerprint": "daily-transform:sql_compile_error",
+      "name": "Transformation job compilation failure",
+      "component": "daily-transform",
+      "metric": "transform_job_failures",
+      "severity_hint": "high",
+      "timestamp": "2026-12-19T11:51:00Z",
+      "message": "daily-transform aborted with SQL compilation error"
+    }
+  ],
+  "metrics": [
+    {
+      "name": "transform_success_ratio",
+      "resource": "daily-transform",
+      "value": 0,
+      "baseline": 1,
+      "unit": "ratio",
+      "timestamp": "2026-12-19T11:52:00Z",
+      "summary": "Transformation job success ratio fell from 1.0 to 0.0."
+    }
+  ],
+  "logs": [
+    {
+      "source": "query",
+      "type": "query_log",
+      "level": "ERROR",
+      "resource": "daily-transform",
+      "timestamp": "2026-12-19T11:48:00Z",
+      "excerpt": "Compilation error in models/marts/daily_orders.sql: selected column o.region_code is not grouped or aggregated in GROUP BY."
+    }
+  ],
+  "events": [
+    {
+      "source": "execution",
+      "type": "pipeline_run",
+      "resource": "daily-transform",
+      "timestamp": "2026-12-19T11:52:00Z",
+      "excerpt": "Transform task failed; downstream materialization for revenue-dashboard did not start."
+    },
+    {
+      "source": "change",
+      "type": "git_history",
+      "resource": "daily-transform",
+      "timestamp": "2026-12-19T11:43:00Z",
+      "excerpt": "Git commit a91c4f2 modified models/marts/daily_orders.sql to add o.region_code to SELECT list shortly before failing run."
+    }
+  ],
+  "dependencies": [
+    {
+      "source": "orders-warehouse",
+      "target": "daily-transform",
+      "relationship": "upstream source table",
+      "timestamp": "2026-12-19T11:48:00Z",
+      "evidence": "daily-transform reads raw_orders from orders-warehouse"
+    },
+    {
+      "source": "daily-transform",
+      "target": "revenue-dashboard",
+      "relationship": "downstream mart",
+      "timestamp": "2026-12-19T11:52:00Z",
+      "evidence": "revenue-dashboard queries materialized daily_orders mart"
+    }
+  ],
+  "artifacts": [
+    {
+      "artifact_type": "sql_artifact",
+      "path": "models/marts/daily_orders.sql",
+      "resource": "daily-transform",
+      "timestamp": "2026-12-19T11:43:00Z",
+      "commit_sha": "a91c4f2",
+      "summary": "o.region_code was added to SELECT without adding it to GROUP BY order_date.",
+      "current_snippet": "SELECT order_date, o.region_code, COUNT(*) AS order_count, SUM(amount) AS revenue\nFROM raw_orders o\nGROUP BY order_date;",
+      "previous_snippet": "SELECT order_date, COUNT(*) AS order_count, SUM(amount) AS revenue\nFROM raw_orders o\nGROUP BY order_date;"
+    }
+  ]
+}

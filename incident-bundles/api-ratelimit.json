@@ -1,0 +1,96 @@
+{
+  "incident_id": null,
+  "title": "Enrichment client throttled with HTTP 429 by upstream API",
+  "service": "enrichment-client",
+  "component": "enrichment-client",
+  "environment": "production",
+  "observed_at": "2026-12-19T12:00:00Z",
+  "time_window": {
+    "start": "2026-12-19T11:45:00Z",
+    "end": "2026-12-19T12:00:00Z"
+  },
+  "description": "Upstream API rate limiting causing cascading retry amplification and high client latency.",
+  "symptoms": [
+    "Upstream API returning HTTP 429 Too Many Requests",
+    "Client latency and retry count surged"
+  ],
+  "alerts": [
+    {
+      "alert_id": "al-api-701",
+      "fingerprint": "enrichment-client:upstream_429",
+      "name": "Upstream API rate limit exceeded",
+      "component": "enrichment-client",
+      "metric": "http_429_rate",
+      "severity_hint": "high",
+      "timestamp": "2026-12-19T11:51:00Z",
+      "message": "HTTP 429 responses exceeded 45% on upstream-api calls"
+    },
+    {
+      "alert_id": "al-api-702",
+      "fingerprint": "enrichment-client:upstream_429",
+      "name": "Upstream API rate limit exceeded",
+      "component": "enrichment-client",
+      "metric": "http_429_rate",
+      "severity_hint": "high",
+      "timestamp": "2026-12-19T11:53:00Z",
+      "message": "Duplicate alert: HTTP 429 responses on upstream-api"
+    }
+  ],
+  "metrics": [
+    {
+      "name": "http_429_ratio",
+      "resource": "enrichment-client",
+      "value": 46.5,
+      "baseline": 0.1,
+      "unit": "%",
+      "timestamp": "2026-12-19T11:52:00Z",
+      "summary": "Request latency (2150ms vs 140ms) and retry count increased while successful responses dropped to 53.5%."
+    }
+  ],
+  "logs": [
+    {
+      "source": "logs",
+      "type": "application_log",
+      "level": "WARN",
+      "resource": "enrichment-client",
+      "timestamp": "2026-12-19T11:48:00Z",
+      "excerpt": "Upstream API (upstream-api) returned HTTP 429 Too Many Requests; Retry-After: 30 ignored by tight retry loop."
+    }
+  ],
+  "events": [
+    {
+      "source": "dependency",
+      "type": "service_map",
+      "resource": "upstream-api",
+      "timestamp": "2026-12-19T11:56:00Z",
+      "excerpt": "enrichment-client depends on external upstream-api for customer risk scoring."
+    }
+  ],
+  "dependencies": [
+    {
+      "source": "upstream-api",
+      "target": "enrichment-client",
+      "relationship": "external API provider",
+      "timestamp": "2026-12-19T11:56:00Z",
+      "evidence": "enrichment-client sends synchronous enrichment requests to upstream-api"
+    },
+    {
+      "source": "enrichment-client",
+      "target": "checkout-service",
+      "relationship": "downstream caller",
+      "timestamp": "2026-12-19T11:56:00Z",
+      "evidence": "checkout-service awaits synchronous risk score from enrichment-client"
+    }
+  ],
+  "artifacts": [
+    {
+      "artifact_type": "configuration_snapshot",
+      "path": "services/enrichment-client/http_client.yaml",
+      "resource": "enrichment-client",
+      "timestamp": "2026-12-19T11:45:00Z",
+      "summary": "HTTP client uses aggressive fixed 100ms retries (max_retries=10) and ignores Retry-After headers.",
+      "current_snippet": "http_client:\n  max_retries: 10\n  backoff_ms: 100\n  respect_retry_after: false\n  rate_limit_rps: null",
+      "previous_snippet": null
+    }
+  ]
+}

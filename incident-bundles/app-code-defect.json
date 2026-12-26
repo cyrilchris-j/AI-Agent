@@ -1,0 +1,80 @@
+{
+  "incident_id": null,
+  "title": "Event API throwing unhandled TypeError exceptions after release",
+  "service": "event-api",
+  "component": "event-api",
+  "environment": "staging",
+  "observed_at": "2026-12-19T12:00:00Z",
+  "time_window": {
+    "start": "2026-12-19T11:45:00Z",
+    "end": "2026-12-19T12:00:00Z"
+  },
+  "description": "HTTP 500 error spike in event-api caused by unhandled NoneType conversion after commit f4b82e1.",
+  "symptoms": [
+    "Unhandled TypeError in request processing path",
+    "HTTP 500 rate climbed to 14.2% at baseline traffic volume"
+  ],
+  "alerts": [
+    {
+      "alert_id": "al-cod-901",
+      "fingerprint": "event-api:http_500_spike",
+      "name": "Application 500 exception spike",
+      "component": "event-api",
+      "metric": "http_500_rate",
+      "severity_hint": "high",
+      "timestamp": "2026-12-19T11:51:00Z",
+      "message": "Unhandled TypeError causing 14.2% HTTP 500 responses"
+    }
+  ],
+  "metrics": [
+    {
+      "name": "http_500_rate",
+      "resource": "event-api",
+      "value": 14.2,
+      "baseline": 0.1,
+      "unit": "%",
+      "timestamp": "2026-12-19T11:56:00Z",
+      "summary": "Error rate jumped from 0.1% to 14.2% after revision f4b82e1 while request volume stayed steady at 420 rps."
+    }
+  ],
+  "logs": [
+    {
+      "source": "logs",
+      "type": "application_log",
+      "level": "ERROR",
+      "resource": "event-api",
+      "timestamp": "2026-12-19T11:50:00Z",
+      "excerpt": "Unhandled exception in src/handlers/ingest.py:48: TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'"
+    }
+  ],
+  "events": [
+    {
+      "source": "history",
+      "type": "git_history",
+      "resource": "event-api",
+      "timestamp": "2026-12-19T11:46:00Z",
+      "excerpt": "Code revision f4b82e1 ('parse optional retry_limit') was deployed at 11:46Z shortly before first observed exception at 11:50Z."
+    }
+  ],
+  "dependencies": [
+    {
+      "source": "api-gateway",
+      "target": "event-api",
+      "relationship": "upstream ingress",
+      "timestamp": "2026-12-19T11:50:00Z",
+      "evidence": "api-gateway routes /v1/events POST traffic to event-api"
+    }
+  ],
+  "artifacts": [
+    {
+      "artifact_type": "code_snippet",
+      "path": "src/handlers/ingest.py",
+      "resource": "event-api",
+      "timestamp": "2026-12-19T11:46:00Z",
+      "commit_sha": "f4b82e1",
+      "summary": "Line 48 casts payload.get('retry_limit') directly with int() without handling None.",
+      "current_snippet": "def parse_event(payload: dict) -> int:\n    return int(payload.get(\"retry_limit\"))",
+      "previous_snippet": "def parse_event(payload: dict) -> int:\n    return int(payload.get(\"retry_limit\") or 3)"
+    }
+  ]
+}

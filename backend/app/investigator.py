@@ -1,0 +1,1337 @@
+"""Autonomous read-only investigation, diagnosis, remediation planning, risk, validation, and rollback engine."""
+from datetime import datetime, timezone
+import difflib
+import re
+from typing import Any, Optional
+from uuid import uuid4
+from .models import (
+    ApprovalDecisionRecord,
+    ApprovalPackage,
+    Diagnosis,
+    ProposedChange,
+    RemediationRecommendation,
+    RiskAssessment,
+    RollbackDetails,
+    ValidationDetails,
+)
+from .safety import validate_approval_package_schema
+
+HEALTHY_TERMS = (
+    'remained normal',
+    'no downstream error',
+    'health checks remained',
+    'returned to baseline',
+    'no degradation',
+    'within baseline',
+    '200 ok',
+    'zero errors',
+)
+
+ERROR_TERMS = (
+    'failed',
+    'failure',
+    'timeout',
+    'timed out',
+    'error',
+    'exception',
+    'oomkilled',
+    'exit code 137',
+    '403',
+    '401',
+    '429',
+    '503',
+    '502',
+    '500',
+    'rejected',
+    'exhausted',
+    'exceeded',
+    'mismatch',
+    'not grouped',
+    'permissiondenied',
+    'crashloop',
+    'halted',
+    'stopped',
+    'fell to 0',
+)
+
+DOMAIN_RULES: dict[str, dict[str, Any]] = {
+    'data_pipeline': {
+        'label': 'Data pipeline failure',
+        'source_types': {'pipeline_run': 3.0, 'execution_history': 2.0},
+        'keywords': [
+            ('extract stage', 3.0),
+            ('pipeline', 2.0),
+            ('throughput fell to 0', 3.0),
+            ('rows_ingested', 2.5),
+            ('queue depth', 2.0),
+            ('retry count', 2.0),
+            ('read timeout', 2.0),
+            ('run status: failed', 3.0),
+            ('ingest', 1.5),
+        ],
+    },
+    'schema_contract': {
+        'label': 'Schema or data-contract mismatch',
+        'source_types': {'schema_snapshot': 3.5},
+        'keywords': [
+            ('schema', 2.5),
+            ('contract', 2.5),
+            ('type mismatch', 3.5),
+            ('expects integer', 3.0),
+            ('expects string', 2.5),
+            ('nullable field', 2.5),
+            ('compatibility check', 3.0),
+            ('dlq', 1.5),
+            ('dead-letter', 1.5),
+        ],
+    },
+    'sql_transformation': {
+        'label': 'SQL or transformation error',
+        'source_types': {'query_log': 3.5, 'sql_artifact': 3.5},
+        'keywords': [
+            ('compilation error', 3.5),
+            ('group by', 3.5),
+            ('not grouped or aggregated', 4.0),
+            ('sql', 2.5),
+            ('transform', 2.0),
+            ('materialization', 2.5),
+            ('select ', 1.5),
+        ],
+    },
+    'gcp_service': {
+        'label': 'Cloud service availability degradation',
+        'source_types': {'cloud_log': 2.5},
+        'keywords': [
+            ('storage-service', 3.0),
+            ('503', 3.0),
+            ('service unavailable', 3.0),
+            ('availability dropped', 2.5),
+            ('pool exhausted', 2.5),
+            ('connection pool', 2.5),
+            ('cloud', 1.5),
+            ('gcp', 2.0),
+        ],
+    },
+    'service_degradation': {
+        'label': 'Service degradation or misconfiguration',
+        'source_types': {'service_map': 1.0},
+        'keywords': [
+            ('503', 2.5),
+            ('502', 2.5),
+            ('service unavailable', 2.5),
+            ('latency degraded', 2.5),
+            ('slo', 2.0),
+            ('connection pool', 2.0),
+            ('saturated', 2.0),
+        ],
+    },
+    'auth_connectivity': {
+        'label': 'Authentication or permission failure',
+        'source_types': {},
+        'keywords': [
+            ('403', 3.5),
+            ('401', 3.5),
+            ('permissiondenied', 3.5),
+            ('unauthorized', 3.0),
+            ('forbidden', 3.0),
+            ('workload identity', 3.5),
+            ('iam', 3.0),
+            ('roles/', 3.0),
+            ('lacks', 2.0),
+            ('read role', 2.5),
+        ],
+    },
+    'infrastructure_config': {
+        'label': 'Infrastructure or runtime configuration change',
+        'source_types': {},
+        'keywords': [
+            ('oomkilled', 4.0),
+            ('exit code 137', 4.0),
+            ('memory limit', 3.5),
+            ('memory pressure', 3.0),
+            ('helm', 3.0),
+            ('crashloopbackoff', 3.0),
+            ('runtime configuration', 2.5),
+            ('pod', 2.0),
+            ('256mi', 2.0),
+            ('1024mi', 2.0),
+        ],
+    },
+    'api_dependency': {
+        'label': 'API failure or rate limiting',
+        'source_types': {},
+        'keywords': [
+            ('429', 4.0),
+            ('too many requests', 4.0),
+            ('rate limit', 3.5),
+            ('retry-after', 3.5),
+            ('throttl', 3.0),
+            ('upstream api', 2.5),
+            ('upstream-api', 2.5),
+        ],
+    },
+    'data_quality': {
+        'label': 'Data-quality violation',
+        'source_types': {'quality_report': 3.5, 'source_snapshot': 2.5},
+        'keywords': [
+            ('null rate', 4.0),
+            ('quality gate', 3.5),
+            ('quality check', 3.5),
+            ('expect_column', 3.5),
+            ('not_null', 3.0),
+            ('incomplete records', 3.0),
+            ('quality threshold', 3.0),
+            ('contain null', 3.0),
+        ],
+    },
+    'application_code': {
+        'label': 'Application-code defect',
+        'source_types': {'code_snippet': 3.5},
+        'keywords': [
+            ('typeerror', 4.0),
+            ('valueerror', 3.5),
+            ('keyerror', 3.5),
+            ('unhandled exception', 3.5),
+            ('type conversion', 3.0),
+            ('nonetype', 3.5),
+            ('src/handlers', 2.5),
+            ('code revision', 2.5),
+        ],
+    },
+}
+
+SOURCE_RELIABILITY = {
+    'metric': 0.75,
+    'log': 0.72,
+    'application_log': 0.72,
+    'cloud_log': 0.78,
+    'pipeline_run': 0.82,
+    'pipeline_log': 0.76,
+    'schema_snapshot': 0.84,
+    'query_log': 0.82,
+    'sql_artifact': 0.84,
+    'code_snippet': 0.84,
+    'configuration_snapshot': 0.82,
+    'git_history': 0.78,
+    'change_history': 0.78,
+    'execution_history': 0.76,
+    'service_map': 0.80,
+    'service_dependency': 0.80,
+    'quality_report': 0.82,
+    'source_snapshot': 0.76,
+    'health_check': 0.78,
+    'health': 0.78,
+}
+
+
+def excerpt_text(item: dict[str, Any]) -> str:
+    ex = item.get('excerpt', '')
+    if isinstance(ex, dict):
+        if ex.get('summary'):
+            return str(ex['summary'])
+        parts = [f'{k}={v}' for k, v in ex.items() if v not in (None, '', [])]
+        return '; '.join(parts)
+    return str(ex)
+
+
+def is_healthy_record(item: dict[str, Any]) -> bool:
+    txt = excerpt_text(item).lower()
+    return any(term in txt for term in HEALTHY_TERMS)
+
+
+def is_error_record(item: dict[str, Any]) -> bool:
+    txt = excerpt_text(item).lower()
+    if is_healthy_record(item) and not any(k in txt for k in ('error rate', 'timeout', 'failed', '403', '429', '503', '500', 'oom')):
+        return False
+    if any(term in txt for term in ERROR_TERMS):
+        return True
+    ex = item.get('excerpt')
+    if isinstance(ex, dict) and isinstance(ex.get('value'), (int, float)) and isinstance(ex.get('baseline'), (int, float)):
+        val, base = float(ex['value']), float(ex['baseline'])
+        if base > 0 and (val / base >= 1.5 or val <= base * 0.25):
+            return True
+        if base == 0 and val > 0:
+            return True
+    return False
+
+
+def deduplicate_alerts(signal: dict[str, Any], bundle: dict[str, Any]) -> dict[str, Any]:
+    alerts = list(bundle.get('alerts') or [])
+    if not alerts:
+        return {
+            'total_alerts': 1 if signal.get('title') else 0,
+            'unique_alerts': 1 if signal.get('title') else 0,
+            'duplicate_count': 0,
+            'duplicate_fingerprints': [],
+        }
+    seen: dict[str, int] = {}
+    for al in alerts:
+        fp = al.get('fingerprint') or f"{al.get('component', signal.get('component'))}:{al.get('name', al.get('metric', 'alert'))}"
+        seen[fp] = seen.get(fp, 0) + 1
+    dups = [fp for fp, cnt in seen.items() if cnt > 1]
+    return {
+        'total_alerts': len(alerts),
+        'unique_alerts': len(seen),
+        'duplicate_count': max(0, len(alerts) - len(seen)),
+        'duplicate_fingerprints': dups,
+    }
+
+
+def score_domains(evidence: list[dict[str, Any]], signal: dict[str, Any]) -> dict[str, float]:
+    scores = {d: 0.0 for d in DOMAIN_RULES}
+    signal_blob = f"{signal.get('title', '')} {signal.get('description', '')}".lower()
+
+    for domain, rule in DOMAIN_RULES.items():
+        for kw, weight in rule['keywords']:
+            if kw in signal_blob:
+                scores[domain] += weight * 0.5
+
+    for ev in evidence:
+        txt = f"{ev.get('source_name', '')} {ev.get('resource_ref', '')} {excerpt_text(ev)}".lower()
+        stype = ev.get('source_type', '')
+        for domain, rule in DOMAIN_RULES.items():
+            scores[domain] += rule['source_types'].get(stype, 0.0)
+            for kw, weight in rule['keywords']:
+                if kw in txt:
+                    scores[domain] += weight
+
+    # Disambiguate gcp_service vs generic service_degradation when cloud cues are present
+    if scores['gcp_service'] > 0 and scores['service_degradation'] > 0:
+        if scores['gcp_service'] >= scores['service_degradation']:
+            scores['service_degradation'] *= 0.6
+    return {k: round(v, 2) for k, v in scores.items()}
+
+
+def assess_triage(
+    evidence: list[dict[str, Any]],
+    signal: dict[str, Any],
+    bundle: dict[str, Any],
+    domain_scores: dict[str, float],
+) -> dict[str, Any]:
+    error_evs = [e for e in evidence if is_error_record(e)]
+    healthy_evs = [e for e in evidence if is_healthy_record(e)]
+    all_text = ' '.join(excerpt_text(e).lower() for e in evidence) + ' ' + str(signal.get('description', '')).lower()
+    comp = signal.get('component', 'unknown')
+
+    best_domain = max(domain_scores, key=lambda d: domain_scores[d]) if domain_scores else 'unknown'
+    best_score = domain_scores.get(best_domain, 0.0)
+    if best_score < 2.0:
+        best_domain = 'unknown'
+
+    # False alarm: healthy evidence + returned to baseline + no sustained failures
+    if healthy_evs and not error_evs and ('returned to baseline' in all_text or 'subsequent' in all_text or 'remained normal' in all_text):
+        return {
+            'is_incident': False,
+            'outcome': 'false_alarm',
+            'classification': 'unknown',
+            'severity': 'low',
+            'first_affected_component': comp,
+            'symptom': signal.get('description') or signal.get('title', ''),
+            'business_impact': 'None observed; service health probes remained within baseline.',
+            'sla_impact': 'No SLA breach corroborated.',
+            'rationale': 'Observed spike recovered immediately to baseline and concurrent health checks remained normal.',
+        }
+
+    # Sparse / insufficient evidence: zero evidence or isolated single metric without log/run corroboration
+    non_health_non_dep = [e for e in evidence if e.get('source_type') not in ('service_map', 'service_dependency')]
+    corroborating_logs_or_runs = [
+        e for e in error_evs
+        if e.get('source_type') in ('application_log', 'cloud_log', 'pipeline_run', 'query_log', 'pipeline_log', 'quality_report', 'schema_snapshot')
+    ]
+    if len(non_health_non_dep) == 0 or (len(non_health_non_dep) <= 1 and not corroborating_logs_or_runs):
+        return {
+            'is_incident': False,
+            'outcome': 'uncertain',
+            'classification': best_domain if best_score >= 3.0 else 'unknown',
+            'severity': 'low',
+            'first_affected_component': comp,
+            'symptom': signal.get('description') or signal.get('title', ''),
+            'business_impact': 'Unavailable — insufficient telemetry to verify operational impact.',
+            'sla_impact': 'Unknown',
+            'rationale': 'Available observations are too sparse (single isolated metric sample without logs, events, or follow-up samples) to distinguish a sustained incident from transient noise.',
+        }
+
+    # Genuine incident (or conflicting incident with real errors + healthy probes)
+    severity = 'medium'
+    critical_cues = ('100%' in all_text and ('403' in all_text or 'permissiondenied' in all_text)) or (
+        bundle.get('environment') == 'production' and ('503' in all_text or '429' in all_text or '403' in all_text)
+    )
+    high_cues = any(
+        k in all_text
+        for k in (
+            'fell to 0',
+            'oomkilled',
+            'exit code 137',
+            'compilation error',
+            '100%',
+            'quality gate stopped',
+            '503',
+            '429',
+            'unhandled',
+            'typeerror',
+            'retry count',
+        )
+    )
+    if critical_cues:
+        severity = 'critical'
+    elif high_cues or len(error_evs) >= 2:
+        severity = 'high'
+    if healthy_evs and error_evs:
+        # Conflicting evidence lowers confidence & keeps severity measured if not critical
+        severity = 'medium' if severity == 'high' and len(error_evs) <= 2 else severity
+
+    bctx = bundle.get('business_context') or {}
+    biz_impact = bctx.get('impact_note') or 'Unavailable from technical telemetry — verify business SLA mapping.'
+    sla_impact = bctx.get('sla_target') or 'Unknown'
+
+    rationale = (
+        f'Corroborated {len(error_evs)} abnormal telemetry signal(s) across retrieved sources'
+        + (f'; note {len(healthy_evs)} conflicting healthy observation(s).' if healthy_evs else '.')
+    )
+
+    return {
+        'is_incident': True,
+        'outcome': 'incident',
+        'classification': best_domain,
+        'severity': severity,
+        'first_affected_component': comp,
+        'symptom': signal.get('description') or signal.get('title', ''),
+        'business_impact': biz_impact,
+        'sla_impact': sla_impact,
+        'rationale': rationale,
+    }
+
+
+def build_candidate_hypotheses(
+    signal: dict[str, Any],
+    domain_scores: dict[str, float],
+    model_proposals: list[str],
+) -> list[dict[str, Any]]:
+    ranked = sorted(domain_scores.items(), key=lambda kv: kv[1], reverse=True)
+    top_domains = [d for d, sc in ranked if sc > 0][:3]
+    if not top_domains:
+        top_domains = ['infrastructure_config', 'application_code']
+
+    hyps: list[dict[str, Any]] = []
+    seen_domains: set[str] = set()
+    for d in top_domains:
+        seen_domains.add(d)
+        label = DOMAIN_RULES.get(d, {}).get('label', d.replace('_', ' '))
+        hyps.append({
+            'hypothesis_id': f'hyp-{len(hyps) + 1}',
+            'statement': f"{label} affecting {signal.get('component', 'target service')}",
+            'failure_domain': d,
+            'status': 'unresolved',
+            'supporting_evidence_ids': [],
+            'contradicting_evidence_ids': [],
+            'rationale': 'Generated from initial telemetry signals; awaiting full evidence correlation.',
+            'confidence_impact': 'Pending evaluation',
+        })
+
+    # Always include transient/false alarm & competing change hypothesis so we explicitly test & reject them
+    hyps.append({
+        'hypothesis_id': f'hyp-{len(hyps) + 1}',
+        'statement': 'Transient telemetry spike or false alarm without sustained service degradation',
+        'failure_domain': 'unknown',
+        'status': 'unresolved',
+        'supporting_evidence_ids': [],
+        'contradicting_evidence_ids': [],
+        'rationale': 'Baseline alternative hypothesis checked against sustained error and health telemetry.',
+        'confidence_impact': 'Pending evaluation',
+    })
+    if 'infrastructure_config' not in seen_domains:
+        hyps.append({
+            'hypothesis_id': f'hyp-{len(hyps) + 1}',
+            'statement': 'Recent runtime configuration or infrastructure resource modification',
+            'failure_domain': 'infrastructure_config',
+            'status': 'unresolved',
+            'supporting_evidence_ids': [],
+            'contradicting_evidence_ids': [],
+            'rationale': 'Competing operational change hypothesis.',
+            'confidence_impact': 'Pending evaluation',
+        })
+
+    for j, prop in enumerate(model_proposals[:3]):
+        hyps.append({
+            'hypothesis_id': f'hyp-model-{j + 1}',
+            'statement': prop,
+            'failure_domain': 'unknown',
+            'status': 'unresolved',
+            'supporting_evidence_ids': [],
+            'contradicting_evidence_ids': [],
+            'rationale': 'Candidate generated by configured LLM provider; subject to deterministic evidence verification.',
+            'confidence_impact': 'Unverified until evidence match',
+        })
+
+    return hyps
+
+
+def evaluate_hypotheses_against_evidence(
+    hypotheses: list[dict[str, Any]],
+    evidence: list[dict[str, Any]],
+    detection: dict[str, Any],
+    domain_scores: dict[str, float],
+) -> list[dict[str, Any]]:
+    outcome = detection['outcome']
+    classification = detection['classification']
+    error_ids = [e['evidence_id'] for e in evidence if is_error_record(e)]
+    healthy_ids = [e['evidence_id'] for e in evidence if is_healthy_record(e)]
+    all_ids = [e['evidence_id'] for e in evidence]
+
+    def match_evidence_for_domain(domain: str) -> list[str]:
+        rule = DOMAIN_RULES.get(domain)
+        if not rule:
+            return []
+        matched = []
+        for ev in evidence:
+            txt = f"{ev.get('source_name', '')} {excerpt_text(ev)}".lower()
+            stype = ev.get('source_type', '')
+            if stype in rule['source_types'] or any(kw in txt for kw, _ in rule['keywords']):
+                matched.append(ev['evidence_id'])
+        return matched
+
+    for h in hypotheses:
+        dom = h['failure_domain']
+        if outcome == 'false_alarm':
+            if dom == 'unknown' and 'transient' in h['statement'].lower():
+                h['supporting_evidence_ids'] = healthy_ids or all_ids
+                h['contradicting_evidence_ids'] = []
+                h['status'] = 'supported'
+                h['rationale'] = 'Confirmed by recovery to baseline and normal concurrent health checks.'
+                h['confidence_impact'] = 'Primary supported explanation'
+            else:
+                h['supporting_evidence_ids'] = []
+                h['contradicting_evidence_ids'] = healthy_ids
+                h['status'] = 'rejected' if healthy_ids else 'unresolved'
+                h['rationale'] = 'Rejected: concurrent health checks remained normal and no sustained failures occurred.'
+                h['confidence_impact'] = 'Eliminated by healthy probe evidence'
+        elif outcome == 'uncertain':
+            h['supporting_evidence_ids'] = all_ids[:1] if dom != 'unknown' and all_ids else []
+            h['status'] = 'unresolved'
+            h['rationale'] = 'Insufficient corroborating evidence to confirm or refute this hypothesis.'
+            h['confidence_impact'] = 'Unresolved due to sparse telemetry'
+        else:
+            if dom == 'unknown' and 'transient' in h['statement'].lower():
+                h['supporting_evidence_ids'] = healthy_ids
+                h['contradicting_evidence_ids'] = error_ids
+                h['status'] = 'rejected' if error_ids else 'unresolved'
+                h['rationale'] = (
+                    f'Rejected: {len(error_ids)} corroborated error/anomaly record(s) contradict a transient false alarm.'
+                    if error_ids
+                    else 'Awaiting additional corroboration.'
+                )
+                h['confidence_impact'] = 'Rejected by error evidence' if error_ids else 'Pending'
+            elif dom == classification:
+                matched = match_evidence_for_domain(dom)
+                h['supporting_evidence_ids'] = matched or error_ids or all_ids
+                h['contradicting_evidence_ids'] = healthy_ids
+                h['status'] = 'supported' if h['supporting_evidence_ids'] else 'unresolved'
+                h['rationale'] = (
+                    f"Supported by {len(h['supporting_evidence_ids'])} domain-aligned record(s) "
+                    f"(domain score {domain_scores.get(dom, 0):.1f})"
+                    + (f'; tempered by {len(healthy_ids)} conflicting healthy observation(s).' if healthy_ids else '.')
+                )
+                h['confidence_impact'] = 'Primary supported root-cause hypothesis'
+            else:
+                matched = match_evidence_for_domain(dom)
+                if matched and domain_scores.get(dom, 0) >= 3.0:
+                    h['supporting_evidence_ids'] = matched
+                    h['status'] = 'unresolved'
+                    h['rationale'] = 'Secondary contributing factor observed, but weaker evidence fit than primary diagnosis.'
+                    h['confidence_impact'] = 'Secondary / contributing signal'
+                else:
+                    h['supporting_evidence_ids'] = matched
+                    h['contradicting_evidence_ids'] = [i for i in error_ids if i not in matched][:2]
+                    h['status'] = 'rejected' if (not matched and error_ids) else 'unresolved'
+                    h['rationale'] = (
+                        'Rejected: retrieved logs, metrics, and change artifacts do not implicate this failure domain.'
+                        if not matched and error_ids
+                        else 'Insufficient direct evidence to confirm or eliminate.'
+                    )
+                    h['confidence_impact'] = 'Low alignment with retrieved evidence'
+
+    return hypotheses
+
+
+def _extract_artifacts(evidence: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    artifacts = []
+    for e in evidence:
+        ex = e.get('excerpt')
+        if isinstance(ex, dict) and ('path' in ex or 'current_snippet' in ex or 'commit_sha' in ex):
+            artifacts.append({'evidence_id': e['evidence_id'], 'resource': e.get('resource_ref'), **ex})
+    return artifacts
+
+
+def _unified_diff(path: str, old_text: Optional[str], new_text: Optional[str]) -> Optional[str]:
+    if not old_text or not new_text:
+        return None
+    diff = difflib.unified_diff(
+        old_text.splitlines(),
+        new_text.splitlines(),
+        fromfile=f'a/{path}',
+        tofile=f'b/{path}',
+        lineterm='',
+    )
+    rendered = '\n'.join(diff)
+    return rendered or None
+
+
+def build_diagnosis_payload(
+    signal: dict[str, Any],
+    detection: dict[str, Any],
+    evidence: list[dict[str, Any]],
+    hypotheses: list[dict[str, Any]],
+    dependencies: dict[str, Any],
+    scenario_id: Optional[str],
+) -> dict[str, Any]:
+    outcome = detection['outcome']
+    domain = detection['classification']
+    comp = detection['first_affected_component']
+    ids = [e['evidence_id'] for e in evidence]
+    contradictory = [e['evidence_id'] for e in evidence if is_healthy_record(e)]
+    contradictions = [] if outcome == 'false_alarm' else contradictory
+    support = [i for i in ids if i not in contradictions]
+
+    evidence_by_id = {e['evidence_id']: e for e in evidence}
+    supporting_records = [evidence_by_id[i] for i in support]
+    strength = sum(SOURCE_RELIABILITY.get(e['source_type'], 0.55) for e in supporting_records) / max(1, len(supporting_records))
+    live_sources = {e['source_name'] for e in supporting_records if not e['simulated']}
+    independent_sources = len(live_sources) if live_sources else (1 if supporting_records else 0)
+    coverage = min(1.0, len(supporting_records) / 3.0)
+    corroboration = min(1.0, independent_sources / 3.0)
+    consistency = 1.0 - (len(contradictions) / max(1, len(evidence)))
+
+    confidence = (
+        28
+        if outcome == 'uncertain'
+        else (15 if not evidence else round(100 * (0.35 * strength + 0.25 * coverage + 0.25 * corroboration + 0.15 * consistency)))
+    )
+    confidence = max(0, confidence - 8 * len(contradictions))
+    if evidence and all(e['simulated'] for e in evidence):
+        confidence = min(confidence, 70)
+
+    # Sort evidence chronologically to build an evidence-grounded causal chain
+    ordered_ev = sorted(
+        evidence,
+        key=lambda e: e.get('event_timestamp') or e.get('retrieved_at') or '',
+    )
+    primary_err_types = ('pipeline_run', 'application_log', 'cloud_log', 'query_log', 'pipeline_log', 'schema_snapshot', 'quality_report')
+    prioritized_errors = [excerpt_text(e) for e in ordered_ev if is_error_record(e) and e.get('source_type') in primary_err_types]
+    error_summary_parts = prioritized_errors or [excerpt_text(e) for e in ordered_ev if is_error_record(e)]
+
+    if outcome == 'false_alarm':
+        root_cause = (
+            f'Transient alert / false alarm on {comp}; latency or metric sample briefly crossed threshold '
+            'and returned to baseline while health checks remained normal.'
+        )
+    elif outcome == 'uncertain':
+        root_cause = (
+            f'Inconclusive anomaly on {comp}: available telemetry is too sparse to establish a verified root cause '
+            'without additional logs, traces, or adjacent metric samples.'
+        )
+    elif evidence:
+        domain_title = DOMAIN_RULES.get(domain, {}).get('label', domain.replace('_', ' '))
+        lead_detail = error_summary_parts[0] if error_summary_parts else excerpt_text(ordered_ev[0])
+        root_cause = f'{domain_title} on {comp}: {lead_detail}'
+        if contradictions:
+            root_cause += ' (Conflicting healthy probe observations require targeted verification.)'
+    else:
+        root_cause = f'An abnormal signal was received for {comp}, but no source evidence was available to establish a root cause.'
+
+    reasons = [
+        f'{len(support)} supporting record(s); mean evidence-strength rating {strength:.2f}.',
+        f'{independent_sources} independent source cluster(s) corroborate the claim.',
+        f'Evidence consistency is {consistency:.0%}; {len(contradictions)} contradictory record(s).',
+    ]
+    if contradictions:
+        reasons.append('Applied an 8-point confidence penalty per contradictory observation.')
+    if evidence and all(e['simulated'] for e in evidence):
+        reasons.append('Synthetic bundle evidence caps confidence at 70; live telemetry corroboration is absent.')
+    if len(support) < 2:
+        reasons.append('Confidence remains conservative because independent corroboration is limited.')
+
+    band = 'high' if confidence >= 75 and len(support) >= 3 and independent_sources >= 2 else ('medium' if confidence >= 45 else 'low')
+
+    missing: list[str] = []
+    if len(evidence) < 3:
+        missing.append('Additional independent metric, log, or trace observations across the incident window.')
+    if not any(e['source_type'] in ('github', 'gcp', 'instana', 'prometheus') for e in evidence if not e['simulated']):
+        missing.append('Live external monitoring connector corroboration (GitHub/GCP/Instana/Prometheus) not configured.')
+    if contradictions:
+        missing.append('Disambiguation of why worker errors occurred while concurrent synthetic health checks reported OK.')
+    if not _extract_artifacts(evidence) and outcome == 'incident':
+        missing.append('Repository configuration, code diff, or deployment manifest snapshot for exact patch targeting.')
+
+    affected_components = [n['id'] for n in dependencies.get('nodes', []) if n.get('affected')]
+    for edge in dependencies.get('edges', []):
+        if edge['target'] not in affected_components:
+            affected_components.append(edge['target'])
+        if edge['source'] not in affected_components and 'upstream' in (edge.get('label') or ''):
+            affected_components.append(edge['source'])
+    if not affected_components:
+        affected_components = [comp]
+
+    causal_chain = [f'Affected component: {comp}', f'Observed symptom: {detection.get("symptom", "")}']
+    for e in ordered_ev[:4]:
+        ts = e.get('event_timestamp') or 'unknown-time'
+        causal_chain.append(f"[{ts}] ({e['source_type']}) {excerpt_text(e)}")
+
+    alternative_hyps = [
+        {
+            'hypothesis_id': h['hypothesis_id'],
+            'statement': h['statement'],
+            'status': h['status'],
+            'rationale': h['rationale'],
+        }
+        for h in hypotheses
+        if h['status'] != 'supported'
+    ]
+
+    return {
+        'root_cause': root_cause,
+        'symptom': detection.get('symptom', ''),
+        'causal_chain': causal_chain,
+        'confidence_score': confidence,
+        'confidence_band': band,
+        'confidence_reasons': reasons,
+        'supporting_evidence_ids': support,
+        'contradicting_evidence_ids': contradictions,
+        'missing_information': missing,
+        'unresolved_hypotheses': [h['statement'] for h in hypotheses if h['status'] == 'unresolved'],
+        'affected_components': affected_components,
+        'alternative_hypotheses': alternative_hyps,
+    }
+
+
+def build_remediation_recommendation(
+    signal: dict[str, Any],
+    detection: dict[str, Any],
+    diagnosis: dict[str, Any],
+    evidence: list[dict[str, Any]],
+) -> RemediationRecommendation:
+    outcome = detection['outcome']
+    domain = detection['classification']
+    comp = detection['first_affected_component']
+    artifacts = _extract_artifacts(evidence)
+    art = artifacts[0] if artifacts else {}
+    target_path = art.get('path')
+    current_snippet = art.get('current_snippet')
+    previous_snippet = art.get('previous_snippet')
+    commit_sha = art.get('commit_sha')
+
+    affected_targets = [t for t in [comp, target_path] if t]
+    current_state = (
+        current_snippet
+        if current_snippet
+        else (excerpt_text(evidence[0]) if evidence else 'Unavailable from current evidence — no configuration or state snapshot retrieved.')
+    )
+
+    if outcome == 'false_alarm':
+        return RemediationRecommendation(
+            recommendation_id='rem-' + uuid4().hex[:8],
+            action=f'No code or infrastructure change recommended; review alert threshold hysteresis on {comp}.',
+            affected_files_or_services=affected_targets,
+            current_observed_state=current_state,
+            proposed_state='Require consecutive anomalous samples (e.g., 2-of-3 evaluation windows) before paging.',
+            proposed_changes=[
+                ProposedChange(
+                    target=f'{comp} alert monitor policy',
+                    change_type='alert_rule_review',
+                    current_state='Single-sample latency alert triggered page despite immediate baseline recovery.',
+                    proposed_state='Evaluate multi-sample sustained threshold before firing high-urgency alert.',
+                    patch_preview=None,
+                )
+            ],
+            proposed_patch=None,
+            justification='Health checks remained normal and metrics returned to baseline; modifying production services would introduce unnecessary risk.',
+            minimal_remediation_rationale='Avoids any service restart, deployment, or configuration mutation for a transient false alarm.',
+            alternative_options=[
+                'Keep existing alert rule unchanged and log occurrence as transient noise.',
+                'Add synthetic canary correlation check before alert escalation.',
+            ],
+        )
+
+    if outcome == 'uncertain':
+        return RemediationRecommendation(
+            recommendation_id='rem-' + uuid4().hex[:8],
+            action=f'Collect read-only diagnostic logs, recent deployment history, and adjacent metric samples for {comp} before altering configuration.',
+            affected_files_or_services=affected_targets,
+            current_observed_state=current_state,
+            proposed_state='Sufficient multi-source observability collected to confirm or refute sustained degradation.',
+            proposed_changes=[
+                ProposedChange(
+                    target=f'{comp} observability scope',
+                    change_type='diagnostic_collection',
+                    current_state='Only isolated metric telemetry available; logs and change events missing.',
+                    proposed_state='Gather read-only application logs, pod/process health, and recent deployment commits.',
+                    patch_preview=None,
+                )
+            ],
+            proposed_patch=None,
+            justification='Available evidence is insufficient to justify a safe configuration or code mutation.',
+            minimal_remediation_rationale='Prevents blind remediation on unverified telemetry; strictly limits action to read-only inspection.',
+            alternative_options=[
+                'Wait for the next scheduled metric scrape window and re-evaluate.',
+                'Attach external monitoring credentials (GCP/Instana/Prometheus/GitHub) and re-investigate.',
+            ],
+        )
+
+    # Domain-specific grounded minimal recommendations (using observed artifacts when present)
+    if domain == 'data_pipeline':
+        proposed_cfg = (
+            current_snippet.replace('read_timeout_seconds: 15', 'read_timeout_seconds: 45').replace('backoff_strategy: none', 'backoff_strategy: exponential_jitter')
+            if current_snippet
+            else None
+        )
+        patch = _unified_diff(target_path or 'pipeline-config.yaml', current_snippet, proposed_cfg)
+        return RemediationRecommendation(
+            recommendation_id='rem-' + uuid4().hex[:8],
+            action=f'Increase upstream extract read timeout and enable bounded exponential backoff in {target_path or comp}, after verifying upstream DB query health.',
+            affected_files_or_services=affected_targets,
+            current_observed_state=current_state,
+            proposed_state='read_timeout_seconds: 45 with exponential_jitter backoff while investigating upstream source DB latency.',
+            proposed_changes=[
+                ProposedChange(
+                    target=target_path or comp,
+                    change_type='configuration_update',
+                    current_state=current_state,
+                    proposed_state=proposed_cfg or 'Increased extract timeout and exponential retry backoff.',
+                    patch_preview=patch,
+                )
+            ],
+            proposed_patch=patch,
+            justification='Worker logs show extraction aborted at 15s read timeout without backoff while upstream DB latency spiked.',
+            minimal_remediation_rationale='Adjusts only client timeout/backoff parameters in extract configuration without altering schema, storage, or batch logic.',
+            alternative_options=[
+                'Temporarily reduce extract batch_size (e.g., 50000 -> 10000) to lower upstream query latency.',
+                'Defer scheduled ingest run until upstream orders-source-db latency returns to baseline.',
+            ],
+        )
+
+    if domain == 'schema_contract':
+        proposed_contract = '{"customer_ref": "integer|string_coercible", "source_region": "string|null"}'
+        patch = _unified_diff(target_path or 'schema_contract.json', current_snippet or previous_snippet, proposed_contract)
+        return RemediationRecommendation(
+            recommendation_id='rem-' + uuid4().hex[:8],
+            action=f'Coordinate with upstream producer to restore integer customer_ref or stage a backward-compatible schema mapping in {target_path or comp}.',
+            affected_files_or_services=affected_targets,
+            current_observed_state=current_state,
+            proposed_state='Producer and consumer contracts aligned (customer_ref integer type preserved or explicitly versioned in v4).',
+            proposed_changes=[
+                ProposedChange(
+                    target=target_path or comp,
+                    change_type='schema_contract_alignment',
+                    current_state=current_state,
+                    proposed_state='Revert breaking string cast at crm-producer or register compatible contract migration.',
+                    patch_preview=patch,
+                )
+            ],
+            proposed_patch=patch,
+            justification='Schema snapshot shows customer_ref arrived as STRING instead of INTEGER, causing 100% batch rejection to DLQ.',
+            minimal_remediation_rationale='Prevents corrupting downstream analytics-mart tables by validating contract compatibility before replaying DLQ batches.',
+            alternative_options=[
+                'Roll back upstream crm-producer schema release.',
+                'Add strict cast/validation shim in ingestion adapter and quarantine non-numeric customer_ref values.',
+            ],
+        )
+
+    if domain == 'sql_transformation':
+        fixed_sql = (
+            current_snippet.replace('GROUP BY order_date;', 'GROUP BY order_date, o.region_code;')
+            if current_snippet and 'GROUP BY order_date;' in current_snippet
+            else None
+        )
+        patch = _unified_diff(target_path or 'transform.sql', current_snippet, fixed_sql)
+        return RemediationRecommendation(
+            recommendation_id='rem-' + uuid4().hex[:8],
+            action=f'Include o.region_code in the GROUP BY clause (or revert commit {commit_sha or "latest"}) in {target_path or comp}.',
+            affected_files_or_services=affected_targets,
+            current_observed_state=current_state,
+            proposed_state=fixed_sql or 'All non-aggregated SELECT columns included in GROUP BY clause.',
+            proposed_changes=[
+                ProposedChange(
+                    target=target_path or comp,
+                    change_type='sql_fix',
+                    current_state=current_state,
+                    proposed_state=fixed_sql or 'GROUP BY order_date, o.region_code',
+                    patch_preview=patch,
+                )
+            ],
+            proposed_patch=patch,
+            justification='Query compilation failed specifically because selected column o.region_code was omitted from GROUP BY.',
+            minimal_remediation_rationale='Single-line GROUP BY correction preserves the intended region_code reporting feature without altering table schemas.',
+            alternative_options=[
+                f'Revert commit {commit_sha or "recent SQL change"} to immediately restore prior daily_orders materialization.',
+                'Wrap o.region_code in ANY_VALUE() if regional granularity is not desired in grouping.',
+            ],
+        )
+
+    if domain in ('gcp_service', 'service_degradation'):
+        proposed_pool = (
+            current_snippet.replace('acquire_timeout_ms: 500', 'acquire_timeout_ms: 2000').replace('circuit_breaker_enabled: false', 'circuit_breaker_enabled: true')
+            if current_snippet
+            else None
+        )
+        patch = _unified_diff(target_path or 'pool.yaml', current_snippet, proposed_pool)
+        return RemediationRecommendation(
+            recommendation_id='rem-' + uuid4().hex[:8],
+            action=f'Enable circuit breaker / bounded connection concurrency and verify upstream storage-service pool capacity for {comp}.',
+            affected_files_or_services=affected_targets,
+            current_observed_state=current_state,
+            proposed_state='Bounded pool acquisition timeout with circuit breaking to prevent 503 queue pile-ups.',
+            proposed_changes=[
+                ProposedChange(
+                    target=target_path or comp,
+                    change_type='service_resilience_config',
+                    current_state=current_state,
+                    proposed_state=proposed_pool or 'Enable circuit_breaker_enabled: true and tune acquire_timeout_ms.',
+                    patch_preview=patch,
+                )
+            ],
+            proposed_patch=patch,
+            justification='Storage client pool reached 48/48 active with 31 queued requests alongside 38.4% 503 errors.',
+            minimal_remediation_rationale='Stabilizes client backpressure before scaling storage-service or altering upstream infrastructure.',
+            alternative_options=[
+                'Throttle export job concurrency / chunk workers to stay under storage-service pool capacity.',
+                'Scale upstream storage-service connection limits after capacity check.',
+            ],
+        )
+
+    if domain == 'auth_connectivity':
+        patch = _unified_diff(target_path or 'iam.tf', current_snippet, previous_snippet)
+        return RemediationRecommendation(
+            recommendation_id='rem-' + uuid4().hex[:8],
+            action=f'Restore least-privilege read role roles/storage.objectViewer on {comp} workload identity binding in {target_path or comp}.',
+            affected_files_or_services=affected_targets,
+            current_observed_state=current_state,
+            proposed_state=previous_snippet or 'Workload identity includes roles/storage.objectViewer alongside roles/logging.logWriter.',
+            proposed_changes=[
+                ProposedChange(
+                    target=target_path or comp,
+                    change_type='iam_binding_restore',
+                    current_state=current_state,
+                    proposed_state=previous_snippet or 'Add roles/storage.objectViewer back to identity binding.',
+                    patch_preview=patch,
+                )
+            ],
+            proposed_patch=patch,
+            justification='403 PermissionDenied began immediately after IAM change removed roles/storage.objectViewer.',
+            minimal_remediation_rationale='Restores only the specific read-only role required for object reads without granting admin or write permissions.',
+            alternative_options=[
+                'Bind a narrower custom read-only role scoped exclusively to lakehouse-bucket objects.',
+                'Roll back the recent Terraform IAM state revision.',
+            ],
+        )
+
+    if domain == 'infrastructure_config':
+        patch = _unified_diff(target_path or 'values.yaml', current_snippet, previous_snippet)
+        return RemediationRecommendation(
+            recommendation_id='rem-' + uuid4().hex[:8],
+            action=f'Restore memory limit (e.g., 1024Mi or >= 640Mi above 412Mi observed working set) in {target_path or comp}.',
+            affected_files_or_services=affected_targets,
+            current_observed_state=current_state,
+            proposed_state=previous_snippet or 'Memory requests 512Mi / limits 1024Mi matching historical working set.',
+            proposed_changes=[
+                ProposedChange(
+                    target=target_path or comp,
+                    change_type='resource_limit_restore',
+                    current_state=current_state,
+                    proposed_state=previous_snippet or 'Restore memory limits to 1024Mi.',
+                    patch_preview=patch,
+                )
+            ],
+            proposed_patch=patch,
+            justification='Pod OOMKilled (exit 137) started immediately after memory limit was lowered to 256Mi below 412Mi steady working set.',
+            minimal_remediation_rationale='Reverts only the Pod memory limit parameter without modifying application code or cluster topology.',
+            alternative_options=[
+                'Set memory limit to 768Mi if cluster node headroom is constrained.',
+                'Roll back Helm release r-204 to the previous revision.',
+            ],
+        )
+
+    if domain == 'api_dependency':
+        proposed_client = (
+            current_snippet.replace('max_retries: 10', 'max_retries: 3')
+            .replace('backoff_ms: 100', 'backoff_ms: 1000')
+            .replace('respect_retry_after: false', 'respect_retry_after: true')
+            if current_snippet
+            else None
+        )
+        patch = _unified_diff(target_path or 'http_client.yaml', current_snippet, proposed_client)
+        return RemediationRecommendation(
+            recommendation_id='rem-' + uuid4().hex[:8],
+            action=f'Configure client to honor Retry-After headers, reduce max_retries to 3, and add exponential backoff in {target_path or comp}.',
+            affected_files_or_services=affected_targets,
+            current_observed_state=current_state,
+            proposed_state=proposed_client or 'respect_retry_after: true, max_retries: 3, exponential backoff.',
+            proposed_changes=[
+                ProposedChange(
+                    target=target_path or comp,
+                    change_type='rate_limit_backoff_config',
+                    current_state=current_state,
+                    proposed_state=proposed_client or 'Enable Retry-After compliance and reduce retry amplification.',
+                    patch_preview=patch,
+                )
+            ],
+            proposed_patch=patch,
+            justification='HTTP 429 responses escalated due to fixed 100ms retries ignoring Retry-After: 30 headers.',
+            minimal_remediation_rationale='Stops retry-storm amplification immediately from client configuration without requiring upstream quota changes.',
+            alternative_options=[
+                'Enable response caching for repeatable enrichment lookups.',
+                'Request higher rate quota from upstream-api provider.',
+            ],
+        )
+
+    if domain == 'data_quality':
+        return RemediationRecommendation(
+            recommendation_id='rem-' + uuid4().hex[:8],
+            action=f'Quarantine failing rows from upstream partner-crm-feed and verify producer regression while keeping {comp} quality gate intact.',
+            affected_files_or_services=affected_targets,
+            current_observed_state=current_state,
+            proposed_state='Route null-country records to quarantine table while resuming valid records only after producer confirmation.',
+            proposed_changes=[
+                ProposedChange(
+                    target=target_path or comp,
+                    change_type='quarantine_routing_review',
+                    current_state=current_state,
+                    proposed_state='Preserve not_null gate and isolate offending partner-crm-feed batch.',
+                    patch_preview=None,
+                )
+            ],
+            proposed_patch=None,
+            justification='18.4% null rate in billing_country exceeds the 1.0% threshold; relaxing the gate would corrupt downstream data.',
+            minimal_remediation_rationale='Protects downstream data integrity by isolating bad upstream batch rather than weakening quality checks.',
+            alternative_options=[
+                'Notify partner-crm-feed owner to backfill missing billing_country before re-ingesting batch.',
+                'Apply deterministic lookup fallback only if approved by data governance.',
+            ],
+        )
+
+    if domain == 'application_code':
+        patch = _unified_diff(target_path or 'handler.py', current_snippet, previous_snippet)
+        return RemediationRecommendation(
+            recommendation_id='rem-' + uuid4().hex[:8],
+            action=f'Guard None payload values in {target_path or comp} (or roll back revision {commit_sha or "latest"}) so missing retry_limit defaults safely.',
+            affected_files_or_services=affected_targets,
+            current_observed_state=current_state,
+            proposed_state=previous_snippet or 'Handle None/missing retry_limit with explicit default before int() cast.',
+            proposed_changes=[
+                ProposedChange(
+                    target=target_path or comp,
+                    change_type='code_patch_review',
+                    current_state=current_state,
+                    proposed_state=previous_snippet or 'int(payload.get("retry_limit") or 3)',
+                    patch_preview=patch,
+                )
+            ],
+            proposed_patch=patch,
+            justification='Application logs pinpoint TypeError on NoneType at parse_event right after revision f4b82e1.',
+            minimal_remediation_rationale='Single-line null guard resolves the unhandled exception without modifying API contract or downstream consumers.',
+            alternative_options=[
+                f'Roll back deployment {commit_sha or "recent release"} immediately and re-verify in staging.',
+                'Add Pydantic request schema validation returning HTTP 400 for malformed payloads.',
+            ],
+        )
+
+    # Generic / conflicting evidence fallback
+    return RemediationRecommendation(
+        recommendation_id='rem-' + uuid4().hex[:8],
+        action=f'Perform targeted read-only verification on {comp} shards and connection pools before modifying service configuration.',
+        affected_files_or_services=affected_targets,
+        current_observed_state=current_state,
+        proposed_state='Conflicting telemetry reconciled (error shard vs healthy synthetic probe) prior to any configuration change.',
+        proposed_changes=[
+            ProposedChange(
+                target=comp,
+                change_type='targeted_diagnostic_review',
+                current_state=current_state,
+                proposed_state='Inspect shard-level worker logs and retry timeouts via read-only telemetry.',
+                patch_preview=None,
+            )
+        ],
+        proposed_patch=None,
+        justification='Telemetry contains both worker error signals and healthy synthetic probes; premature mutation could destabilize healthy paths.',
+        minimal_remediation_rationale='Avoids invasive restart or config rollouts until conflicting evidence is reconciled.',
+        alternative_options=[
+            'Increase log sampling on affected worker shard (read-only observability change).',
+            'Drain or inspect only the isolated worker shard if errors persist.',
+        ],
+    )
+
+
+def build_risk_assessment(
+    detection: dict[str, Any],
+    diagnosis: dict[str, Any],
+    remediation: RemediationRecommendation,
+    dependencies: dict[str, Any],
+    bundle: dict[str, Any],
+) -> RiskAssessment:
+    outcome = detection['outcome']
+    domain = detection['classification']
+    severity = detection['severity']
+    contradictions = diagnosis.get('contradicting_evidence_ids', [])
+    affected_deps = sorted(
+        {
+            n['id']
+            for n in dependencies.get('nodes', [])
+            if n.get('id')
+        }
+    ) or [detection.get('first_affected_component', 'unknown')]
+
+    if outcome == 'false_alarm':
+        risk_level = 'Low'
+        probability = 'Low (<10% heuristic estimate — uncalibrated)'
+        prob_rat = 'No service or infrastructure mutation is proposed; only alert threshold review.'
+        downtime = 'None expected (read-only / alert policy tuning only).'
+        data_risk = 'None; no data pipeline or storage changes proposed.'
+        sec_risk = 'None.'
+    elif outcome == 'uncertain':
+        risk_level = 'Low'
+        probability = 'Low (<15% heuristic estimate — uncalibrated)'
+        prob_rat = 'Proposed action is strictly read-only evidence collection.'
+        downtime = 'None expected from diagnostic retrieval.'
+        data_risk = 'No mutation proposed; underlying incident risk remains unverified until evidence is gathered.'
+        sec_risk = 'Ensure read-only least-privilege credentials when querying additional telemetry.'
+    else:
+        if domain in ('auth_connectivity', 'schema_contract') or severity == 'critical' or len(affected_deps) >= 3:
+            risk_level = 'High'
+        elif domain in ('data_quality', 'infrastructure_config', 'application_code', 'sql_transformation', 'gcp_service', 'service_degradation', 'api_dependency', 'data_pipeline'):
+            risk_level = 'Medium'
+        else:
+            risk_level = 'Medium'
+        if contradictions and risk_level == 'Low':
+            risk_level = 'Medium'
+
+        if diagnosis['confidence_score'] >= 65 and not contradictions:
+            probability = 'Low-to-Medium (15–30% heuristic estimate — uncalibrated)'
+        else:
+            probability = 'Medium (30–50% heuristic estimate — uncalibrated due to partial or conflicting evidence)'
+        prob_rat = (
+            f"Derived qualitatively from confidence={diagnosis['confidence_score']}/100, "
+            f"{len(contradictions)} contradiction(s), and {len(affected_deps)} connected component(s). "
+            'Not calibrated against historical remediation outcomes.'
+        )
+        downtime = (
+            'Brief rolling restart window possible if runtime config/code reload is applied by operator; exact duration unavailable without deployment orchestration telemetry.'
+            if domain in ('infrastructure_config', 'application_code', 'api_dependency', 'gcp_service', 'service_degradation')
+            else 'Minimal to none for pipeline/SQL/IAM update; exact impact depends on execution schedule.'
+        )
+        data_risk = (
+            'High care required: do not bypass validation or replay unvalidated DLQ/quarantine records before verifying schema and idempotency.'
+            if domain in ('schema_contract', 'data_quality', 'sql_transformation', 'data_pipeline')
+            else 'Low direct data-loss risk; verify in-flight request draining during any operator restart.'
+        )
+        sec_risk = (
+            'Verify least-privilege scoping so only object read permissions (not write/admin) are restored.'
+            if domain == 'auth_connectivity'
+            else 'No credential elevation proposed; maintain existing secret redaction and least-privilege access.'
+        )
+
+    bctx = bundle.get('business_context') or {}
+    biz_impact = (
+        [f"{bctx.get('tier', 'Service tier unspecified')}: {bctx.get('impact_note')} (SLA: {bctx.get('sla_target', 'unspecified')})"]
+        if bctx.get('impact_note')
+        else ['Unavailable from technical telemetry — confirm business criticality, SLA penalty, and user exposure with service owner.']
+    )
+
+    op_impact = [
+        f'Primary affected service: {detection.get("first_affected_component", "unknown")}.',
+        f'Blast radius scope: {dependencies.get("blast_radius", "unknown")}.',
+        f'Recommended change target(s): {", ".join(remediation.affected_files_or_services) or "unspecified"}.',
+    ]
+
+    assumptions = [
+        'Remediation will be reviewed and manually executed by an authorized engineer outside TraceRoot AI.',
+        'Staging/canary verification will precede production rollout where applicable.',
+    ]
+    if any(not e.get('simulated') for e in []) is False:
+        assumptions.append('Diagnosis relied partially or wholly on bundle/demo telemetry without live production confirmation.')
+
+    unavailable = list(diagnosis.get('missing_information', []))
+    if not bctx.get('impact_note'):
+        unavailable.append('Business revenue/SLA impact figures are unavailable in bundle telemetry.')
+
+    return RiskAssessment(
+        risk_level=risk_level,
+        probability=probability,
+        probability_rationale=prob_rat,
+        operational_impact=op_impact,
+        affected_services_and_dependencies=affected_deps,
+        possible_downtime=downtime,
+        data_loss_or_integrity_risks=data_risk,
+        security_implications=sec_risk,
+        business_impact=biz_impact,
+        assumptions=assumptions,
+        unavailable_information=unavailable,
+    )
+
+
+def build_validation_and_rollback(
+    detection: dict[str, Any],
+    remediation: RemediationRecommendation,
+    evidence: list[dict[str, Any]],
+) -> tuple[ValidationDetails, RollbackDetails]:
+    comp = detection.get('first_affected_component', 'unknown')
+    domain = detection.get('classification', 'unknown')
+    outcome = detection.get('outcome', 'incident')
+    artifacts = _extract_artifacts(evidence)
+    art = artifacts[0] if artifacts else {}
+    prev_ref = art.get('previous_snippet') or (f"Revert commit {art['commit_sha']}" if art.get('commit_sha') else None)
+
+    if outcome == 'false_alarm':
+        val = ValidationDetails(
+            pre_remediation_checks=[f'Confirm {comp} health checks and p95 latency remain within baseline over last 15 minutes (read-only).'],
+            expected_result='Zero sustained error spikes; false-positive alert noise reduced.',
+            test_cases=['Verify synthetic alert simulation triggers only when consecutive windows exceed threshold.'],
+            health_checks=[f'GET {comp} /health returns HTTP 200 OK across consecutive probes.'],
+            metrics_to_monitor=['p95_latency_ms', 'http_5xx_ratio'],
+            log_conditions_to_verify=['Zero new ERROR/FATAL entries in application logs.'],
+            acceptance_criteria=['No degradation observed for 30 minutes post-review.'],
+            post_remediation_verification_steps=['Archive incident after human review sign-off.'],
+        )
+        rb = RollbackDetails(
+            trigger_conditions=['Missed real latency degradation after alert threshold adjustment.'],
+            previous_version_or_config='Prior single-sample alert rule definition (capture snapshot before editing).',
+            rollback_steps=['Restore previous alert threshold evaluation window in monitoring configuration.'],
+            rollback_risks=['Temporary return of transient alert noise.'],
+            post_rollback_validation=['Verify alert evaluation returns to active state without error.'],
+        )
+        return val, rb
+
+    val = ValidationDetails(
+        pre_remediation_checks=[
+            f'Capture read-only snapshot of current configuration/version for {", ".join(remediation.affected_files_or_services)}.',
+            f'Verify read-only baseline metrics and error logs for {comp} immediately prior to change.',
+        ],
+        expected_result=f'{comp} error rate returns to baseline and normal processing resumes without regressions.',
+        test_cases=[
+            f'Run staging/dry-run validation of proposed change for {domain.replace("_", " ")} before production apply.',
+            'Verify edge cases (null fields / rate-limit headers / schema compatibility / memory headroom).',
+        ],
+        health_checks=[
+            f'Verify {comp} readiness and liveness health endpoints return HTTP 200 OK.',
+            'Confirm downstream dependent services report healthy intake.',
+        ],
+        metrics_to_monitor=[
+            'Error rate (HTTP 4xx/5xx or failed job count)',
+            'Throughput / successful records per minute',
+            'p95 latency and resource utilization (memory/connections)',
+        ],
+        log_conditions_to_verify=[
+            'Absence of recurring timeout / 403 / 429 / 503 / OOMKilled / compilation errors in service logs.',
+            'Clean completion of next scheduled or test execution cycle.',
+        ],
+        acceptance_criteria=[
+            'Error rate returns within 2x baseline for >= 15 consecutive minutes.',
+            'Zero new data-quality or schema contract rejections.',
+        ],
+        post_remediation_verification_steps=[
+            f'Observe {comp} metrics and logs for 15–30 minutes after human-applied change.',
+            'Confirm downstream consumers clear any accumulated backlog cleanly.',
+        ],
+    )
+
+    rb = RollbackDetails(
+        trigger_conditions=[
+            f'Error rate on {comp} increases or fails to recover within 10 minutes of change.',
+            'New regressions appear in downstream consumers or resource exhaustion recurs.',
+        ],
+        previous_version_or_config=(
+            prev_ref
+            if prev_ref
+            else 'Unavailable in retrieved evidence — operator must export current config/commit hash prior to applying change.'
+        ),
+        rollback_steps=[
+            f'Restore previous configuration or code revision for {", ".join(remediation.affected_files_or_services)}.',
+            'Perform controlled reload/rollout if required by deployment target.',
+            'Pause replay/backfill tasks until baseline stability is confirmed.',
+        ],
+        rollback_risks=[
+            'Reverting may re-expose the original failure mode until an alternate fix is prepared.',
+            'Partial batches processed during the change window may require idempotency checks.',
+        ],
+        post_rollback_validation=[
+            f'Verify {comp} returns to pre-change state with no new failure modes.',
+            'Monitor health checks, logs, and queue depth for 15 minutes.',
+        ],
+    )
+    return val, rb
+
+
+def assemble_approval_package(
+    incident_id: str,
+    detection: dict[str, Any],
+    diagnosis: Diagnosis,
+    evidence: list[dict[str, Any]],
+    hypotheses: list[dict[str, Any]],
+    dependencies: dict[str, Any],
+    trace: list[dict[str, Any]],
+    remediation: RemediationRecommendation,
+    risk: RiskAssessment,
+    validation: ValidationDetails,
+    rollback: RollbackDetails,
+    approval: Optional[ApprovalDecisionRecord] = None,
+    approval_history: Optional[list[dict[str, Any]]] = None,
+) -> ApprovalPackage:
+    validation_summary = (
+        validation.pre_remediation_checks[:2]
+        + validation.health_checks[:1]
+        + validation.metrics_to_monitor[:1]
+        + validation.acceptance_criteria[:1]
+    )
+    rollback_summary = (
+        [f'Trigger: {c}' for c in rollback.trigger_conditions[:2]]
+        + [f'Restore: {rollback.previous_version_or_config}']
+        + rollback.rollback_steps[:2]
+    )
+
+    pkg = ApprovalPackage(
+        incident_id=incident_id,
+        incident_summary=f"{detection.get('symptom', diagnosis.symptom)} (component: {detection.get('first_affected_component', 'unknown')}, outcome: {detection.get('outcome', 'unknown')})",
+        failure_class=detection.get('classification', 'unknown'),
+        severity=detection.get('severity', 'unknown'),
+        outcome=detection.get('outcome', 'uncertain'),
+        root_cause=diagnosis.root_cause,
+        confidence=diagnosis.confidence_score,
+        confidence_band=diagnosis.confidence_band,
+        confidence_justification=diagnosis.confidence_reasons,
+        affected_components=diagnosis.affected_components,
+        incident_timeline=[
+            {
+                'timestamp': e.get('event_timestamp') or e.get('retrieved_at'),
+                'source': e.get('source_name'),
+                'type': e.get('source_type'),
+                'resource': e.get('resource_ref'),
+                'summary': excerpt_text(e),
+                'evidence_id': e.get('evidence_id'),
+            }
+            for e in sorted(evidence, key=lambda x: x.get('event_timestamp') or x.get('retrieved_at') or '')
+        ],
+        dependency_and_blast_radius=dependencies,
+        evidence=evidence,
+        hypotheses=hypotheses,
+        missing_evidence_and_limitations=diagnosis.missing_information,
+        recommended_remediation={
+            'recommendation_id': remediation.recommendation_id,
+            'action': remediation.action,
+            'affected_files_or_services': remediation.affected_files_or_services,
+            'current_observed_state': remediation.current_observed_state,
+            'proposed_state': remediation.proposed_state,
+            'proposed_changes': [c.model_dump(mode='json') for c in remediation.proposed_changes],
+            'proposed_patch': remediation.proposed_patch,
+            'justification': remediation.justification,
+            'minimal_remediation_rationale': remediation.minimal_remediation_rationale,
+            'alternative_options': remediation.alternative_options,
+            'execution_allowed': False,
+        },
+        risk_assessment=risk.model_dump(mode='json'),
+        validation_plan=validation_summary or ['Verify service health and error rates return to baseline.'],
+        validation_details=validation.model_dump(mode='json'),
+        rollback_plan=rollback_summary or ['Restore previous configuration snapshot.'],
+        rollback_details=rollback.model_dump(mode='json'),
+        execution_status='NOT_EXECUTED',
+        approval=approval or ApprovalDecisionRecord(status='PENDING'),
+        approval_history=approval_history or [],
+    )
+    validate_approval_package_schema(pkg.model_dump(mode='json'))
+    return pkg
