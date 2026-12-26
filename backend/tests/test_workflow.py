@@ -489,8 +489,10 @@ def test_multi_llm_openai_groq_and_db_url_normalization(monkeypatch):
     assert _normalize_db_url('sqlite:///./traceroot.db') == 'sqlite:///./traceroot.db'
 
     class FakeResp:
-        def __init__(self, data):
+        def __init__(self, data, status_code=200, text=''):
             self._data = data
+            self.status_code = status_code
+            self.text = text
 
         def raise_for_status(self):
             return None
@@ -498,19 +500,27 @@ def test_multi_llm_openai_groq_and_db_url_normalization(monkeypatch):
         def json(self):
             return self._data
 
+    def fake_get(url, headers=None, timeout=10.0):
+        if 'api.groq.com/openai/v1/models' in url:
+            return FakeResp({'data': [{'id': 'whisper-large-v3'}, {'id': 'openai/gpt-oss-120b'}]})
+        return FakeResp({'data': []})
+
     def fake_post(url, headers=None, json=None, data=None, timeout=20.0):
         if 'openai.com' in url:
-            content = '{"hypotheses": ["OpenAI hypothesis"], "root_cause_explanation": "OpenAI observed read timeout at 15s.", "recommended_action": "Increase read timeout", "remediation_justification": "Matches timeout log", "risk_notes": "Low config risk", "validation_checks": ["Monitor throughput"]}'
+            content = '{"root_cause_explanation": "OpenAI observed read timeout at 15s.", "recommended_action": "Increase read timeout", "remediation_justification": "Matches timeout log", "risk_notes": "Low config risk", "validation_checks": ["Monitor throughput"]}'
             return FakeResp({'choices': [{'message': {'content': content}}], 'usage': {'prompt_tokens': 110, 'completion_tokens': 25}})
         if 'api.groq.com' in url:
-            # Simulate Groq succeeding on analysis
-            content = '{"hypotheses": ["Groq hypothesis"], "root_cause_explanation": "Groq confirmed extract timeout.", "recommended_action": "Enable backoff", "remediation_justification": "Stops retry failure", "risk_notes": "Verify DB load", "validation_checks": ["Check error rate"]}'
+            # First call with old model returns 404 -> auto-discovers openai/gpt-oss-120b via /models and succeeds!
+            if (json or {}).get('model') != 'openai/gpt-oss-120b':
+                return FakeResp({}, status_code=404, text='{"error":{"message":"model not found"}}')
+            content = '{"root_cause_explanation": "Groq confirmed extract timeout.", "recommended_action": "Enable backoff", "remediation_justification": "Stops retry failure", "risk_notes": "Verify DB load", "validation_checks": ["Check error rate"]}'
             return FakeResp({'choices': [{'message': {'content': content}}], 'usage': {'prompt_tokens': 95, 'completion_tokens': 20}})
         if 'iam.cloud.ibm.com' in url:
             return FakeResp({'access_token': 'fake-iam-token'})
         # Simulate watsonx REST endpoint failing gracefully without breaking run
         raise RuntimeError('Simulated watsonx network error')
 
+    monkeypatch.setattr(httpx, 'get', fake_get)
     monkeypatch.setattr(httpx, 'post', fake_post)
     monkeypatch.setenv('LLM_PROVIDER', 'multi')
     monkeypatch.setenv('OPENAI_API_KEY', 'sk-test-openai')
@@ -524,7 +534,7 @@ def test_multi_llm_openai_groq_and_db_url_normalization(monkeypatch):
     try:
         r = run_investigation({'component': 'orders-ingest', 'description': 'Pipeline failed'}, 'pipeline')
         assert r.usage['provider'] == 'multi'
-        assert r.usage['model_invocations'] >= 4
+        assert r.usage['model_invocations'] >= 2
         assert r.usage['prompt_tokens'] > 0
         assert any('OpenAI observed read timeout' in step for step in r.diagnosis.causal_chain)
         assert len(r.usage.get('model_perspectives', [])) >= 2
@@ -572,8 +582,18 @@ def test_live_website_probe_ssrf_and_raw_logs(monkeypatch, tmp_path):
         'get',
         lambda url, **kw: ProbeResp(503, 'Service Temporarily Unavailable: upstream pool full')
         if 'broken' in url
-        else ProbeResp(200, '<html>ok</html>'),
+        else (ProbeResp(404, '<html>Not Found</html>') if 'missing' in url else ProbeResp(200, '<html>ok</html>')),
     )
+
+    r_404 = run_investigation(
+        {'title': 'Check missing repo'},
+        target_url='https://github.com/cyrilchris-j/missing-repo',
+    )
+    assert r_404.detection['outcome'] == 'incident'
+    assert '404' in r_404.remediation.action
+    assert 'TypeError' not in r_404.remediation.justification
+    assert 'retry_limit' not in r_404.remediation.action
+    assert 'f4b82e1' not in r_404.remediation.justification
 
     r_503 = run_investigation(
         {'title': 'Unknown website down', 'description': 'Users see 503'},

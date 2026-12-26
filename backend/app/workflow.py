@@ -177,7 +177,7 @@ def detect(s: State) -> State:
 def hypotheses_node(s: State) -> State:
     provider = get_provider()
     proposals: list[str] = []
-    if provider.name != 'mock':
+    if provider.name == 'watsonx':
         try:
             proposals = provider.propose(s['signal'], [])
         except Exception as exc:

@@ -890,6 +890,37 @@ function Detail({ result, open }: { result: Result | null; open: (x: string) => 
               <b>No</b>
             </div>
           </div>
+
+          <div className="card">
+            <div className="section-title">AI provider telemetry</div>
+            <div className="settings-row">
+              <span>Active engine</span>
+              <b>{r.usage.provider} ({r.usage.model})</b>
+            </div>
+            <div className="settings-row">
+              <span>Model calls / tokens</span>
+              <b>
+                {r.usage.model_invocations ?? 0} calls · {(r.usage.prompt_tokens ?? 0) + (r.usage.completion_tokens ?? 0)} tokens
+              </b>
+            </div>
+            {(r.usage.provider_runs || []).map((pr: any, i: number) => (
+              <div key={i} className="settings-row" style={{ alignItems: 'flex-start' }}>
+                <span>
+                  {pr.provider} ({pr.model})
+                </span>
+                <span className={`badge ${pr.status === 'ok' ? 'low' : 'high'}`}>
+                  {pr.status === 'ok' ? 'analyzed' : 'fallback'}
+                </span>
+              </div>
+            ))}
+            {(r.usage.provider_runs || [])
+              .filter((pr: any) => pr.error)
+              .map((pr: any, i: number) => (
+                <p key={i} className="muted" style={{ marginTop: 6 }}>
+                  • {pr.error}
+                </p>
+              ))}
+          </div>
         </div>
       </div>
     </>

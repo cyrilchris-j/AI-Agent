@@ -118,6 +118,23 @@ class _OpenAICompatibleProvider(ModelProvider):
         self.use_json_response_format = use_json_response_format
         self.token_count_method = 'estimated from characters / 4'
 
+    def _discover_active_model(self, headers: dict[str, str]) -> Optional[str]:
+        try:
+            r = httpx.get(f'{self.base_url}/models', headers=headers, timeout=10.0)
+            if r.status_code != 200:
+                return None
+            models = r.json().get('data') or []
+            ids = [str(m.get('id', '')) for m in models if isinstance(m, dict) and m.get('id')]
+            skip = ('whisper', 'tts', 'guard', 'safeguard', 'orpheus', 'embed', 'dall-e', 'moderation', 'audio', 'realtime', 'transcribe')
+            chat_ids = [mid for mid in ids if not any(tok in mid.lower() for tok in skip)]
+            for preferred in ('gpt-4o-mini', 'openai/gpt-oss-120b', 'openai/gpt-oss-20b', 'llama-3.3', 'llama-4', 'llama-3.1', 'qwen'):
+                for mid in chat_ids:
+                    if preferred in mid.lower():
+                        return mid
+            return chat_ids[0] if chat_ids else None
+        except Exception:
+            return None
+
     def _chat(self, system_prompt: str, user_prompt: str, max_tokens: int) -> str:
         headers = {
             'Authorization': f'Bearer {self.api_key}',
@@ -137,7 +154,22 @@ class _OpenAICompatibleProvider(ModelProvider):
 
         self.model_invocations += 1
         r = httpx.post(f'{self.base_url}/chat/completions', headers=headers, json=payload, timeout=20.0)
-        r.raise_for_status()
+        if r.status_code in (400, 404):
+            # Auto-recover from deprecated/unavailable model ID or unsupported response_format
+            discovered = self._discover_active_model(headers) if r.status_code == 404 or 'model' in r.text.lower() else None
+            retried = False
+            if discovered and discovered != self.model_id:
+                self.model_id = discovered
+                payload['model'] = discovered
+                retried = True
+            elif 'response_format' in payload and r.status_code == 400:
+                payload.pop('response_format', None)
+                retried = True
+            if retried:
+                r = httpx.post(f'{self.base_url}/chat/completions', headers=headers, json=payload, timeout=20.0)
+        if r.status_code >= 400:
+            detail = r.text[:220] if hasattr(r, 'text') else ''
+            raise RuntimeError(f'HTTP {r.status_code} from {self.base_url}: {detail}')
         data = r.json()
         usage = data.get('usage') or {}
         in_tok = usage.get('prompt_tokens')

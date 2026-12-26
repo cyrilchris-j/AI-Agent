@@ -728,6 +728,13 @@ def build_diagnosis_payload(
     }
 
 
+def _extract_http_probe(evidence: list[dict[str, Any]]) -> Optional[dict[str, Any]]:
+    for e in evidence:
+        if e.get('source_type') == 'http_probe' and isinstance(e.get('excerpt'), dict):
+            return {'resource': e.get('resource_ref'), **e['excerpt']}
+    return None
+
+
 def build_remediation_recommendation(
     signal: dict[str, Any],
     detection: dict[str, Any],
@@ -743,6 +750,8 @@ def build_remediation_recommendation(
     current_snippet = art.get('current_snippet')
     previous_snippet = art.get('previous_snippet')
     commit_sha = art.get('commit_sha')
+    probe = _extract_http_probe(evidence)
+    evidence_blob = ' '.join(excerpt_text(e).lower() for e in evidence)
 
     affected_targets = [t for t in [comp, target_path] if t]
     current_state = (
@@ -762,14 +771,14 @@ def build_remediation_recommendation(
                 ProposedChange(
                     target=f'{comp} alert monitor policy',
                     change_type='alert_rule_review',
-                    current_state='Single-sample latency alert triggered page despite immediate baseline recovery.',
+                    current_state='Single-sample latency alert or healthy live probe without sustained degradation.',
                     proposed_state='Evaluate multi-sample sustained threshold before firing high-urgency alert.',
                     patch_preview=None,
                 )
             ],
             proposed_patch=None,
-            justification='Health checks remained normal and metrics returned to baseline; modifying production services would introduce unnecessary risk.',
-            minimal_remediation_rationale='Avoids any service restart, deployment, or configuration mutation for a transient false alarm.',
+            justification='Health checks remained normal or returned within baseline; modifying production services would introduce unnecessary risk.',
+            minimal_remediation_rationale='Avoids any service restart, deployment, or configuration mutation for a healthy/transient signal.',
             alternative_options=[
                 'Keep existing alert rule unchanged and log occurrence as transient noise.',
                 'Add synthetic canary correlation check before alert escalation.',
@@ -801,8 +810,111 @@ def build_remediation_recommendation(
             ],
         )
 
-    # Domain-specific grounded minimal recommendations (using observed artifacts when present)
-    if domain == 'data_pipeline':
+    # Live HTTP website/endpoint probe grounded recommendations (never fall back to synthetic bundle text!)
+    if probe:
+        url = probe.get('url') or comp
+        status = probe.get('status_code')
+        latency = probe.get('latency_ms')
+        err_text = probe.get('error')
+        if err_text:
+            return RemediationRecommendation(
+                recommendation_id='rem-' + uuid4().hex[:8],
+                action=f'Inspect DNS records, TLS certificates, and network ingress reachability for {url}.',
+                affected_files_or_services=[comp, str(url)],
+                current_observed_state=str(err_text),
+                proposed_state=f'{url} resolves cleanly and completes TLS/HTTP handshake within baseline latency.',
+                proposed_changes=[
+                    ProposedChange(
+                        target=str(url),
+                        change_type='connectivity_and_dns_verification',
+                        current_state=str(err_text),
+                        proposed_state='Verify DNS A/CNAME records, TLS certificate validity, and origin listener health.',
+                        patch_preview=None,
+                    )
+                ],
+                proposed_patch=None,
+                justification=f'Read-only live HTTP probe failed to reach {url}: {err_text}',
+                minimal_remediation_rationale='Targets network/DNS/TLS verification without altering application source code.',
+                alternative_options=[
+                    'Check domain registrar / DNS propagation and firewall rules.',
+                    'Test origin health directly from an authorized internal bastion.',
+                ],
+            )
+        if status == 404:
+            return RemediationRecommendation(
+                recommendation_id='rem-' + uuid4().hex[:8],
+                action=f'Verify the URL path, repository visibility/access, or routing rules for {url} (returned HTTP 404 Not Found).',
+                affected_files_or_services=[comp, str(url)],
+                current_observed_state=f'HTTP GET {url} returned status 404 Not Found in {latency}ms.',
+                proposed_state=f'Expected route or resource at {url} exists and returns HTTP 200 (or private access is properly authenticated).',
+                proposed_changes=[
+                    ProposedChange(
+                        target=str(url),
+                        change_type='route_or_visibility_check',
+                        current_state=f'HTTP 404 returned for {url}',
+                        proposed_state='Confirm exact URL spelling, repository/resource public visibility, or web router rule.',
+                        patch_preview=None,
+                    )
+                ],
+                proposed_patch=None,
+                justification=f'Live read-only HTTP probe observed HTTP 404 Not Found at {url} in {latency}ms (no server crash or timeout detected).',
+                minimal_remediation_rationale='No code/infrastructure mutation is warranted until the route spelling, deployment path, or private-repository access is verified.',
+                alternative_options=[
+                    'If this is a private GitHub repository or protected path, verify visibility or configure read-only authentication.',
+                    'Check web framework router / reverse-proxy path configuration for typos or missing rewrite rules.',
+                ],
+            )
+        if status in (401, 403):
+            return RemediationRecommendation(
+                recommendation_id='rem-' + uuid4().hex[:8],
+                action=f'Verify authentication credentials, access token scope, or IP/WAF policy on {url} (returned HTTP {status}).',
+                affected_files_or_services=[comp, str(url)],
+                current_observed_state=f'HTTP GET {url} returned status {status} in {latency}ms.',
+                proposed_state=f'Authorized requests to {url} pass authentication/WAF checks and return HTTP 200.',
+                proposed_changes=[],
+                proposed_patch=None,
+                justification=f'Live read-only HTTP probe received HTTP {status} from {url}.',
+                minimal_remediation_rationale='Inspects access rules and credentials without loosening global security policies.',
+                alternative_options=[
+                    'Verify bearer token / session permissions for the requested endpoint.',
+                    'Inspect CDN/WAF rules blocking automated read-only User-Agent probes.',
+                ],
+            )
+        if status == 429:
+            return RemediationRecommendation(
+                recommendation_id='rem-' + uuid4().hex[:8],
+                action=f'Throttle request concurrency and honor Retry-After headers when calling {url} (returned HTTP 429).',
+                affected_files_or_services=[comp, str(url)],
+                current_observed_state=f'HTTP GET {url} returned 429 Too Many Requests in {latency}ms.',
+                proposed_state='Client callers enforce exponential backoff and rate-limit compliance.',
+                proposed_changes=[],
+                proposed_patch=None,
+                justification=f'Live probe observed HTTP 429 throttling from {url}.',
+                minimal_remediation_rationale='Reduces upstream request pressure from callers without server changes.',
+                alternative_options=[
+                    'Enable response caching for repeated GET lookups.',
+                    'Review rate-limit tier quotas on the target service.',
+                ],
+            )
+        if isinstance(status, int) and status >= 500:
+            return RemediationRecommendation(
+                recommendation_id='rem-' + uuid4().hex[:8],
+                action=f'Inspect server application logs, upstream dependencies, and hosting health for {url} (returned HTTP {status}).',
+                affected_files_or_services=[comp, str(url)],
+                current_observed_state=f'HTTP GET {url} returned HTTP {status} in {latency}ms.',
+                proposed_state=f'{url} passes origin health checks and serves HTTP 200 OK.',
+                proposed_changes=[],
+                proposed_patch=None,
+                justification=f'Live read-only HTTP probe recorded server-side failure HTTP {status} at {url}.',
+                minimal_remediation_rationale='Prioritizes inspecting live server logs and recent deployments before restarting or rolling back.',
+                alternative_options=[
+                    'Inspect recent deployment commits or container crash logs on the target host.',
+                    'Verify downstream database/API connectivity from the target backend.',
+                ],
+            )
+
+    # Domain-specific recommendations: ONLY cite specific artifact details when actually present in retrieved evidence
+    if domain == 'data_pipeline' and ('read_timeout_seconds' in evidence_blob or 'backoff_strategy' in evidence_blob or 'extract stage' in evidence_blob):
         proposed_cfg = (
             current_snippet.replace('read_timeout_seconds: 15', 'read_timeout_seconds: 45').replace('backoff_strategy: none', 'backoff_strategy: exponential_jitter')
             if current_snippet
@@ -825,42 +937,42 @@ def build_remediation_recommendation(
                 )
             ],
             proposed_patch=patch,
-            justification='Worker logs show extraction aborted at 15s read timeout without backoff while upstream DB latency spiked.',
+            justification='Retrieved pipeline logs/config show extraction aborted on read timeout without exponential backoff.',
             minimal_remediation_rationale='Adjusts only client timeout/backoff parameters in extract configuration without altering schema, storage, or batch logic.',
             alternative_options=[
-                'Temporarily reduce extract batch_size (e.g., 50000 -> 10000) to lower upstream query latency.',
-                'Defer scheduled ingest run until upstream orders-source-db latency returns to baseline.',
+                'Temporarily reduce extract batch size to lower upstream query latency.',
+                'Defer scheduled ingest run until upstream source DB latency returns to baseline.',
             ],
         )
 
-    if domain == 'schema_contract':
-        proposed_contract = '{"customer_ref": "integer|string_coercible", "source_region": "string|null"}'
+    if domain == 'schema_contract' and ('customer_ref' in evidence_blob or 'schema_snapshot' in evidence_blob or 'type mismatch' in evidence_blob):
+        proposed_contract = '{"customer_ref": "integer|string_coercible", "source_region": "string|null"}' if 'customer_ref' in evidence_blob else None
         patch = _unified_diff(target_path or 'schema_contract.json', current_snippet or previous_snippet, proposed_contract)
         return RemediationRecommendation(
             recommendation_id='rem-' + uuid4().hex[:8],
-            action=f'Coordinate with upstream producer to restore integer customer_ref or stage a backward-compatible schema mapping in {target_path or comp}.',
+            action=f'Coordinate with upstream producer to restore compatible field types or stage a backward-compatible schema migration in {target_path or comp}.',
             affected_files_or_services=affected_targets,
             current_observed_state=current_state,
-            proposed_state='Producer and consumer contracts aligned (customer_ref integer type preserved or explicitly versioned in v4).',
+            proposed_state='Producer and consumer contracts aligned with non-breaking schema evolution.',
             proposed_changes=[
                 ProposedChange(
                     target=target_path or comp,
                     change_type='schema_contract_alignment',
                     current_state=current_state,
-                    proposed_state='Revert breaking string cast at crm-producer or register compatible contract migration.',
+                    proposed_state='Align producer payload schema with published contract before replaying DLQ batches.',
                     patch_preview=patch,
                 )
             ],
             proposed_patch=patch,
-            justification='Schema snapshot shows customer_ref arrived as STRING instead of INTEGER, causing 100% batch rejection to DLQ.',
-            minimal_remediation_rationale='Prevents corrupting downstream analytics-mart tables by validating contract compatibility before replaying DLQ batches.',
+            justification='Retrieved schema/pipeline logs indicate contract compatibility rejection.',
+            minimal_remediation_rationale='Prevents corrupting downstream tables by validating contract compatibility before replaying DLQ records.',
             alternative_options=[
-                'Roll back upstream crm-producer schema release.',
-                'Add strict cast/validation shim in ingestion adapter and quarantine non-numeric customer_ref values.',
+                'Roll back upstream producer schema release.',
+                'Add strict type-validation shim and quarantine incompatible records.',
             ],
         )
 
-    if domain == 'sql_transformation':
+    if domain == 'sql_transformation' and ('group by' in evidence_blob or 'compilation error' in evidence_blob):
         fixed_sql = (
             current_snippet.replace('GROUP BY order_date;', 'GROUP BY order_date, o.region_code;')
             if current_snippet and 'GROUP BY order_date;' in current_snippet
@@ -869,29 +981,29 @@ def build_remediation_recommendation(
         patch = _unified_diff(target_path or 'transform.sql', current_snippet, fixed_sql)
         return RemediationRecommendation(
             recommendation_id='rem-' + uuid4().hex[:8],
-            action=f'Include o.region_code in the GROUP BY clause (or revert commit {commit_sha or "latest"}) in {target_path or comp}.',
+            action=f'Fix SQL GROUP BY / compilation error in {target_path or comp}' + (f' (or revert commit {commit_sha}).' if commit_sha else '.'),
             affected_files_or_services=affected_targets,
             current_observed_state=current_state,
-            proposed_state=fixed_sql or 'All non-aggregated SELECT columns included in GROUP BY clause.',
+            proposed_state=fixed_sql or 'All non-aggregated SELECT columns properly grouped or aggregated.',
             proposed_changes=[
                 ProposedChange(
                     target=target_path or comp,
                     change_type='sql_fix',
                     current_state=current_state,
-                    proposed_state=fixed_sql or 'GROUP BY order_date, o.region_code',
+                    proposed_state=fixed_sql or 'Fix GROUP BY / SQL compilation error observed in query log.',
                     patch_preview=patch,
                 )
             ],
             proposed_patch=patch,
-            justification='Query compilation failed specifically because selected column o.region_code was omitted from GROUP BY.',
-            minimal_remediation_rationale='Single-line GROUP BY correction preserves the intended region_code reporting feature without altering table schemas.',
+            justification='Query log recorded a SQL compilation/grouping error.',
+            minimal_remediation_rationale='Minimal SQL grouping correction preserves intended columns without altering table schemas.',
             alternative_options=[
-                f'Revert commit {commit_sha or "recent SQL change"} to immediately restore prior daily_orders materialization.',
-                'Wrap o.region_code in ANY_VALUE() if regional granularity is not desired in grouping.',
+                f'Revert commit {commit_sha or "recent SQL change"} to restore prior materialization.',
+                'Use an explicit aggregation function if column-level grouping is unintended.',
             ],
         )
 
-    if domain in ('gcp_service', 'service_degradation'):
+    if domain in ('gcp_service', 'service_degradation') and ('pool' in evidence_blob or 'circuit_breaker' in evidence_blob or '503' in evidence_blob):
         proposed_pool = (
             current_snippet.replace('acquire_timeout_ms: 500', 'acquire_timeout_ms: 2000').replace('circuit_breaker_enabled: false', 'circuit_breaker_enabled: true')
             if current_snippet
@@ -900,81 +1012,81 @@ def build_remediation_recommendation(
         patch = _unified_diff(target_path or 'pool.yaml', current_snippet, proposed_pool)
         return RemediationRecommendation(
             recommendation_id='rem-' + uuid4().hex[:8],
-            action=f'Enable circuit breaker / bounded connection concurrency and verify upstream storage-service pool capacity for {comp}.',
+            action=f'Stabilize service pool/concurrency and inspect upstream dependency health for {comp}.',
             affected_files_or_services=affected_targets,
             current_observed_state=current_state,
-            proposed_state='Bounded pool acquisition timeout with circuit breaking to prevent 503 queue pile-ups.',
+            proposed_state='Bounded connection acquisition with circuit breaking and verified upstream capacity.',
             proposed_changes=[
                 ProposedChange(
                     target=target_path or comp,
                     change_type='service_resilience_config',
                     current_state=current_state,
-                    proposed_state=proposed_pool or 'Enable circuit_breaker_enabled: true and tune acquire_timeout_ms.',
+                    proposed_state=proposed_pool or 'Enable circuit breaking and tune connection concurrency.',
                     patch_preview=patch,
                 )
             ],
             proposed_patch=patch,
-            justification='Storage client pool reached 48/48 active with 31 queued requests alongside 38.4% 503 errors.',
-            minimal_remediation_rationale='Stabilizes client backpressure before scaling storage-service or altering upstream infrastructure.',
+            justification='Retrieved telemetry shows elevated 5xx/503 degradation or connection pool saturation.',
+            minimal_remediation_rationale='Stabilizes backpressure before scaling upstream infrastructure.',
             alternative_options=[
-                'Throttle export job concurrency / chunk workers to stay under storage-service pool capacity.',
-                'Scale upstream storage-service connection limits after capacity check.',
+                'Throttle worker/client concurrency to stay within upstream capacity.',
+                'Scale upstream dependency limits after verifying resource headroom.',
             ],
         )
 
-    if domain == 'auth_connectivity':
+    if domain == 'auth_connectivity' and ('roles/' in evidence_blob or 'iam' in evidence_blob or '403' in evidence_blob or '401' in evidence_blob):
         patch = _unified_diff(target_path or 'iam.tf', current_snippet, previous_snippet)
         return RemediationRecommendation(
             recommendation_id='rem-' + uuid4().hex[:8],
-            action=f'Restore least-privilege read role roles/storage.objectViewer on {comp} workload identity binding in {target_path or comp}.',
+            action=f'Restore least-privilege read permissions / credentials for {target_path or comp}.',
             affected_files_or_services=affected_targets,
             current_observed_state=current_state,
-            proposed_state=previous_snippet or 'Workload identity includes roles/storage.objectViewer alongside roles/logging.logWriter.',
+            proposed_state=previous_snippet or 'Workload identity / service credential includes required read-only permissions.',
             proposed_changes=[
                 ProposedChange(
                     target=target_path or comp,
                     change_type='iam_binding_restore',
                     current_state=current_state,
-                    proposed_state=previous_snippet or 'Add roles/storage.objectViewer back to identity binding.',
+                    proposed_state=previous_snippet or 'Restore required read-only role/credential binding.',
                     patch_preview=patch,
                 )
             ],
             proposed_patch=patch,
-            justification='403 PermissionDenied began immediately after IAM change removed roles/storage.objectViewer.',
-            minimal_remediation_rationale='Restores only the specific read-only role required for object reads without granting admin or write permissions.',
+            justification='Logs show HTTP 401/403 authorization rejections.',
+            minimal_remediation_rationale='Restores only least-privilege read access without granting admin or write permissions.',
             alternative_options=[
-                'Bind a narrower custom read-only role scoped exclusively to lakehouse-bucket objects.',
-                'Roll back the recent Terraform IAM state revision.',
+                'Bind a narrower read-only role scoped strictly to required resources.',
+                'Verify token/certificate expiration and recent IAM policy changes.',
             ],
         )
 
-    if domain == 'infrastructure_config':
+    if domain == 'infrastructure_config' and ('256mi' in evidence_blob or 'oomkilled' in evidence_blob or 'memory limit' in evidence_blob):
         patch = _unified_diff(target_path or 'values.yaml', current_snippet, previous_snippet)
         return RemediationRecommendation(
             recommendation_id='rem-' + uuid4().hex[:8],
-            action=f'Restore memory limit (e.g., 1024Mi or >= 640Mi above 412Mi observed working set) in {target_path or comp}.',
+            action=f'Restore memory limit above observed working set in {target_path or comp}.',
             affected_files_or_services=affected_targets,
             current_observed_state=current_state,
-            proposed_state=previous_snippet or 'Memory requests 512Mi / limits 1024Mi matching historical working set.',
+            proposed_state=previous_snippet or 'Memory requests/limits sized above steady-state working set.',
             proposed_changes=[
                 ProposedChange(
                     target=target_path or comp,
                     change_type='resource_limit_restore',
                     current_state=current_state,
-                    proposed_state=previous_snippet or 'Restore memory limits to 1024Mi.',
+                    proposed_state=previous_snippet or 'Restore previous working memory limits.',
                     patch_preview=patch,
                 )
             ],
             proposed_patch=patch,
-            justification='Pod OOMKilled (exit 137) started immediately after memory limit was lowered to 256Mi below 412Mi steady working set.',
-            minimal_remediation_rationale='Reverts only the Pod memory limit parameter without modifying application code or cluster topology.',
+            justification='Logs/metrics show OOMKilled / memory limit exhaustion.',
+            minimal_remediation_rationale='Adjusts only runtime memory resource limits without changing application code.',
             alternative_options=[
-                'Set memory limit to 768Mi if cluster node headroom is constrained.',
-                'Roll back Helm release r-204 to the previous revision.',
+                'Profile memory buffer usage if node memory headroom is constrained.',
+                'Roll back the most recent runtime deployment manifest.',
             ],
         )
 
-    if domain == 'api_dependency':
+    if domain == 'api_dependency' and ('429' in evidence_blob or 'retry-after' in evidence_blob or 'rate limit' in evidence_blob):
         proposed_client = (
             current_snippet.replace('max_retries: 10', 'max_retries: 3')
             .replace('backoff_ms: 100', 'backoff_ms: 1000')
@@ -985,10 +1097,10 @@ def build_remediation_recommendation(
         patch = _unified_diff(target_path or 'http_client.yaml', current_snippet, proposed_client)
         return RemediationRecommendation(
             recommendation_id='rem-' + uuid4().hex[:8],
-            action=f'Configure client to honor Retry-After headers, reduce max_retries to 3, and add exponential backoff in {target_path or comp}.',
+            action=f'Configure client to honor Retry-After headers and bounded exponential backoff in {target_path or comp}.',
             affected_files_or_services=affected_targets,
             current_observed_state=current_state,
-            proposed_state=proposed_client or 'respect_retry_after: true, max_retries: 3, exponential backoff.',
+            proposed_state=proposed_client or 'respect_retry_after: true with bounded retries and exponential backoff.',
             proposed_changes=[
                 ProposedChange(
                     target=target_path or comp,
@@ -999,87 +1111,87 @@ def build_remediation_recommendation(
                 )
             ],
             proposed_patch=patch,
-            justification='HTTP 429 responses escalated due to fixed 100ms retries ignoring Retry-After: 30 headers.',
-            minimal_remediation_rationale='Stops retry-storm amplification immediately from client configuration without requiring upstream quota changes.',
+            justification='Telemetry shows HTTP 429 rate-limit throttling from upstream API.',
+            minimal_remediation_rationale='Stops retry-storm amplification from client configuration without requiring upstream quota changes.',
             alternative_options=[
-                'Enable response caching for repeatable enrichment lookups.',
-                'Request higher rate quota from upstream-api provider.',
+                'Enable response caching for repeatable lookups.',
+                'Request higher rate quota from upstream API provider.',
             ],
         )
 
-    if domain == 'data_quality':
+    if domain == 'data_quality' and ('null rate' in evidence_blob or 'quality gate' in evidence_blob):
         return RemediationRecommendation(
             recommendation_id='rem-' + uuid4().hex[:8],
-            action=f'Quarantine failing rows from upstream partner-crm-feed and verify producer regression while keeping {comp} quality gate intact.',
+            action=f'Quarantine failing source records and inspect upstream producer while keeping {comp} quality gate intact.',
             affected_files_or_services=affected_targets,
             current_observed_state=current_state,
-            proposed_state='Route null-country records to quarantine table while resuming valid records only after producer confirmation.',
+            proposed_state='Route failing records to quarantine while preserving validation checks.',
             proposed_changes=[
                 ProposedChange(
                     target=target_path or comp,
                     change_type='quarantine_routing_review',
                     current_state=current_state,
-                    proposed_state='Preserve not_null gate and isolate offending partner-crm-feed batch.',
+                    proposed_state='Preserve data-quality gate and isolate offending upstream batch.',
                     patch_preview=None,
                 )
             ],
             proposed_patch=None,
-            justification='18.4% null rate in billing_country exceeds the 1.0% threshold; relaxing the gate would corrupt downstream data.',
-            minimal_remediation_rationale='Protects downstream data integrity by isolating bad upstream batch rather than weakening quality checks.',
+            justification='Quality gate detected rule threshold violation; relaxing the gate would risk downstream corruption.',
+            minimal_remediation_rationale='Protects downstream data integrity by isolating bad input batches.',
             alternative_options=[
-                'Notify partner-crm-feed owner to backfill missing billing_country before re-ingesting batch.',
-                'Apply deterministic lookup fallback only if approved by data governance.',
+                'Notify upstream feed owner to remediate missing/invalid values before re-ingestion.',
+                'Apply deterministic fallback mapping only with data governance sign-off.',
             ],
         )
 
-    if domain == 'application_code':
+    if domain == 'application_code' and ('retry_limit' in evidence_blob or 'typeerror' in evidence_blob or current_snippet):
         patch = _unified_diff(target_path or 'handler.py', current_snippet, previous_snippet)
         return RemediationRecommendation(
             recommendation_id='rem-' + uuid4().hex[:8],
-            action=f'Guard None payload values in {target_path or comp} (or roll back revision {commit_sha or "latest"}) so missing retry_limit defaults safely.',
+            action=f'Patch the unhandled exception in {target_path or comp}' + (f' (or roll back revision {commit_sha}).' if commit_sha else '.'),
             affected_files_or_services=affected_targets,
             current_observed_state=current_state,
-            proposed_state=previous_snippet or 'Handle None/missing retry_limit with explicit default before int() cast.',
+            proposed_state=previous_snippet or 'Add explicit null/type guard at the failing handler path.',
             proposed_changes=[
                 ProposedChange(
                     target=target_path or comp,
                     change_type='code_patch_review',
                     current_state=current_state,
-                    proposed_state=previous_snippet or 'int(payload.get("retry_limit") or 3)',
+                    proposed_state=previous_snippet or 'Guard null/invalid input before conversion.',
                     patch_preview=patch,
                 )
             ],
             proposed_patch=patch,
-            justification='Application logs pinpoint TypeError on NoneType at parse_event right after revision f4b82e1.',
-            minimal_remediation_rationale='Single-line null guard resolves the unhandled exception without modifying API contract or downstream consumers.',
+            justification='Application logs pinpoint an unhandled exception in the code path.',
+            minimal_remediation_rationale='Targeted guard resolves the exception without altering public API contracts.',
             alternative_options=[
-                f'Roll back deployment {commit_sha or "recent release"} immediately and re-verify in staging.',
-                'Add Pydantic request schema validation returning HTTP 400 for malformed payloads.',
+                f'Roll back deployment {commit_sha or "recent release"} and re-verify in staging.',
+                'Add strict request schema validation returning HTTP 400 for malformed payloads.',
             ],
         )
 
-    # Generic / conflicting evidence fallback
+    # Evidence-grounded generic fallback for any other unseen error
     return RemediationRecommendation(
         recommendation_id='rem-' + uuid4().hex[:8],
-        action=f'Perform targeted read-only verification on {comp} shards and connection pools before modifying service configuration.',
+        action=f'Investigate observed errors on {comp} using read-only service logs and recent change history before applying configuration changes.',
         affected_files_or_services=affected_targets,
         current_observed_state=current_state,
-        proposed_state='Conflicting telemetry reconciled (error shard vs healthy synthetic probe) prior to any configuration change.',
+        proposed_state=f'{comp} error condition resolved and verified via read-only health/metric checks.',
         proposed_changes=[
             ProposedChange(
                 target=comp,
                 change_type='targeted_diagnostic_review',
                 current_state=current_state,
-                proposed_state='Inspect shard-level worker logs and retry timeouts via read-only telemetry.',
+                proposed_state='Inspect service logs, routing, and recent deployments via read-only telemetry.',
                 patch_preview=None,
             )
         ],
         proposed_patch=None,
-        justification='Telemetry contains both worker error signals and healthy synthetic probes; premature mutation could destabilize healthy paths.',
-        minimal_remediation_rationale='Avoids invasive restart or config rollouts until conflicting evidence is reconciled.',
+        justification=f'Grounded strictly in observed evidence on {comp}: {diagnosis.get("root_cause", "")[:240]}',
+        minimal_remediation_rationale='Avoids speculative code or infrastructure changes when repository/config snapshots are absent.',
         alternative_options=[
-            'Increase log sampling on affected worker shard (read-only observability change).',
-            'Drain or inspect only the isolated worker shard if errors persist.',
+            'Attach repository/config artifacts or external monitoring credentials and re-investigate.',
+            'Verify recent deployment logs on the affected service host.',
         ],
     )
 
