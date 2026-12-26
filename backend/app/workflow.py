@@ -37,6 +37,7 @@ from .safety import (
     injection_detected,
     redact,
     strip_answer_keys,
+    validate_public_http_url,
 )
 from .scenarios import bundle_to_evidence_records, get_agent_bundle_for_scenario
 
@@ -468,6 +469,9 @@ def diagnose(s: State) -> State:
                     diag['causal_chain'].append(
                         f"AI synthesis ({provider.name}): {ai_notes['root_cause_explanation']}"
                     )
+                    # For unseen live URLs/raw logs or uncategorized errors, elevate grounded AI explanation
+                    if s['detection'].get('classification') == 'unknown' or any(not e.get('simulated') for e in s['evidence']):
+                        diag['root_cause'] = f"{ai_notes['root_cause_explanation']} (Verified against retrieved evidence via {provider.name}.)"
                 for idx, hyp_txt in enumerate(ai_notes.get('additional_hypotheses', [])):
                     s['hypotheses'].append({
                         'hypothesis_id': f'hyp-ai-{idx + 1}',
@@ -533,8 +537,13 @@ def recommend(s: State) -> State:
     rem = build_remediation_recommendation(s['signal'], s['detection'], s['diagnosis'], s['evidence'])
     ai_notes = s.get('ai_analysis') or {}
     if s['detection'].get('outcome') == 'incident':
-        if ai_notes.get('recommended_action') and ai_notes['recommended_action'] not in rem.alternative_options:
-            rem.alternative_options.append(f"AI ({get_provider().name}) suggestion: {ai_notes['recommended_action']}")
+        if ai_notes.get('recommended_action'):
+            if s['detection'].get('classification') == 'unknown' or any(not e.get('simulated') for e in s['evidence']):
+                if rem.action not in rem.alternative_options:
+                    rem.alternative_options.insert(0, rem.action)
+                rem.action = ai_notes['recommended_action']
+            elif ai_notes['recommended_action'] not in rem.alternative_options:
+                rem.alternative_options.append(f"AI ({get_provider().name}) suggestion: {ai_notes['recommended_action']}")
         if ai_notes.get('remediation_justification'):
             rem.justification = f"{rem.justification} [AI note: {ai_notes['remediation_justification']}]"
     s['remediation'] = rem.model_dump(mode='json')
@@ -668,6 +677,8 @@ def run_investigation(
     signal: Union[dict, Signal],
     scenario_id: Optional[str] = None,
     bundle: Optional[Union[dict, IncidentBundle]] = None,
+    target_url: Optional[str] = None,
+    raw_logs: Optional[str] = None,
     investigation_notes: Optional[str] = None,
     follow_up_of: Optional[str] = None,
 ) -> InvestigationResult:
@@ -676,6 +687,10 @@ def run_investigation(
         signal = signal.model_dump(mode='json')
     if isinstance(bundle, IncidentBundle):
         bundle = bundle.model_dump(mode='json')
+
+    resolved_url = target_url or (bundle or {}).get('target_url') or (signal.get('context') or {}).get('target_url')
+    if resolved_url:
+        validate_public_http_url(str(resolved_url))
 
     if scenario_id:
         sc = get_agent_bundle_for_scenario(scenario_id)
@@ -691,6 +706,10 @@ def run_investigation(
     elif bundle:
         clean_bundle = strip_answer_keys(bundle)
         records = bundle_to_evidence_records(clean_bundle)
+        if resolved_url:
+            from urllib.parse import urlparse
+            host = urlparse(str(resolved_url)).hostname or 'website'
+            clean_bundle.setdefault('component', host)
         sc = {
             'id': None,
             'title': clean_bundle.get('title', 'Submitted incident bundle'),
@@ -699,6 +718,7 @@ def run_investigation(
             'description': clean_bundle.get('description') or clean_bundle.get('title', ''),
             'bundle': clean_bundle,
             'evidence': records,
+            'target_url': resolved_url,
         }
         signal = {
             **signal,
@@ -707,20 +727,39 @@ def run_investigation(
             'component': sc['component'],
             'description': sc['description'],
             'observed_at': sc['observed_at'],
+            'context': {**(signal.get('context') or {}), **({'target_url': resolved_url} if resolved_url else {})},
         }
         data_mode = 'live'
     else:
-        # Support Level 1 Signal with optional inline context.logs/metrics/events
+        # Support Level 1 Signal with optional inline context.logs/metrics/events, raw_logs, or target_url
         clean_sig = strip_answer_keys(signal)
         ctx = clean_sig.get('context') or {}
+        now_iso = clean_sig.get('observed_at') or datetime.now(timezone.utc).isoformat()
+        parsed_raw_logs = []
+        if raw_logs and raw_logs.strip():
+            for line in raw_logs.splitlines():
+                txt = line.strip()
+                if txt and len(parsed_raw_logs) < 30:
+                    parsed_raw_logs.append({
+                        'source': 'pasted_logs',
+                        'type': 'application_log',
+                        'resource': clean_sig.get('component') or 'unknown',
+                        'timestamp': now_iso,
+                        'excerpt': txt[:1000],
+                    })
+        comp = clean_sig.get('component') or ''
+        if (not comp or comp == 'unknown') and resolved_url:
+            from urllib.parse import urlparse
+            comp = urlparse(str(resolved_url)).hostname or 'website'
+        comp = comp or 'unknown'
         inline_bundle = {
-            'title': clean_sig.get('title', 'Live signal'),
-            'component': clean_sig.get('component', 'unknown'),
-            'observed_at': clean_sig.get('observed_at') or datetime.now(timezone.utc).isoformat(),
-            'description': clean_sig.get('description', ''),
+            'title': clean_sig.get('title') or (f'Live check on {comp}' if resolved_url else 'Live signal'),
+            'component': comp,
+            'observed_at': now_iso,
+            'description': clean_sig.get('description') or (f'Read-only live inspection of {resolved_url}' if resolved_url else ''),
             'alerts': ctx.get('alerts', []),
             'metrics': ctx.get('metrics', []),
-            'logs': ctx.get('logs', []),
+            'logs': list(ctx.get('logs', [])) + parsed_raw_logs,
             'events': ctx.get('events', []),
             'dependencies': ctx.get('dependencies', []),
             'artifacts': ctx.get('artifacts', []),
@@ -729,13 +768,21 @@ def run_investigation(
         if clean_sig.get('metric') and not inline_bundle['metrics']:
             inline_bundle['metrics'].append({
                 'name': clean_sig['metric'],
-                'resource': clean_sig.get('component', 'unknown'),
+                'resource': comp,
                 'value': clean_sig.get('value'),
                 'baseline': clean_sig.get('baseline'),
                 'timestamp': inline_bundle['observed_at'],
             })
         records = bundle_to_evidence_records(inline_bundle)
-        sc = {'id': None, 'title': inline_bundle['title'], 'evidence': records}
+        sc = {'id': None, 'title': inline_bundle['title'], 'evidence': records, 'target_url': resolved_url}
+        signal = {
+            **clean_sig,
+            'title': inline_bundle['title'],
+            'component': comp,
+            'description': inline_bundle['description'],
+            'observed_at': now_iso,
+            'context': {**ctx, **({'target_url': resolved_url} if resolved_url else {})},
+        }
         bundle = inline_bundle
         data_mode = 'live'
 

@@ -4,8 +4,10 @@ from datetime import datetime, timezone
 from typing import Any, Optional
 from uuid import uuid4
 import os
+import time
+from urllib.parse import urlparse
 from .models import Evidence, Signal
-from .safety import redact, digest, injection_detected, assert_read_only, validate_readonly_query
+from .safety import redact, digest, injection_detected, assert_read_only, validate_readonly_query, validate_public_http_url
 
 
 class SourceAdapter(ABC):
@@ -256,9 +258,164 @@ class PrometheusAdapter(SourceAdapter):
         ]
 
 
+class UrlProbeAdapter(SourceAdapter):
+    """Read-only HTTP GET probe for inspecting any public website or API endpoint safely."""
+
+    name = 'Live Website Probe'
+    source_type = 'http_probe'
+    simulated = False
+
+    def available(self) -> bool:
+        return False
+
+    def retrieve(self, signal: Signal, stage: str = 'all') -> list[Evidence]:
+        assert_read_only('fetch')
+        target = (signal.context or {}).get('target_url')
+        if not target or stage == 'artifacts':
+            return []
+
+        url, dns_err = validate_public_http_url(str(target))
+        host = urlparse(url).hostname or signal.component or 'website'
+        now = datetime.now(timezone.utc)
+        if dns_err:
+            return [
+                make_evidence(
+                    self.name,
+                    'http_probe',
+                    host,
+                    {'url': url, 'error': dns_err, 'status_code': None, 'summary': dns_err},
+                    now,
+                    False,
+                    url,
+                    stage='telemetry',
+                ),
+                make_evidence(
+                    self.name,
+                    'application_log',
+                    host,
+                    dns_err,
+                    now,
+                    False,
+                    url,
+                    stage='telemetry',
+                ),
+            ]
+
+        import httpx
+
+        started = time.monotonic()
+        try:
+            r = httpx.get(
+                url,
+                timeout=8.0,
+                follow_redirects=False,
+                headers={'User-Agent': 'TraceRoot-AI-ReadOnly-Probe/2.0', 'Accept': 'text/html,application/json,*/*'},
+            )
+            elapsed_ms = round((time.monotonic() - started) * 1000, 1)
+            safe_headers = {
+                k.lower(): v
+                for k, v in r.headers.items()
+                if k.lower() in ('content-type', 'server', 'location', 'retry-after', 'x-ratelimit-remaining', 'cf-ray', 'cache-control')
+            }
+            body_preview = r.text[:2500] if r.text else ''
+            summary = f'HTTP GET {url} returned status {r.status_code} in {elapsed_ms}ms.'
+            out = [
+                make_evidence(
+                    self.name,
+                    'http_probe',
+                    host,
+                    {
+                        'url': url,
+                        'status_code': r.status_code,
+                        'latency_ms': elapsed_ms,
+                        'headers': safe_headers,
+                        'body_excerpt': body_preview[:800],
+                        'summary': summary,
+                    },
+                    now,
+                    False,
+                    url,
+                    stage='telemetry',
+                )
+            ]
+            if r.status_code >= 400:
+                out.append(
+                    make_evidence(
+                        self.name,
+                        'application_log',
+                        host,
+                        f'Live probe error: HTTP {r.status_code} from {url} ({elapsed_ms}ms). Headers={safe_headers}. Excerpt={body_preview[:300]}',
+                        now,
+                        False,
+                        url,
+                        stage='telemetry',
+                    )
+                )
+            elif elapsed_ms >= 2500:
+                out.append(
+                    make_evidence(
+                        self.name,
+                        'metric',
+                        host,
+                        {'name': 'http_probe_latency_ms', 'value': elapsed_ms, 'baseline': 500, 'unit': 'ms', 'summary': f'Elevated response latency {elapsed_ms}ms (>500ms baseline) on {url}.'},
+                        now,
+                        False,
+                        url,
+                        stage='telemetry',
+                    )
+                )
+            else:
+                out.append(
+                    make_evidence(
+                        self.name,
+                        'health_check',
+                        host,
+                        f'Live HTTP GET returned {r.status_code} OK in {elapsed_ms}ms; within baseline with no degradation observed.',
+                        now,
+                        False,
+                        url,
+                        stage='telemetry',
+                    )
+                )
+            return out
+        except Exception as exc:
+            elapsed_ms = round((time.monotonic() - started) * 1000, 1)
+            err_msg = f'Live probe failed for {url} after {elapsed_ms}ms: {type(exc).__name__}: {exc}'
+            return [
+                make_evidence(
+                    self.name,
+                    'http_probe',
+                    host,
+                    {'url': url, 'error': err_msg, 'latency_ms': elapsed_ms, 'summary': err_msg},
+                    now,
+                    False,
+                    url,
+                    stage='telemetry',
+                ),
+                make_evidence(
+                    self.name,
+                    'application_log',
+                    host,
+                    err_msg,
+                    now,
+                    False,
+                    url,
+                    stage='telemetry',
+                ),
+            ]
+
+
+class _TargetAwareUrlProbeAdapter(UrlProbeAdapter):
+    def __init__(self, scenario: dict[str, Any]):
+        self._has_target = bool(scenario.get('target_url'))
+
+    def available(self) -> bool:
+        return self._has_target
+
+
 def external_adapters() -> list[SourceAdapter]:
     return [GitHubAdapter(), GoogleCloudAdapter(), InstanaAdapter(), PrometheusAdapter()]
 
 
 def configured_adapters(scenario: dict[str, Any]) -> list[SourceAdapter]:
-    return [LocalBundleAdapter(scenario), *external_adapters()]
+    return [LocalBundleAdapter(scenario), _TargetAwareUrlProbeAdapter(scenario), *external_adapters()]

@@ -95,14 +95,16 @@ def incident(incident_id: str):
 
 @app.post('/api/investigations', status_code=201)
 def investigate(req: RunRequest):
-    if not req.signal and not req.bundle and not req.scenario_id:
-        raise HTTPException(422, 'Provide a signal, bundle, or scenario_id')
+    if not req.signal and not req.bundle and not req.scenario_id and not req.target_url and not req.raw_logs:
+        raise HTTPException(422, 'Provide a target_url, raw_logs, signal, bundle, or scenario_id')
     try:
-        signal = req.signal or {'title': 'Incident investigation', 'component': '', 'description': ''}
+        signal = req.signal or {'title': '', 'component': '', 'description': ''}
         result = run_investigation(
             signal=signal,
             scenario_id=req.scenario_id,
             bundle=req.bundle,
+            target_url=req.target_url,
+            raw_logs=req.raw_logs,
             investigation_notes=req.investigation_notes,
         )
         save_result(result)

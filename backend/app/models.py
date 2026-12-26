@@ -248,4 +248,6 @@ class RunRequest(BaseModel):
     signal: Optional[Signal] = None
     bundle: Optional[IncidentBundle] = None
     scenario_id: Optional[str] = None
+    target_url: Optional[str] = None
+    raw_logs: Optional[str] = None
     investigation_notes: Optional[str] = None

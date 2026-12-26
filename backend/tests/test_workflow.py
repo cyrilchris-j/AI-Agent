@@ -539,3 +539,57 @@ def test_multi_llm_openai_groq_and_db_url_normalization(monkeypatch):
         assert 'openai:' in p_auto.model_id and 'groq:' in p_auto.model_id and 'watsonx' not in p_auto.model_id
     finally:
         get_provider.cache_clear()
+
+
+def test_live_website_probe_ssrf_and_raw_logs(monkeypatch, tmp_path):
+    import httpx
+    import socket
+
+    # 1. Block private/loopback/metadata SSRF URLs
+    for bad_url in ('http://127.0.0.1:8000/api/health', 'http://localhost:5173', 'http://169.254.169.254/latest/meta-data'):
+        try:
+            run_investigation({'title': 'SSRF test'}, target_url=bad_url)
+        except PermissionError:
+            pass
+        else:
+            assert False, f'SSRF target {bad_url} was not blocked'
+
+    # 2. Mock DNS + HTTP GET for an unknown public website returning 503 vs 200 OK
+    monkeypatch.setattr(
+        socket,
+        'getaddrinfo',
+        lambda host, port, type=None: [(socket.AF_INET, socket.SOCK_STREAM, 6, '', ('93.184.216.34', 443))],
+    )
+
+    class ProbeResp:
+        def __init__(self, status_code, text, headers=None):
+            self.status_code = status_code
+            self.text = text
+            self.headers = headers or {'content-type': 'text/html', 'server': 'nginx'}
+
+    monkeypatch.setattr(
+        httpx,
+        'get',
+        lambda url, **kw: ProbeResp(503, 'Service Temporarily Unavailable: upstream pool full')
+        if 'broken' in url
+        else ProbeResp(200, '<html>ok</html>'),
+    )
+
+    r_503 = run_investigation(
+        {'title': 'Unknown website down', 'description': 'Users see 503'},
+        target_url='https://broken-unknown-site.example/checkout',
+        raw_logs='ERROR upstream pool saturated on node-4\nWARN retry budget exhausted',
+    )
+    assert r_503.data_mode == 'live'
+    assert r_503.detection['outcome'] == 'incident'
+    assert r_503.detection['classification'] == 'service_degradation'
+    assert any(not e['simulated'] for e in r_503.investigation['evidence'])
+    assert r_503.execution_status == 'NOT_EXECUTED'
+
+    r_200 = run_investigation(
+        {'title': 'Check healthy unknown site'},
+        target_url='https://healthy-unknown-site.example/',
+    )
+    assert r_200.data_mode == 'live'
+    assert r_200.detection['outcome'] == 'false_alarm'
+    assert r_200.execution_status == 'NOT_EXECUTED'

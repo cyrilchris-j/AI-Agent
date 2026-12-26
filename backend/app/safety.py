@@ -1,9 +1,12 @@
 import hashlib
 import hmac
+import ipaddress
 import json
 import os
 import re
+import socket
 from typing import Any, Optional
+from urllib.parse import urlparse
 
 SECRET_PATTERNS = [
     re.compile(r'(?i)(api[_-]?key|token|password|passwd|secret|authorization|private[_-]?key)(\s*[:=]\s*|\s+)(["\']?)[^\s,;"\']+'),
@@ -113,6 +116,57 @@ def validate_readonly_query(query: str) -> str:
     if not q or len(q) > 300 or not SAFE_PROMQL_RE.match(q):
         raise ValueError('Query rejected by read-only telemetry query allowlist.')
     return q
+
+
+def _is_restricted_ip(ip_str: str) -> bool:
+    ip = ipaddress.ip_address(ip_str)
+    return bool(
+        ip.is_private
+        or ip.is_loopback
+        or ip.is_link_local
+        or ip.is_multicast
+        or ip.is_reserved
+        or ip.is_unspecified
+        or not ip.is_global
+    )
+
+
+def validate_public_http_url(raw_url: str) -> tuple[str, Optional[str]]:
+    """Validate URL for read-only probing and block SSRF targets (localhost, metadata, private IPs).
+
+    Returns (normalized_url, dns_error_or_none). Raises ValueError/PermissionError if unsafe.
+    """
+    url = (raw_url or '').strip()
+    if not url:
+        raise ValueError('Target URL cannot be empty.')
+    parsed = urlparse(url)
+    if parsed.scheme not in ('http', 'https') or not parsed.netloc or not parsed.hostname:
+        raise ValueError('Target URL must be a valid http:// or https:// address.')
+    if parsed.username or parsed.password:
+        raise ValueError('Credentials inside target URL are not permitted.')
+
+    host = parsed.hostname.lower().strip('.')
+    if host in ('localhost', 'metadata.google.internal') or host.endswith(('.local', '.internal', '.localhost')):
+        raise PermissionError(f'Restricted host "{host}" blocked by SSRF safety policy.')
+
+    try:
+        ipaddress.ip_address(host)
+        if _is_restricted_ip(host):
+            raise PermissionError(f'Private/loopback IP "{host}" blocked by SSRF safety policy.')
+        return url, None
+    except ValueError:
+        pass
+
+    try:
+        infos = socket.getaddrinfo(host, parsed.port or (443 if parsed.scheme == 'https' else 80), type=socket.SOCK_STREAM)
+    except socket.gaierror as exc:
+        return url, f'DNS resolution failed for {host}: {exc}'
+
+    for info in infos:
+        addr = info[4][0]
+        if _is_restricted_ip(addr):
+            raise PermissionError(f'Host "{host}" resolved to restricted address "{addr}" and was blocked by SSRF policy.')
+    return url, None
 
 
 def validate_approval_package_schema(pkg: dict[str, Any]) -> None:

@@ -775,14 +775,49 @@ const SAMPLE_UNSEEN_BUNDLE = {
 
 export function CustomBundleRunner({
   onRunBundle,
+  onRunLive,
 }: {
   onRunBundle: (bundle: Record<string, any>) => Promise<void>;
+  onRunLive: (payload: {
+    target_url?: string;
+    raw_logs?: string;
+    signal?: { component?: string; title?: string; description?: string };
+  }) => Promise<void>;
 }) {
+  const [mode, setMode] = useState<'live' | 'json'>('live');
+  const [targetUrl, setTargetUrl] = useState('');
+  const [component, setComponent] = useState('');
+  const [symptom, setSymptom] = useState('');
+  const [rawLogs, setRawLogs] = useState('');
   const [rawJson, setRawJson] = useState(JSON.stringify(SAMPLE_UNSEEN_BUNDLE, null, 2));
   const [error, setError] = useState('');
   const [running, setRunning] = useState(false);
 
-  async function handleSubmit() {
+  async function handleLiveSubmit() {
+    setError('');
+    if (!targetUrl.trim() && !rawLogs.trim() && !symptom.trim()) {
+      setError('Enter a website URL, error logs, or symptom description to investigate.');
+      return;
+    }
+    try {
+      setRunning(true);
+      await onRunLive({
+        target_url: targetUrl.trim() || undefined,
+        raw_logs: rawLogs.trim() || undefined,
+        signal: {
+          component: component.trim() || undefined,
+          title: symptom.trim() || (targetUrl.trim() ? `Live probe on ${targetUrl.trim()}` : 'Live incident investigation'),
+          description: symptom.trim() || (rawLogs.trim() ? rawLogs.trim().slice(0, 240) : `Read-only live investigation of ${targetUrl.trim()}`),
+        },
+      });
+    } catch (e: any) {
+      setError(e.message || 'Live investigation failed');
+    } finally {
+      setRunning(false);
+    }
+  }
+
+  async function handleJsonSubmit() {
     setError('');
     try {
       const parsed = JSON.parse(rawJson);
@@ -806,44 +841,156 @@ export function CustomBundleRunner({
   }
 
   return (
-    <div className="card" style={{ marginTop: 18 }}>
-      <div className="row" style={{ justifyContent: 'space-between', flexWrap: 'wrap', marginBottom: 10 }}>
+    <div id="live-analyzer" className="card" style={{ marginBottom: 18 }}>
+      <div className="row" style={{ justifyContent: 'space-between', flexWrap: 'wrap', marginBottom: 12 }}>
         <div>
-          <h3 className="card-title">Submit Unseen / Custom Incident Bundle (JSON)</h3>
+          <h3 className="card-title">
+            Analyze Any Unknown Website or Live Error <span className="badge low">LIVE READ-ONLY</span>
+          </h3>
           <div className="card-sub" style={{ marginBottom: 0 }}>
-            Test autonomous generalization on any raw telemetry bundle without expected-answer labels.
+            Probe any public URL (read-only GET), paste raw logs/stack traces, or upload an unseen JSON bundle for ChatGPT + Groq + deterministic analysis.
           </div>
         </div>
-        <label className="btn" style={{ cursor: 'pointer' }}>
-          <Upload size={14} /> Load .json file
-          <input type="file" accept=".json,application/json" style={{ display: 'none' }} onChange={handleFileUpload} />
-        </label>
+        <div className="row">
+          <button
+            type="button"
+            className={`btn ${mode === 'live' ? 'primary' : ''}`}
+            onClick={() => {
+              setMode('live');
+              setError('');
+            }}
+          >
+            Website URL & Raw Logs
+          </button>
+          <button
+            type="button"
+            className={`btn ${mode === 'json' ? 'primary' : ''}`}
+            onClick={() => {
+              setMode('json');
+              setError('');
+            }}
+          >
+            JSON Bundle
+          </button>
+        </div>
       </div>
-      <textarea
-        className="input"
-        aria-label="Custom incident bundle JSON"
-        rows={10}
-        style={{ width: '100%', fontFamily: 'ui-monospace, monospace', fontSize: 11, marginBottom: 10 }}
-        value={rawJson}
-        onChange={(e) => setRawJson(e.target.value)}
-      />
-      {error && (
-        <div className="callout warn" style={{ marginBottom: 10 }}>
-          {error}
+
+      {mode === 'live' ? (
+        <div>
+          <div className="grid dash-secondary" style={{ marginBottom: 10 }}>
+            <div>
+              <label className="subhead" style={{ display: 'block', marginTop: 0 }}>
+                Target Website / Endpoint URL (optional, read-only GET)
+              </label>
+              <input
+                className="input"
+                aria-label="Target website URL"
+                placeholder="https://example.com or https://your-api.com/health"
+                style={{ width: '100%' }}
+                value={targetUrl}
+                onChange={(e) => setTargetUrl(e.target.value)}
+              />
+            </div>
+            <div>
+              <label className="subhead" style={{ display: 'block', marginTop: 0 }}>
+                Service / Component Name (optional)
+              </label>
+              <input
+                className="input"
+                aria-label="Service or component name"
+                placeholder="Auto-detected from URL or e.g. checkout-api"
+                style={{ width: '100%' }}
+                value={component}
+                onChange={(e) => setComponent(e.target.value)}
+              />
+            </div>
+          </div>
+
+          <label className="subhead" style={{ display: 'block' }}>
+            Observed Symptom / Error Summary
+          </label>
+          <input
+            className="input"
+            aria-label="Observed symptom"
+            placeholder="e.g. Website returning 503 error or slow checkout response"
+            style={{ width: '100%', marginBottom: 10 }}
+            value={symptom}
+            onChange={(e) => setSymptom(e.target.value)}
+          />
+
+          <label className="subhead" style={{ display: 'block' }}>
+            Raw Error Logs / Console Output / Stack Trace (optional, plain text)
+          </label>
+          <textarea
+            className="input"
+            aria-label="Raw error logs"
+            rows={5}
+            placeholder="Paste raw server logs, HTTP errors, traceback lines, or SQL error messages here..."
+            style={{ width: '100%', fontFamily: 'ui-monospace, monospace', fontSize: 11, marginBottom: 10 }}
+            value={rawLogs}
+            onChange={(e) => setRawLogs(e.target.value)}
+          />
+
+          {error && (
+            <div className="callout warn" style={{ marginBottom: 10 }}>
+              {error}
+            </div>
+          )}
+
+          <div className="row" style={{ flexWrap: 'wrap' }}>
+            <button type="button" className="btn primary" disabled={running} onClick={handleLiveSubmit}>
+              {running ? 'Probing & analyzing…' : 'Probe & Analyze Live Target'}
+            </button>
+            <button
+              type="button"
+              className="btn"
+              onClick={() => {
+                setTargetUrl('https://httpbin.org/status/503');
+                setComponent('external-checkout-site');
+                setSymptom('Unknown website returning HTTP 503 Service Unavailable');
+                setRawLogs('2026-12-26T22:55:00Z ERROR upstream gateway returned 503 Service Unavailable');
+                setError('');
+              }}
+            >
+              Load Live 503 Test URL
+            </button>
+          </div>
+        </div>
+      ) : (
+        <div>
+          <div className="row" style={{ justifyContent: 'flex-end', marginBottom: 8 }}>
+            <label className="btn" style={{ cursor: 'pointer' }}>
+              <Upload size={14} /> Load .json file
+              <input type="file" accept=".json,application/json" style={{ display: 'none' }} onChange={handleFileUpload} />
+            </label>
+          </div>
+          <textarea
+            className="input"
+            aria-label="Custom incident bundle JSON"
+            rows={10}
+            style={{ width: '100%', fontFamily: 'ui-monospace, monospace', fontSize: 11, marginBottom: 10 }}
+            value={rawJson}
+            onChange={(e) => setRawJson(e.target.value)}
+          />
+          {error && (
+            <div className="callout warn" style={{ marginBottom: 10 }}>
+              {error}
+            </div>
+          )}
+          <div className="row">
+            <button type="button" className="btn primary" disabled={running} onClick={handleJsonSubmit}>
+              {running ? 'Investigating…' : 'Investigate custom bundle'}
+            </button>
+            <button
+              type="button"
+              className="btn"
+              onClick={() => setRawJson(JSON.stringify(SAMPLE_UNSEEN_BUNDLE, null, 2))}
+            >
+              Reset unseen sample
+            </button>
+          </div>
         </div>
       )}
-      <div className="row">
-        <button type="button" className="btn primary" disabled={running} onClick={handleSubmit}>
-          {running ? 'Investigating…' : 'Investigate custom bundle'}
-        </button>
-        <button
-          type="button"
-          className="btn"
-          onClick={() => setRawJson(JSON.stringify(SAMPLE_UNSEEN_BUNDLE, null, 2))}
-        >
-          Reset unseen sample
-        </button>
-      </div>
     </div>
   );
 }

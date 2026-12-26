@@ -107,6 +107,18 @@ function App() {
     nav(`/incidents/${r.incident_id}`);
   }
 
+  async function runLiveTarget(payload: {
+    target_url?: string;
+    raw_logs?: string;
+    signal?: { component?: string; title?: string; description?: string };
+  }) {
+    setApiError('');
+    const r = await postJson<Result>('/api/investigations', payload);
+    setSelected(r);
+    await refresh();
+    nav(`/incidents/${r.incident_id}`);
+  }
+
   async function openIncident(id: string, targetPath?: string) {
     try {
       const r = await getJson<Result>(`/api/incidents/${id}`);
@@ -270,7 +282,10 @@ function App() {
               path="/trace"
               element={<TracePage result={selected} incidents={incidents} open={openIncident} />}
             />
-            <Route path="/scenarios" element={<ScenarioLab run={runScenario} onRunBundle={runCustomBundle} />} />
+            <Route
+              path="/scenarios"
+              element={<ScenarioLab run={runScenario} onRunBundle={runCustomBundle} onRunLive={runLiveTarget} />}
+            />
             <Route
               path="/remediations"
               element={<RecommendationsPage result={selected} incidents={incidents} open={openIncident} />}
@@ -372,12 +387,8 @@ function Overview({
             <button type="button" className="btn" onClick={() => nav('/approvals')}>
               <ClipboardCheck size={15} /> Approval Gate ({pendingApprovals})
             </button>
-            <button
-              type="button"
-              className="btn primary"
-              onClick={() => document.getElementById('quick-run')?.scrollIntoView({ behavior: 'smooth' })}
-            >
-              <Zap size={15} /> Run practice scenario
+            <button type="button" className="btn primary" onClick={() => nav('/scenarios')}>
+              <Zap size={15} /> Analyze Website / Error
             </button>
           </div>
         }
@@ -1224,9 +1235,15 @@ function QuickScenarios({ run }: { run: (x: string) => void }) {
 function ScenarioLab({
   run,
   onRunBundle,
+  onRunLive,
 }: {
   run: (x: string) => void;
   onRunBundle: (b: Record<string, any>) => Promise<void>;
+  onRunLive: (p: {
+    target_url?: string;
+    raw_logs?: string;
+    signal?: { component?: string; title?: string; description?: string };
+  }) => Promise<void>;
 }) {
   const [items, setItems] = useState<any[]>([]);
   useEffect(() => {
@@ -1239,11 +1256,13 @@ function ScenarioLab({
     <>
       <PageHead
         title="Scenario Lab"
-        sub="Run telemetry-only synthetic bundles across all 9 failure classes, false alarm, sparse, and conflicting scenarios."
+        sub="Analyze any unknown live website/logs in real time, or run telemetry-only synthetic bundles."
       />
+
+      <CustomBundleRunner onRunBundle={onRunBundle} onRunLive={onRunLive} />
+
       <div className="callout" style={{ marginBottom: 16 }}>
-        <b>DEMO DATA · ZERO ANSWER KEYS</b> · Failure bundles contain raw alerts, metrics, logs, events, and artifacts only.
-        The investigation agent discovers root causes autonomously from retrieved evidence.
+        <b>DEMO DATA · ZERO ANSWER KEYS</b> · Below are 12 practice bundles containing raw alerts, metrics, logs, events, and artifacts only.
       </div>
       <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(255px, 1fr))' }}>
         {items.map((x) => (
@@ -1268,8 +1287,6 @@ function ScenarioLab({
           </div>
         ))}
       </div>
-
-      <CustomBundleRunner onRunBundle={onRunBundle} />
     </>
   );
 }

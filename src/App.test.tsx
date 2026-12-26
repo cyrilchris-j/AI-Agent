@@ -149,7 +149,7 @@ describe('TraceRoot dashboard', () => {
     expect(await screen.findByText(/Start backend with the documented command/)).toBeTruthy();
   });
 
-  it('renders the scenario lab when API data is available', async () => {
+  it('renders the scenario lab and live website analyzer when API data is available', async () => {
     vi.stubGlobal(
       'fetch',
       vi.fn(async (input: any) => ({
@@ -167,6 +167,8 @@ describe('TraceRoot dashboard', () => {
     );
     expect(await screen.findByRole('heading', { name: 'Scenario Lab' })).toBeTruthy();
     expect(await screen.findByText('Pipeline incident')).toBeTruthy();
+    expect(await screen.findByText(/Analyze Any Unknown Website or Live Error/i)).toBeTruthy();
+    expect(await screen.findByLabelText(/Target website URL/i)).toBeTruthy();
   });
 
   it('collapses the sidebar cleanly without leaving an empty advisor box', async () => {

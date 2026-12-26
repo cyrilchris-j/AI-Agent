@@ -114,12 +114,18 @@ DOMAIN_RULES: dict[str, dict[str, Any]] = {
     },
     'service_degradation': {
         'label': 'Service degradation or misconfiguration',
-        'source_types': {'service_map': 1.0},
+        'source_types': {'service_map': 1.0, 'http_probe': 1.5},
         'keywords': [
             ('503', 2.5),
             ('502', 2.5),
+            ('504', 2.5),
+            ('status 500', 2.5),
+            ('status 502', 3.0),
+            ('status 503', 3.0),
+            ('status 504', 3.0),
             ('service unavailable', 2.5),
             ('latency degraded', 2.5),
+            ('elevated response latency', 2.5),
             ('slo', 2.0),
             ('connection pool', 2.0),
             ('saturated', 2.0),
@@ -155,6 +161,10 @@ DOMAIN_RULES: dict[str, dict[str, Any]] = {
             ('pod', 2.0),
             ('256mi', 2.0),
             ('1024mi', 2.0),
+            ('dns resolution failed', 3.5),
+            ('sslerror', 3.5),
+            ('connecterror', 3.0),
+            ('readtimeout', 3.0),
         ],
     },
     'api_dependency': {
@@ -196,6 +206,8 @@ DOMAIN_RULES: dict[str, dict[str, Any]] = {
             ('nonetype', 3.5),
             ('src/handlers', 2.5),
             ('code revision', 2.5),
+            ('status 404', 3.0),
+            ('http 404', 3.0),
         ],
     },
 }
@@ -205,6 +217,7 @@ SOURCE_RELIABILITY = {
     'log': 0.72,
     'application_log': 0.72,
     'cloud_log': 0.78,
+    'http_probe': 0.84,
     'pipeline_run': 0.82,
     'pipeline_log': 0.76,
     'schema_snapshot': 0.84,
@@ -241,11 +254,18 @@ def is_healthy_record(item: dict[str, Any]) -> bool:
 
 def is_error_record(item: dict[str, Any]) -> bool:
     txt = excerpt_text(item).lower()
+    ex = item.get('excerpt')
+    if isinstance(ex, dict) and item.get('source_type') == 'http_probe':
+        sc = ex.get('status_code')
+        if ex.get('error') or (isinstance(sc, int) and sc >= 400):
+            return True
+        if isinstance(ex.get('latency_ms'), (int, float)) and float(ex['latency_ms']) >= 2500:
+            return True
+        return False
     if is_healthy_record(item) and not any(k in txt for k in ('error rate', 'timeout', 'failed', '403', '429', '503', '500', 'oom')):
         return False
     if any(term in txt for term in ERROR_TERMS):
         return True
-    ex = item.get('excerpt')
     if isinstance(ex, dict) and isinstance(ex.get('value'), (int, float)) and isinstance(ex.get('baseline'), (int, float)):
         val, base = float(ex['value']), float(ex['baseline'])
         if base > 0 and (val / base >= 1.5 or val <= base * 0.25):
@@ -318,8 +338,13 @@ def assess_triage(
     if best_score < 2.0:
         best_domain = 'unknown'
 
-    # False alarm: healthy evidence + returned to baseline + no sustained failures
-    if healthy_evs and not error_evs and ('returned to baseline' in all_text or 'subsequent' in all_text or 'remained normal' in all_text):
+    # False alarm: healthy evidence + returned to baseline or clean 200 OK live probe + no sustained failures
+    if healthy_evs and not error_evs and (
+        'returned to baseline' in all_text
+        or 'subsequent' in all_text
+        or 'remained normal' in all_text
+        or 'within baseline' in all_text
+    ):
         return {
             'is_incident': False,
             'outcome': 'false_alarm',
@@ -329,14 +354,14 @@ def assess_triage(
             'symptom': signal.get('description') or signal.get('title', ''),
             'business_impact': 'None observed; service health probes remained within baseline.',
             'sla_impact': 'No SLA breach corroborated.',
-            'rationale': 'Observed spike recovered immediately to baseline and concurrent health checks remained normal.',
+            'rationale': 'Observed spike recovered immediately to baseline or live endpoint health check returned within baseline.',
         }
 
     # Sparse / insufficient evidence: zero evidence or isolated single metric without log/run corroboration
     non_health_non_dep = [e for e in evidence if e.get('source_type') not in ('service_map', 'service_dependency')]
     corroborating_logs_or_runs = [
         e for e in error_evs
-        if e.get('source_type') in ('application_log', 'cloud_log', 'pipeline_run', 'query_log', 'pipeline_log', 'quality_report', 'schema_snapshot')
+        if e.get('source_type') in ('application_log', 'cloud_log', 'pipeline_run', 'query_log', 'pipeline_log', 'quality_report', 'schema_snapshot', 'http_probe')
     ]
     if len(non_health_non_dep) == 0 or (len(non_health_non_dep) <= 1 and not corroborating_logs_or_runs):
         return {
