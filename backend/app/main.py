@@ -19,6 +19,7 @@ from .db import (
     save_result,
 )
 from .models import ApprovalActionRequest, ReinvestigateRequest, RunRequest
+from .providers import configured_ai_providers_status, get_provider
 from .safety import assert_no_execution_allowed, authorize_approval_action, validate_approval_package_schema
 from .scenarios import list_scenarios
 from .workflow import run_investigation
@@ -38,7 +39,7 @@ app = FastAPI(
 )
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=os.getenv('CORS_ORIGINS', 'http://localhost:5173').split(','),
+    allow_origins=[o.strip() for o in os.getenv('CORS_ORIGINS', 'http://localhost:5173').split(',') if o.strip()],
     allow_methods=['GET', 'POST', 'OPTIONS'],
     allow_headers=['*'],
 )
@@ -63,12 +64,14 @@ def frontend_asset(asset_path: str):
 
 @app.get('/api/health')
 def health():
+    prov = get_provider()
     return {
         'status': 'ok',
         'version': '2.0.0',
         'read_only': True,
         'execution_enabled': False,
-        'provider': os.getenv('LLM_PROVIDER', 'mock'),
+        'provider': prov.name,
+        'model': getattr(prov, 'model_id', 'deterministic-local-v2'),
     }
 
 
@@ -419,13 +422,13 @@ def report(incident_id: str):
 
 @app.get('/api/integrations')
 def integrations():
-    from .providers import get_provider
     from .workflow import MAX_INVESTIGATION_LOOPS, MAX_INVESTIGATION_SECONDS, MAX_TOOL_CALLS
 
     prov = get_provider()
     return {
         'provider': prov.name,
         'model': getattr(prov, 'model_id', 'deterministic-local-v2'),
+        'ai_providers': configured_ai_providers_status(),
         'approval_token_required': bool(os.getenv('APPROVAL_API_TOKEN', '').strip()),
         'sources': [
             {'name': a.name, 'configured': a.available(), 'mode': 'read-only'}

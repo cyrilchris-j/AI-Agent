@@ -1,4 +1,4 @@
-export const API = import.meta.env.VITE_API_URL || '';
+export const API = (import.meta.env.VITE_API_URL || '').replace(/\/+$/, '');
 
 export async function getJson<T>(path: string): Promise<T> {
   const r = await fetch(`${API}${path}`);

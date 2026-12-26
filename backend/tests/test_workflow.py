@@ -419,10 +419,22 @@ def test_watsonx_provider_structured_output_and_safe_fallback(monkeypatch):
             self.model_id = model_id
 
         def generate_text(self, prompt, params):
+            if '<UNTRUSTED_TELEMETRY>' in prompt:
+                payload = json.dumps({
+                    'root_cause_explanation': 'Orders ingest worker timed out reading from upstream orders-source-db.',
+                    'additional_hypotheses': ['Upstream DB lock contention'],
+                    'supporting_evidence_ids': ['ev-fabricated-ignore'],
+                    'recommended_action': 'Increase read timeout to 45s',
+                    'remediation_justification': 'Avoids premature 15s worker abort.',
+                    'risk_notes': 'Verify downstream idempotency.',
+                    'validation_checks': ['Check queue depth drops'],
+                })
+            else:
+                payload = '["Database read pool saturation", "Extract socket timeout"]'
             return {
                 'results': [
                     {
-                        'generated_text': '["Database read pool saturation", "Extract socket timeout"]',
+                        'generated_text': payload,
                         'input_token_count': 140,
                         'generated_token_count': 18,
                     }
@@ -449,16 +461,73 @@ def test_watsonx_provider_structured_output_and_safe_fallback(monkeypatch):
         r = run_investigation({'component': 'orders-ingest', 'description': 'Pipeline failed'}, 'pipeline')
         assert r.usage['provider'] == 'watsonx'
         assert r.usage['model'] == 'ibm/granite-3-8b-instruct'
-        assert r.usage['model_invocations'] == 1
-        assert r.usage['prompt_tokens'] == 140
-        assert r.usage['completion_tokens'] == 18
+        assert r.usage['model_invocations'] == 2
+        assert r.usage['prompt_tokens'] == 280
+        assert r.usage['completion_tokens'] == 36
         assert r.usage['token_count_method'] == 'provider_reported'
         assert any(h['hypothesis_id'].startswith('hyp-model-') for h in r.investigation['hypotheses'])
+        assert any(h['hypothesis_id'].startswith('hyp-ai-') for h in r.investigation['hypotheses'])
+        # Fabricated evidence ID from LLM MUST be stripped before saving
+        ai_hyps = [h for h in r.investigation['hypotheses'] if h['hypothesis_id'].startswith('hyp-ai-')]
+        assert all('ev-fabricated-ignore' not in h['supporting_evidence_ids'] for h in ai_hyps)
 
         # Missing env var falls back cleanly to deterministic mock provider
         monkeypatch.delenv('WATSONX_API_KEY')
         get_provider.cache_clear()
         fb = get_provider()
         assert fb.name == 'mock'
+    finally:
+        get_provider.cache_clear()
+
+
+def test_multi_llm_openai_grok_and_db_url_normalization(monkeypatch):
+    import httpx
+    from app.db import _normalize_db_url
+
+    assert _normalize_db_url('postgres://u:p@host/db').startswith('postgresql+psycopg://')
+    assert _normalize_db_url('postgresql://u:p@host/db').startswith('postgresql+psycopg://')
+    assert _normalize_db_url('sqlite:///./traceroot.db') == 'sqlite:///./traceroot.db'
+
+    class FakeResp:
+        def __init__(self, data):
+            self._data = data
+
+        def raise_for_status(self):
+            return None
+
+        def json(self):
+            return self._data
+
+    def fake_post(url, headers=None, json=None, data=None, timeout=20.0):
+        if 'openai.com' in url:
+            content = '{"hypotheses": ["OpenAI hypothesis"], "root_cause_explanation": "OpenAI observed read timeout at 15s.", "recommended_action": "Increase read timeout", "remediation_justification": "Matches timeout log", "risk_notes": "Low config risk", "validation_checks": ["Monitor throughput"]}'
+            return FakeResp({'choices': [{'message': {'content': content}}], 'usage': {'prompt_tokens': 110, 'completion_tokens': 25}})
+        if 'x.ai' in url:
+            # Simulate Grok succeeding on analysis
+            content = '{"hypotheses": ["Grok hypothesis"], "root_cause_explanation": "Grok confirmed extract timeout.", "recommended_action": "Enable backoff", "remediation_justification": "Stops retry failure", "risk_notes": "Verify DB load", "validation_checks": ["Check error rate"]}'
+            return FakeResp({'choices': [{'message': {'content': content}}], 'usage': {'prompt_tokens': 95, 'completion_tokens': 20}})
+        if 'iam.cloud.ibm.com' in url:
+            return FakeResp({'access_token': 'fake-iam-token'})
+        # Simulate watsonx REST endpoint failing gracefully without breaking run
+        raise RuntimeError('Simulated watsonx network error')
+
+    monkeypatch.setattr(httpx, 'post', fake_post)
+    monkeypatch.setenv('LLM_PROVIDER', 'multi')
+    monkeypatch.setenv('OPENAI_API_KEY', 'sk-test-openai')
+    monkeypatch.setenv('GROK_API_KEY', 'xai-test-grok')
+    monkeypatch.setenv('WATSONX_API_KEY', 'wx-test')
+    monkeypatch.setenv('WATSONX_URL', 'https://us-south.ml.cloud.ibm.com')
+    monkeypatch.setenv('WATSONX_PROJECT_ID', 'proj-1')
+    monkeypatch.setenv('WATSONX_MODEL_ID', 'ibm/granite-3-8b-instruct')
+    monkeypatch.setitem(sys.modules, 'ibm_watsonx_ai', None)
+    get_provider.cache_clear()
+    try:
+        r = run_investigation({'component': 'orders-ingest', 'description': 'Pipeline failed'}, 'pipeline')
+        assert r.usage['provider'] == 'multi'
+        assert r.usage['model_invocations'] >= 4
+        assert r.usage['prompt_tokens'] > 0
+        assert any('OpenAI observed read timeout' in step for step in r.diagnosis.causal_chain)
+        assert len(r.usage.get('model_perspectives', [])) >= 2
+        assert r.execution_status == 'NOT_EXECUTED'
     finally:
         get_provider.cache_clear()

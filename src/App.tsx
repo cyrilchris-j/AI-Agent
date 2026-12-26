@@ -1313,6 +1313,25 @@ function SettingsPage() {
             </span>
           </div>
 
+          {info?.ai_providers && (
+            <>
+              <div className="section-title" style={{ marginTop: 20 }}>
+                AI analysis providers
+              </div>
+              {info.ai_providers.map((p: any) => (
+                <div key={p.key} className="settings-row">
+                  <div>
+                    <b>{p.name}</b>
+                    <div className="muted">{p.model}</div>
+                  </div>
+                  <span className={`badge ${p.configured ? 'low' : 'medium'}`}>
+                    {p.configured ? 'Configured' : 'Unavailable'}
+                  </span>
+                </div>
+              ))}
+            </>
+          )}
+
           <div className="section-title" style={{ marginTop: 20 }}>
             Usage declaration totals
           </div>

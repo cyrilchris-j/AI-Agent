@@ -7,7 +7,16 @@ from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, sessionmaker
 from .models import TraceEvent
 from .safety import assert_no_execution_allowed, redact, validate_approval_package_schema
 
-URL = os.getenv('DATABASE_URL', 'sqlite:///./traceroot.db')
+def _normalize_db_url(raw: str) -> str:
+    url = (raw or 'sqlite:///./traceroot.db').strip()
+    if url.startswith('postgres://'):
+        return 'postgresql+psycopg://' + url[len('postgres://'):]
+    if url.startswith('postgresql://') and '+psycopg' not in url:
+        return 'postgresql+psycopg://' + url[len('postgresql://'):]
+    return url
+
+
+URL = _normalize_db_url(os.getenv('DATABASE_URL', 'sqlite:///./traceroot.db'))
 engine = create_engine(
     URL,
     connect_args={'check_same_thread': False} if URL.startswith('sqlite') else {},

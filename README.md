@@ -70,8 +70,10 @@ Copy `.env.example` to `.env`. Never commit `.env` or place credentials in front
 
 | Variable | Purpose | Default |
 |---|---|---|
-| `LLM_PROVIDER` | `mock` (deterministic local engine) or `watsonx` | `mock` |
-| `WATSONX_API_KEY`, `WATSONX_URL`, `WATSONX_PROJECT_ID`, `WATSONX_MODEL_ID` | Optional IBM watsonx.ai model credentials and ID | unset |
+| `LLM_PROVIDER` | `auto` (uses configured OpenAI/Grok/watsonx, else deterministic), `multi`, `openai`, `grok`, `watsonx`, or `mock` | `auto` |
+| `OPENAI_API_KEY`, `OPENAI_MODEL` | Optional OpenAI (ChatGPT) API key and model ID | unset (`gpt-4o-mini`) |
+| `GROK_API_KEY` (or `XAI_API_KEY`), `GROK_MODEL` | Optional xAI (Grok) API key and model ID | unset (`grok-3-mini`) |
+| `WATSONX_API_KEY`, `WATSONX_URL`, `WATSONX_PROJECT_ID`, `WATSONX_MODEL_ID` | Optional IBM watsonx.ai model credentials and ID (works via SDK or REST) | unset |
 | `WATSONX_TEMPERATURE`, `WATSONX_MAX_TOKENS` | Model generation parameters | `0` / `450` |
 | `APPROVAL_API_TOKEN` | Optional bearer/header token required for `/approval` & `/reinvestigate` | unset (role check active) |
 | `GITHUB_TOKEN`, `GITHUB_REPOSITORY` | Optional read-only GitHub commit adapter (`owner/repo`) | unset |
@@ -79,6 +81,8 @@ Copy `.env.example` to `.env`. Never commit `.env` or place credentials in front
 | `INSTANA_BASE_URL`, `INSTANA_API_TOKEN` | Optional read-only IBM Instana service catalog adapter | unset |
 | `PROMETHEUS_URL` | Optional read-only Prometheus `/api/v1/query` endpoint | unset |
 | `DATABASE_URL` | SQLAlchemy store (`sqlite:///./traceroot.db` or Postgres URI) | `sqlite:///./traceroot.db` |
+| `CORS_ORIGINS` | Allowed frontend origins (comma-separated, e.g., Vercel URL) | `http://localhost:5173` |
+| `VITE_API_URL` | Frontend-only (Vercel): Render backend URL without trailing slash | empty (same-origin / Vite proxy) |
 | `MAX_TOOL_CALLS`, `MAX_INVESTIGATION_LOOPS`, `MAX_INVESTIGATION_SECONDS` | Server-side retrieval and runtime caps | `10` / `2` / `60` |
 
 ## 4. Dashboard Pages & Capabilities
