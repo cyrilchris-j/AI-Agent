@@ -1,2 +1,0 @@
--r requirements.txt
-ibm-watsonx-ai==1.9.2

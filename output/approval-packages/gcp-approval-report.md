@@ -1,6 +1,6 @@
-# TraceRoot AI — Approval Package (inc-c0e0bade)
+# TraceRoot AI — Approval Package (inc-b55c4a58)
 
-- **Generated At:** 2026-12-26T14:34:27.055634Z
+- **Generated At:** 2026-12-26T18:06:02.607355Z
 - **Severity:** CRITICAL | **Outcome:** incident | **Failure Class:** `gcp_service`
 - **Execution Status:** `NOT_EXECUTED` (Read-only advisor — no changes applied)
 - **Approval Status:** `PENDING`
@@ -29,10 +29,10 @@
 - **[REJECTED]** Recent runtime configuration or infrastructure resource modification — Rejected: retrieved logs, metrics, and change artifacts do not implicate this failure domain.
 
 ### Missing Evidence & Limitations
-- Live external monitoring connector corroboration (GitHub/GCP/Instana/Prometheus) not configured.
+- Live external monitoring connector corroboration (GitHub/GCP/Prometheus) not configured.
 
 ## 2. Recommended Remediation (UNEXECUTED)
-**Action:** Enable circuit breaker / bounded connection concurrency and verify upstream storage-service pool capacity for warehouse-export.
+**Action:** Stabilize service pool/concurrency and inspect upstream dependency health for warehouse-export.
 **Affected Files / Services:** warehouse-export, services/warehouse-export/pool.yaml
 **Current Observed State:**
 ```
@@ -43,7 +43,7 @@ storage_client:
 ```
 **Proposed State:**
 ```
-Bounded pool acquisition timeout with circuit breaking to prevent 503 queue pile-ups.
+Bounded connection acquisition with circuit breaking and verified upstream capacity.
 ```
 **Proposed Patch (NOT APPLIED):**
 ```diff
@@ -57,11 +57,11 @@ Bounded pool acquisition timeout with circuit breaking to prevent 503 queue pile
 +  acquire_timeout_ms: 2000
 +  circuit_breaker_enabled: true
 ```
-**Technical Justification:** Storage client pool reached 48/48 active with 31 queued requests alongside 38.4% 503 errors.
-**Why Minimal:** Stabilizes client backpressure before scaling storage-service or altering upstream infrastructure.
+**Technical Justification:** Retrieved telemetry shows elevated 5xx/503 degradation or connection pool saturation.
+**Why Minimal:** Stabilizes backpressure before scaling upstream infrastructure.
 **Alternative Options:**
-- Throttle export job concurrency / chunk workers to stay under storage-service pool capacity.
-- Scale upstream storage-service connection limits after capacity check.
+- Throttle worker/client concurrency to stay within upstream capacity.
+- Scale upstream dependency limits after verifying resource headroom.
 
 ## 3. Risk & Impact Assessment
 - **Risk Level:** High

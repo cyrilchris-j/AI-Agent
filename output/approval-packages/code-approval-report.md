@@ -1,6 +1,6 @@
-# TraceRoot AI — Approval Package (inc-9a2bbbff)
+# TraceRoot AI — Approval Package (inc-d20c97a4)
 
-- **Generated At:** 2026-12-26T14:34:27.130011Z
+- **Generated At:** 2026-12-26T18:06:02.682351Z
 - **Severity:** HIGH | **Outcome:** incident | **Failure Class:** `application_code`
 - **Execution Status:** `NOT_EXECUTED` (Read-only advisor — no changes applied)
 - **Approval Status:** `PENDING`
@@ -22,15 +22,15 @@
 - `api-gateway`
 
 ### Hypotheses Evaluated
-- **[SUPPORTED]** Application-code defect affecting event-api — Supported by 3 domain-aligned record(s) (domain score 22.8).
+- **[SUPPORTED]** Application-code defect affecting event-api — Supported by 3 domain-aligned record(s) (domain score 24.8).
 - **[REJECTED]** Transient telemetry spike or false alarm without sustained service degradation — Rejected: 3 corroborated error/anomaly record(s) contradict a transient false alarm.
 - **[REJECTED]** Recent runtime configuration or infrastructure resource modification — Rejected: retrieved logs, metrics, and change artifacts do not implicate this failure domain.
 
 ### Missing Evidence & Limitations
-- Live external monitoring connector corroboration (GitHub/GCP/Instana/Prometheus) not configured.
+- Live external monitoring connector corroboration (GitHub/GCP/Prometheus) not configured.
 
 ## 2. Recommended Remediation (UNEXECUTED)
-**Action:** Guard None payload values in src/handlers/ingest.py (or roll back revision f4b82e1) so missing retry_limit defaults safely.
+**Action:** Patch the unhandled exception in src/handlers/ingest.py (or roll back revision f4b82e1).
 **Affected Files / Services:** event-api, src/handlers/ingest.py
 **Current Observed State:**
 ```
@@ -51,11 +51,11 @@ def parse_event(payload: dict) -> int:
 -    return int(payload.get("retry_limit"))
 +    return int(payload.get("retry_limit") or 3)
 ```
-**Technical Justification:** Application logs pinpoint TypeError on NoneType at parse_event right after revision f4b82e1.
-**Why Minimal:** Single-line null guard resolves the unhandled exception without modifying API contract or downstream consumers.
+**Technical Justification:** Application logs pinpoint an unhandled exception in the code path.
+**Why Minimal:** Targeted guard resolves the exception without altering public API contracts.
 **Alternative Options:**
-- Roll back deployment f4b82e1 immediately and re-verify in staging.
-- Add Pydantic request schema validation returning HTTP 400 for malformed payloads.
+- Roll back deployment f4b82e1 and re-verify in staging.
+- Add strict request schema validation returning HTTP 400 for malformed payloads.
 
 ## 3. Risk & Impact Assessment
 - **Risk Level:** Medium

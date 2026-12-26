@@ -177,17 +177,6 @@ def detect(s: State) -> State:
 def hypotheses_node(s: State) -> State:
     provider = get_provider()
     proposals: list[str] = []
-    if provider.name == 'watsonx':
-        try:
-            proposals = provider.propose(s['signal'], [])
-        except Exception as exc:
-            _trace(
-                s,
-                'provider_error',
-                'generate_hypotheses',
-                f'{provider.name} hypothesis generation unavailable; deterministic engine retained.',
-                metadata={'error': str(redact(str(exc)))[:240]},
-            )
     s['hypotheses'] = build_candidate_hypotheses(s['signal'], s.get('domain_scores', {}), proposals)
     _trace(
         s,
@@ -210,7 +199,7 @@ def plan(s: State) -> State:
         tool_or_source='investigation_planner',
         operation='select_readonly_sources',
         metadata={
-            'planned_sources': ['Local incident bundle', 'GitHub', 'Google Cloud', 'IBM Instana', 'Prometheus'],
+            'planned_sources': ['Local incident bundle', 'Live Website Probe', 'GitHub', 'Google Cloud', 'Prometheus'],
             'budget': {
                 'max_calls': MAX_TOOL_CALLS,
                 'max_loops': MAX_INVESTIGATION_LOOPS,

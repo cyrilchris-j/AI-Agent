@@ -15,8 +15,8 @@ TraceRoot AI is a read-only, evidence-driven incident intelligence, root-cause d
 | Frontend | React 19, Vite, TypeScript, Tailwind CSS, Recharts, React Flow | 10-page interactive dashboard, dependency graph, custom bundle runner, and Human Approval Gate |
 | Backend | Python 3.9+ / 3.12, FastAPI, Pydantic v2, LangGraph | Stateful 13-node investigation & planning workflow, schema validation, read-only authorization, and reporting |
 | Persistence | SQLAlchemy (SQLite locally / PostgreSQL in Docker Compose) | Incident reports, approval packages, human decision history, and immutable audit logs |
-| AI Reasoning | Deterministic local inference engine + optional IBM `watsonx.ai` SDK | Candidate hypothesis enrichment and structured advisory support behind strict JSON validation |
-| Read-Only Connectors | Local Incident Bundles, GitHub, Google Cloud Logging, IBM Instana, Prometheus | Bounded read-only telemetry & repository artifact retrieval |
+| AI Reasoning | Deterministic local inference engine + OpenAI (ChatGPT) & Groq REST APIs | Post-evidence error synthesis behind strict JSON validation and evidence grounding |
+| Read-Only Connectors | Local Incident Bundles, Live Website Probe, GitHub, Google Cloud Logging, Prometheus | Bounded read-only telemetry & repository artifact retrieval |
 
 ```mermaid
 flowchart LR
@@ -25,8 +25,8 @@ flowchart LR
   API --> LG[LangGraph 13-Stage Workflow]
   LG --> SAFE[Redaction + Injection Guard + Read-Only Gate]
   LG --> ENG[Autonomous Telemetry & Artifact Investigator]
-  LG --> AI[Mock / Optional IBM watsonx.ai SDK]
-  LG --> SRC[Read-Only Adapters: Bundle, GitHub, GCP, Instana, Prometheus]
+  LG --> AI[OpenAI / Groq / Deterministic Local Engine]
+  LG --> SRC[Read-Only Adapters: Bundle, Live URL Probe, GitHub, GCP, Prometheus]
   LG --> PKG[Validated JSON, Markdown & HTML Approval Packages]
   PKG --> GATE[Human Approval Gate: Approve / Reject / Further Investigation]
   GATE -. "execution_status = NOT_EXECUTED" .-> STOP[Stop Without Execution]
@@ -41,7 +41,7 @@ cp .env.example .env
 docker compose up --build
 ```
 
-Open `http://localhost:8000` for the TraceRoot AI dashboard and `http://localhost:8000/docs` for interactive OpenAPI documentation. Set `INSTALL_WATSONX=true` in `.env` before building if IBM watsonx.ai SDK support is required.
+Open `http://localhost:8000` for the TraceRoot AI dashboard and `http://localhost:8000/docs` for interactive OpenAPI documentation.
 
 ### Local Development Setup
 
@@ -50,8 +50,6 @@ Open `http://localhost:8000` for the TraceRoot AI dashboard and `http://localhos
 ```bash
 python3 -m venv .venv && source .venv/bin/activate
 pip install -r backend/requirements.txt
-# Optional IBM watsonx.ai SDK:
-# pip install -r backend/requirements-watsonx.txt
 PYTHONPATH=backend uvicorn app.main:app --reload --port 8000
 ```
 
@@ -70,15 +68,12 @@ Copy `.env.example` to `.env`. Never commit `.env` or place credentials in front
 
 | Variable | Purpose | Default |
 |---|---|---|
-| `LLM_PROVIDER` | `auto` (uses configured OpenAI/Groq/watsonx, else deterministic), `multi`, `openai`, `groq`, `watsonx`, or `mock` | `auto` |
+| `LLM_PROVIDER` | `auto` (uses configured OpenAI/Groq, else deterministic), `multi`, `openai`, `groq`, or `mock` | `auto` |
 | `OPENAI_API_KEY`, `OPENAI_MODEL` | Optional OpenAI (ChatGPT) API key and model ID | unset (`gpt-4o-mini`) |
-| `GROQ_API_KEY`, `GROQ_MODEL` | Optional Groq API key and model ID | unset (`llama-3.3-70b-versatile`) |
-| `WATSONX_API_KEY`, `WATSONX_URL`, `WATSONX_PROJECT_ID`, `WATSONX_MODEL_ID` | Optional IBM watsonx.ai model credentials and ID (works via SDK or REST) | unset |
-| `WATSONX_TEMPERATURE`, `WATSONX_MAX_TOKENS` | Model generation parameters | `0` / `450` |
+| `GROQ_API_KEY`, `GROQ_MODEL` | Optional Groq API key and model ID (auto-discovers active model if needed) | unset (`llama-3.3-70b-versatile`) |
 | `APPROVAL_API_TOKEN` | Optional bearer/header token required for `/approval` & `/reinvestigate` | unset (role check active) |
 | `GITHUB_TOKEN`, `GITHUB_REPOSITORY` | Optional read-only GitHub commit adapter (`owner/repo`) | unset |
 | `GCP_PROJECT_ID`, `GOOGLE_APPLICATION_CREDENTIALS` | Optional read-only Google Cloud Logging adapter | unset |
-| `INSTANA_BASE_URL`, `INSTANA_API_TOKEN` | Optional read-only IBM Instana service catalog adapter | unset |
 | `PROMETHEUS_URL` | Optional read-only Prometheus `/api/v1/query` endpoint | unset |
 | `DATABASE_URL` | SQLAlchemy store (`sqlite:///./traceroot.db` or Postgres URI) | `sqlite:///./traceroot.db` |
 | `CORS_ORIGINS` | Allowed frontend origins (comma-separated, e.g., Vercel URL) | `http://localhost:5173` |
@@ -137,7 +132,7 @@ npm run build
 
 ## 8. Known Limitations
 
-- Bundled practice scenarios use synthetic telemetry marked `DEMO`; live GitHub, GCP, Instana, and Prometheus connectors are read-only and remain unverified without external account credentials.
+- Bundled practice scenarios use synthetic telemetry marked `DEMO`; live GitHub, GCP, and Prometheus connectors are read-only and remain unverified without external account credentials. Public URLs can be tested live via the SSRF-guarded **Live Website Probe**.
 - Confidence scores and failure probability bands are deterministic/heuristic and are not statistically calibrated against historical production incident outcome datasets.
 - The investigation agent cannot inspect infrastructure, repositories, or databases for which read-only telemetry or artifact snapshots were not supplied.
 - Remediation patches are advisory previews generated from observed configuration/code artifacts and require human engineering review before manual application outside TraceRoot AI.

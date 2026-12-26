@@ -7,7 +7,7 @@ from typing import Optional
 from fastapi import FastAPI, Header, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, PlainTextResponse
-from .adapters import GitHubAdapter, GoogleCloudAdapter, InstanaAdapter, PrometheusAdapter
+from .adapters import GitHubAdapter, GoogleCloudAdapter, PrometheusAdapter
 from .db import (
     get_all,
     get_audit_logs,
@@ -434,7 +434,7 @@ def integrations():
         'approval_token_required': bool(os.getenv('APPROVAL_API_TOKEN', '').strip()),
         'sources': [
             {'name': a.name, 'configured': a.available(), 'mode': 'read-only'}
-            for a in (GitHubAdapter(), GoogleCloudAdapter(), InstanaAdapter(), PrometheusAdapter())
+            for a in (GitHubAdapter(), GoogleCloudAdapter(), PrometheusAdapter())
         ],
         'limits': {
             'tool_calls': MAX_TOOL_CALLS,

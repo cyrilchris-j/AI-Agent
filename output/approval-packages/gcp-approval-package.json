@@ -1,7 +1,7 @@
 {
   "package_version": "2.0.0",
-  "generated_at": "2026-12-26T14:34:27.055634Z",
-  "incident_id": "inc-c0e0bade",
+  "generated_at": "2026-12-26T18:06:02.607355Z",
+  "incident_id": "inc-b55c4a58",
   "incident_summary": "Export jobs experiencing service degradation, 503 responses, and saturated storage connection pool. (component: warehouse-export, outcome: incident)",
   "failure_class": "gcp_service",
   "severity": "critical",
@@ -27,7 +27,7 @@
       "type": "configuration_snapshot",
       "resource": "warehouse-export",
       "summary": "Client pool max_connections=48, acquire_timeout_ms=500, circuit_breaker=disabled.",
-      "evidence_id": "ev-f7f8d84d7b"
+      "evidence_id": "ev-262c7b5948"
     },
     {
       "timestamp": "2026-12-19T11:48:00Z",
@@ -35,7 +35,7 @@
       "type": "metric",
       "resource": "warehouse-export",
       "summary": "Request 5xx error ratio increased to 38.4% and service availability dropped below recent 99.8% baseline.",
-      "evidence_id": "ev-def3c5e31a"
+      "evidence_id": "ev-1763ef60bf"
     },
     {
       "timestamp": "2026-12-19T11:51:00Z",
@@ -43,7 +43,7 @@
       "type": "metric",
       "resource": "warehouse-export",
       "summary": "Export request p95 latency spiked 19x while storage-service pool saturation reached 100% (48/48 active, 31 queued).",
-      "evidence_id": "ev-be6a665bc7"
+      "evidence_id": "ev-dc41654a22"
     },
     {
       "timestamp": "2026-12-19T11:52:00Z",
@@ -51,7 +51,7 @@
       "type": "cloud_log",
       "resource": "warehouse-export",
       "summary": "Requests to storage-service returned HTTP 503 Service Unavailable; connection pool exhausted (active=48/48, wait_queue=31).",
-      "evidence_id": "ev-f9a1d5ec25"
+      "evidence_id": "ev-8564dd6209"
     },
     {
       "timestamp": "2026-12-19T11:56:00Z",
@@ -59,7 +59,7 @@
       "type": "service_map",
       "resource": "storage-service",
       "summary": "warehouse-export depends directly on storage-service for snapshot object writes.",
-      "evidence_id": "ev-7c3503adc5"
+      "evidence_id": "ev-070d99cea5"
     },
     {
       "timestamp": "2026-12-19T11:56:00Z",
@@ -67,7 +67,7 @@
       "type": "service_map",
       "resource": "storage-service",
       "summary": "warehouse-export writes export chunks to storage-service",
-      "evidence_id": "ev-0bdfd8f261"
+      "evidence_id": "ev-8db5a6c4e3"
     },
     {
       "timestamp": "2026-12-19T11:56:00Z",
@@ -75,7 +75,7 @@
       "type": "service_map",
       "resource": "warehouse-export",
       "summary": "bi-sync pulls completed snapshot manifests from warehouse-export",
-      "evidence_id": "ev-395b7f4d12"
+      "evidence_id": "ev-1886c9df86"
     }
   ],
   "dependency_and_blast_radius": {
@@ -91,14 +91,14 @@
         "label": "storage-service",
         "affected": false,
         "role": "upstream",
-        "relationship_evidence_id": "ev-7c3503adc5"
+        "relationship_evidence_id": "ev-070d99cea5"
       },
       {
         "id": "bi-sync",
         "label": "bi-sync",
         "affected": false,
         "role": "downstream",
-        "relationship_evidence_id": "ev-395b7f4d12"
+        "relationship_evidence_id": "ev-1886c9df86"
       }
     ],
     "edges": [
@@ -106,19 +106,19 @@
         "source": "storage-service",
         "target": "warehouse-export",
         "label": "upstream dependency",
-        "evidence_id": "ev-7c3503adc5"
+        "evidence_id": "ev-070d99cea5"
       },
       {
         "source": "storage-service",
         "target": "warehouse-export",
         "label": "upstream storage dependency",
-        "evidence_id": "ev-0bdfd8f261"
+        "evidence_id": "ev-8db5a6c4e3"
       },
       {
         "source": "warehouse-export",
         "target": "bi-sync",
         "label": "downstream consumer",
-        "evidence_id": "ev-395b7f4d12"
+        "evidence_id": "ev-1886c9df86"
       }
     ],
     "upstream": [
@@ -131,12 +131,12 @@
   },
   "evidence": [
     {
-      "evidence_id": "ev-f9a1d5ec25",
+      "evidence_id": "ev-8564dd6209",
       "source_name": "logging",
       "source_type": "cloud_log",
       "resource_ref": "warehouse-export",
       "event_timestamp": "2026-12-19T11:52:00Z",
-      "retrieved_at": "2026-12-26T14:34:27.053443Z",
+      "retrieved_at": "2026-12-26T18:06:02.605284Z",
       "excerpt": "Requests to storage-service returned HTTP 503 Service Unavailable; connection pool exhausted (active=48/48, wait_queue=31).",
       "content_hash": "da2e09d1d97bd0edbf40fa2ce469c0bb06b4da6cb5388ff180064dd7c2758fad",
       "source_reference": null,
@@ -146,12 +146,12 @@
       "stage": "telemetry"
     },
     {
-      "evidence_id": "ev-def3c5e31a",
+      "evidence_id": "ev-1763ef60bf",
       "source_name": "metrics",
       "source_type": "metric",
       "resource_ref": "warehouse-export",
       "event_timestamp": "2026-12-19T11:48:00Z",
-      "retrieved_at": "2026-12-26T14:34:27.053500Z",
+      "retrieved_at": "2026-12-26T18:06:02.605335Z",
       "excerpt": {
         "summary": "Request 5xx error ratio increased to 38.4% and service availability dropped below recent 99.8% baseline.",
         "name": "http_5xx_ratio",
@@ -167,12 +167,12 @@
       "stage": "telemetry"
     },
     {
-      "evidence_id": "ev-be6a665bc7",
+      "evidence_id": "ev-dc41654a22",
       "source_name": "metrics",
       "source_type": "metric",
       "resource_ref": "warehouse-export",
       "event_timestamp": "2026-12-19T11:51:00Z",
-      "retrieved_at": "2026-12-26T14:34:27.053551Z",
+      "retrieved_at": "2026-12-26T18:06:02.605383Z",
       "excerpt": {
         "summary": "Export request p95 latency spiked 19x while storage-service pool saturation reached 100% (48/48 active, 31 queued).",
         "name": "p95_latency_ms",
@@ -188,12 +188,12 @@
       "stage": "telemetry"
     },
     {
-      "evidence_id": "ev-7c3503adc5",
+      "evidence_id": "ev-070d99cea5",
       "source_name": "dependency",
       "source_type": "service_map",
       "resource_ref": "storage-service",
       "event_timestamp": "2026-12-19T11:56:00Z",
-      "retrieved_at": "2026-12-26T14:34:27.053579Z",
+      "retrieved_at": "2026-12-26T18:06:02.605410Z",
       "excerpt": "warehouse-export depends directly on storage-service for snapshot object writes.",
       "content_hash": "07aa6af3bb294455137042a416cde7e7be8811a96192ad103ef756937825265f",
       "source_reference": null,
@@ -203,12 +203,12 @@
       "stage": "telemetry"
     },
     {
-      "evidence_id": "ev-0bdfd8f261",
+      "evidence_id": "ev-8db5a6c4e3",
       "source_name": "dependency",
       "source_type": "service_map",
       "resource_ref": "storage-service",
       "event_timestamp": "2026-12-19T11:56:00Z",
-      "retrieved_at": "2026-12-26T14:34:27.054279Z",
+      "retrieved_at": "2026-12-26T18:06:02.606067Z",
       "excerpt": {
         "summary": "warehouse-export writes export chunks to storage-service",
         "source": "storage-service",
@@ -223,12 +223,12 @@
       "stage": "artifacts"
     },
     {
-      "evidence_id": "ev-395b7f4d12",
+      "evidence_id": "ev-1886c9df86",
       "source_name": "dependency",
       "source_type": "service_map",
       "resource_ref": "warehouse-export",
       "event_timestamp": "2026-12-19T11:56:00Z",
-      "retrieved_at": "2026-12-26T14:34:27.054324Z",
+      "retrieved_at": "2026-12-26T18:06:02.606108Z",
       "excerpt": {
         "summary": "bi-sync pulls completed snapshot manifests from warehouse-export",
         "source": "warehouse-export",
@@ -243,12 +243,12 @@
       "stage": "artifacts"
     },
     {
-      "evidence_id": "ev-f7f8d84d7b",
+      "evidence_id": "ev-262c7b5948",
       "source_name": "repository_artifact",
       "source_type": "configuration_snapshot",
       "resource_ref": "warehouse-export",
       "event_timestamp": "2026-12-19T11:45:00Z",
-      "retrieved_at": "2026-12-26T14:34:27.054404Z",
+      "retrieved_at": "2026-12-26T18:06:02.606182Z",
       "excerpt": {
         "summary": "Client pool max_connections=48, acquire_timeout_ms=500, circuit_breaker=disabled.",
         "path": "services/warehouse-export/pool.yaml",
@@ -272,10 +272,10 @@
       "failure_domain": "service_degradation",
       "status": "unresolved",
       "supporting_evidence_ids": [
-        "ev-f9a1d5ec25",
-        "ev-7c3503adc5",
-        "ev-0bdfd8f261",
-        "ev-395b7f4d12"
+        "ev-8564dd6209",
+        "ev-070d99cea5",
+        "ev-8db5a6c4e3",
+        "ev-1886c9df86"
       ],
       "contradicting_evidence_ids": [],
       "rationale": "Secondary contributing factor observed, but weaker evidence fit than primary diagnosis.",
@@ -287,11 +287,11 @@
       "failure_domain": "gcp_service",
       "status": "supported",
       "supporting_evidence_ids": [
-        "ev-f9a1d5ec25",
-        "ev-def3c5e31a",
-        "ev-be6a665bc7",
-        "ev-7c3503adc5",
-        "ev-0bdfd8f261"
+        "ev-8564dd6209",
+        "ev-1763ef60bf",
+        "ev-dc41654a22",
+        "ev-070d99cea5",
+        "ev-8db5a6c4e3"
       ],
       "contradicting_evidence_ids": [],
       "rationale": "Supported by 5 domain-aligned record(s) (domain score 30.8).",
@@ -304,10 +304,10 @@
       "status": "rejected",
       "supporting_evidence_ids": [],
       "contradicting_evidence_ids": [
-        "ev-f9a1d5ec25",
-        "ev-def3c5e31a",
-        "ev-be6a665bc7",
-        "ev-f7f8d84d7b"
+        "ev-8564dd6209",
+        "ev-1763ef60bf",
+        "ev-dc41654a22",
+        "ev-262c7b5948"
       ],
       "rationale": "Rejected: 4 corroborated error/anomaly record(s) contradict a transient false alarm.",
       "confidence_impact": "Rejected by error evidence"
@@ -319,25 +319,25 @@
       "status": "rejected",
       "supporting_evidence_ids": [],
       "contradicting_evidence_ids": [
-        "ev-f9a1d5ec25",
-        "ev-def3c5e31a"
+        "ev-8564dd6209",
+        "ev-1763ef60bf"
       ],
       "rationale": "Rejected: retrieved logs, metrics, and change artifacts do not implicate this failure domain.",
       "confidence_impact": "Low alignment with retrieved evidence"
     }
   ],
   "missing_evidence_and_limitations": [
-    "Live external monitoring connector corroboration (GitHub/GCP/Instana/Prometheus) not configured."
+    "Live external monitoring connector corroboration (GitHub/GCP/Prometheus) not configured."
   ],
   "recommended_remediation": {
-    "recommendation_id": "rem-e1f37e6a",
-    "action": "Enable circuit breaker / bounded connection concurrency and verify upstream storage-service pool capacity for warehouse-export.",
+    "recommendation_id": "rem-2850d83a",
+    "action": "Stabilize service pool/concurrency and inspect upstream dependency health for warehouse-export.",
     "affected_files_or_services": [
       "warehouse-export",
       "services/warehouse-export/pool.yaml"
     ],
     "current_observed_state": "storage_client:\n  max_connections: 48\n  acquire_timeout_ms: 500\n  circuit_breaker_enabled: false",
-    "proposed_state": "Bounded pool acquisition timeout with circuit breaking to prevent 503 queue pile-ups.",
+    "proposed_state": "Bounded connection acquisition with circuit breaking and verified upstream capacity.",
     "proposed_changes": [
       {
         "target": "services/warehouse-export/pool.yaml",
@@ -348,11 +348,11 @@
       }
     ],
     "proposed_patch": "--- a/services/warehouse-export/pool.yaml\n+++ b/services/warehouse-export/pool.yaml\n@@ -1,4 +1,4 @@\n storage_client:\n   max_connections: 48\n-  acquire_timeout_ms: 500\n-  circuit_breaker_enabled: false\n+  acquire_timeout_ms: 2000\n+  circuit_breaker_enabled: true",
-    "justification": "Storage client pool reached 48/48 active with 31 queued requests alongside 38.4% 503 errors.",
-    "minimal_remediation_rationale": "Stabilizes client backpressure before scaling storage-service or altering upstream infrastructure.",
+    "justification": "Retrieved telemetry shows elevated 5xx/503 degradation or connection pool saturation.",
+    "minimal_remediation_rationale": "Stabilizes backpressure before scaling upstream infrastructure.",
     "alternative_options": [
-      "Throttle export job concurrency / chunk workers to stay under storage-service pool capacity.",
-      "Scale upstream storage-service connection limits after capacity check."
+      "Throttle worker/client concurrency to stay within upstream capacity.",
+      "Scale upstream dependency limits after verifying resource headroom."
     ],
     "execution_allowed": false
   },
@@ -382,7 +382,7 @@
       "Diagnosis relied partially or wholly on bundle/demo telemetry without live production confirmation."
     ],
     "unavailable_information": [
-      "Live external monitoring connector corroboration (GitHub/GCP/Instana/Prometheus) not configured.",
+      "Live external monitoring connector corroboration (GitHub/GCP/Prometheus) not configured.",
       "Business revenue/SLA impact figures are unavailable in bundle telemetry."
     ]
   },

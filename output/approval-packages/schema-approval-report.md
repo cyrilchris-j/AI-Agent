@@ -1,6 +1,6 @@
-# TraceRoot AI — Approval Package (inc-60eda8e4)
+# TraceRoot AI — Approval Package (inc-9b0bb54a)
 
-- **Generated At:** 2026-12-26T14:34:27.021078Z
+- **Generated At:** 2026-12-26T18:06:02.574935Z
 - **Severity:** HIGH | **Outcome:** incident | **Failure Class:** `schema_contract`
 - **Execution Status:** `NOT_EXECUTED` (Read-only advisor — no changes applied)
 - **Approval Status:** `PENDING`
@@ -29,10 +29,10 @@
 - **[REJECTED]** Recent runtime configuration or infrastructure resource modification — Rejected: retrieved logs, metrics, and change artifacts do not implicate this failure domain.
 
 ### Missing Evidence & Limitations
-- Live external monitoring connector corroboration (GitHub/GCP/Instana/Prometheus) not configured.
+- Live external monitoring connector corroboration (GitHub/GCP/Prometheus) not configured.
 
 ## 2. Recommended Remediation (UNEXECUTED)
-**Action:** Coordinate with upstream producer to restore integer customer_ref or stage a backward-compatible schema mapping in contracts/customer_events_v3.json.
+**Action:** Coordinate with upstream producer to restore compatible field types or stage a backward-compatible schema migration in contracts/customer_events_v3.json.
 **Affected Files / Services:** customer-events, contracts/customer_events_v3.json
 **Current Observed State:**
 ```
@@ -40,7 +40,7 @@
 ```
 **Proposed State:**
 ```
-Producer and consumer contracts aligned (customer_ref integer type preserved or explicitly versioned in v4).
+Producer and consumer contracts aligned with non-breaking schema evolution.
 ```
 **Proposed Patch (NOT APPLIED):**
 ```diff
@@ -50,11 +50,11 @@ Producer and consumer contracts aligned (customer_ref integer type preserved or 
 -{"customer_ref": "string", "source_region": "string|null"}
 +{"customer_ref": "integer|string_coercible", "source_region": "string|null"}
 ```
-**Technical Justification:** Schema snapshot shows customer_ref arrived as STRING instead of INTEGER, causing 100% batch rejection to DLQ.
-**Why Minimal:** Prevents corrupting downstream analytics-mart tables by validating contract compatibility before replaying DLQ batches.
+**Technical Justification:** Retrieved schema/pipeline logs indicate contract compatibility rejection.
+**Why Minimal:** Prevents corrupting downstream tables by validating contract compatibility before replaying DLQ records.
 **Alternative Options:**
-- Roll back upstream crm-producer schema release.
-- Add strict cast/validation shim in ingestion adapter and quarantine non-numeric customer_ref values.
+- Roll back upstream producer schema release.
+- Add strict type-validation shim and quarantine incompatible records.
 
 ## 3. Risk & Impact Assessment
 - **Risk Level:** High

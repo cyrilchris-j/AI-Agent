@@ -6,10 +6,10 @@ This declaration documents the actual models, configuration parameters, observed
 
 | Item | Verified Value | Notes |
 |---|---|---|
-| Default Provider | `mock` (`deterministic-local-v2`) | Deterministic local investigation, triage, correlation, remediation planning, and risk engine |
-| Optional LLM Provider | `watsonx` (`ibm-watsonx-ai==1.9.2`) | Supported via `WATSONX_API_KEY`, `WATSONX_URL`, `WATSONX_PROJECT_ID`, `WATSONX_MODEL_ID` |
-| Model Parameters (`watsonx`) | `temperature=0`, `max_new_tokens=280` (hypotheses) / `320` (advisory) | Configured via `WATSONX_TEMPERATURE` and `WATSONX_MAX_TOKENS`; strict JSON validation enforced |
-| Live `watsonx.ai` Credentials | Not supplied in test environment | Tested via deterministic fallback and mocked SDK unit test (`ibm/granite-3-8b-instruct`: 1 invocation, 140 input / 18 output tokens in test) |
+| Default Engine | `deterministic-local-v2` (`mock` when no keys configured) | Deterministic local investigation, triage, correlation, remediation planning, and risk engine |
+| OpenAI Provider | `openai` (`gpt-4o-mini` default) | Configured via `OPENAI_API_KEY` and `OPENAI_MODEL` (`temperature=0`, `max_tokens=450`) |
+| Groq Provider | `groq` (`llama-3.3-70b-versatile` / auto-discovered active model) | Configured via `GROQ_API_KEY` and `GROQ_MODEL` (`temperature=0`, `max_tokens=450`) |
+| Multi-Provider Mode | `auto` / `multi` | Runs all configured providers and records per-provider status & tokens; falls back safely to deterministic local inference |
 
 ## 2. Recorded Run Usage Totals (12-Scenario Verification Suite)
 
@@ -47,9 +47,9 @@ Recorded directly from `GET /api/usage` after executing all 12 incident bundles 
 | Service / Adapter | Mode | Status During Verification | Access Level |
 |---|---|---|---|
 | `Local incident bundle` | Read-only (`read_telemetry`, `read_artifacts`) | Active (22 calls) | Synthetic local JSON bundles (`incident-bundles/`) |
+| `Live Website Probe` | Read-only HTTP GET (`fetch`, SSRF-guarded) | Active on `target_url` | Public HTTP/HTTPS status, latency, and headers |
 | `GitHub` (`api.github.com`) | Read-only (`GET /repos/{repo}/commits`) | Unavailable (credentials unset) | Optional read-only commit inspection |
 | `Google Cloud Logging` | Read-only (`list_entries`, max 30) | Unavailable (credentials unset) | Optional read-only log inspection |
-| `IBM Instana` | Read-only (`GET /api/application-monitoring/services`) | Unavailable (credentials unset) | Optional read-only service catalog |
 | `Prometheus` | Read-only (`GET /api/v1/query`, PromQL allowlisted) | Unavailable (`PROMETHEUS_URL` unset) | Optional read-only metric query |
 | Local Persistence (`SQLite`) | Internal report & audit storage | Active (`traceroot.db`) | Stores reports, approval state, and audit logs only |
 

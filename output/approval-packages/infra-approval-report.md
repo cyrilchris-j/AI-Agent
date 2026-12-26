@@ -1,6 +1,6 @@
-# TraceRoot AI — Approval Package (inc-79ccd745)
+# TraceRoot AI — Approval Package (inc-7838d5ab)
 
-- **Generated At:** 2026-12-26T14:34:27.084913Z
+- **Generated At:** 2026-12-26T18:06:02.635298Z
 - **Severity:** HIGH | **Outcome:** incident | **Failure Class:** `infrastructure_config`
 - **Execution Status:** `NOT_EXECUTED` (Read-only advisor — no changes applied)
 - **Approval Status:** `PENDING`
@@ -22,14 +22,14 @@
 - `kafka-events`
 
 ### Hypotheses Evaluated
-- **[SUPPORTED]** Infrastructure or runtime configuration change affecting stream-worker — Supported by 5 domain-aligned record(s) (domain score 34.2).
+- **[SUPPORTED]** Infrastructure or runtime configuration change affecting stream-worker — Supported by 5 domain-aligned record(s) (domain score 37.2).
 - **[REJECTED]** Transient telemetry spike or false alarm without sustained service degradation — Rejected: 1 corroborated error/anomaly record(s) contradict a transient false alarm.
 
 ### Missing Evidence & Limitations
-- Live external monitoring connector corroboration (GitHub/GCP/Instana/Prometheus) not configured.
+- Live external monitoring connector corroboration (GitHub/GCP/Prometheus) not configured.
 
 ## 2. Recommended Remediation (UNEXECUTED)
-**Action:** Restore memory limit (e.g., 1024Mi or >= 640Mi above 412Mi observed working set) in deploy/helm/stream-worker/values.yaml.
+**Action:** Restore memory limit above observed working set in deploy/helm/stream-worker/values.yaml.
 **Affected Files / Services:** stream-worker, deploy/helm/stream-worker/values.yaml
 **Current Observed State:**
 ```
@@ -60,11 +60,11 @@ resources:
 -    memory: 256Mi
 +    memory: 1024Mi
 ```
-**Technical Justification:** Pod OOMKilled (exit 137) started immediately after memory limit was lowered to 256Mi below 412Mi steady working set.
-**Why Minimal:** Reverts only the Pod memory limit parameter without modifying application code or cluster topology.
+**Technical Justification:** Logs/metrics show OOMKilled / memory limit exhaustion.
+**Why Minimal:** Adjusts only runtime memory resource limits without changing application code.
 **Alternative Options:**
-- Set memory limit to 768Mi if cluster node headroom is constrained.
-- Roll back Helm release r-204 to the previous revision.
+- Profile memory buffer usage if node memory headroom is constrained.
+- Roll back the most recent runtime deployment manifest.
 
 ## 3. Risk & Impact Assessment
 - **Risk Level:** Medium

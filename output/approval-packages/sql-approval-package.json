@@ -1,7 +1,7 @@
 {
   "package_version": "2.0.0",
-  "generated_at": "2026-12-26T14:34:27.036838Z",
-  "incident_id": "inc-883b1e54",
+  "generated_at": "2026-12-26T18:06:02.589403Z",
+  "incident_id": "inc-cb5a5103",
   "incident_summary": "Scheduled SQL transformation run failed with grouping compilation error; downstream materialization blocked. (component: daily-transform, outcome: incident)",
   "failure_class": "sql_transformation",
   "severity": "high",
@@ -27,7 +27,7 @@
       "type": "git_history",
       "resource": "daily-transform",
       "summary": "Git commit a91c4f2 modified models/marts/daily_orders.sql to add o.region_code to SELECT list shortly before failing run.",
-      "evidence_id": "ev-74703d3c80"
+      "evidence_id": "ev-ace0d955b0"
     },
     {
       "timestamp": "2026-12-19T11:43:00Z",
@@ -35,7 +35,7 @@
       "type": "sql_artifact",
       "resource": "daily-transform",
       "summary": "o.region_code was added to SELECT without adding it to GROUP BY order_date.",
-      "evidence_id": "ev-57237f60fa"
+      "evidence_id": "ev-fb502de218"
     },
     {
       "timestamp": "2026-12-19T11:48:00Z",
@@ -43,7 +43,7 @@
       "type": "query_log",
       "resource": "daily-transform",
       "summary": "Compilation error in models/marts/daily_orders.sql: selected column o.region_code is not grouped or aggregated in GROUP BY.",
-      "evidence_id": "ev-5a3236679f"
+      "evidence_id": "ev-430b5befcc"
     },
     {
       "timestamp": "2026-12-19T11:48:00Z",
@@ -51,7 +51,7 @@
       "type": "service_map",
       "resource": "orders-warehouse",
       "summary": "daily-transform reads raw_orders from orders-warehouse",
-      "evidence_id": "ev-72ada15c53"
+      "evidence_id": "ev-4a51fb8932"
     },
     {
       "timestamp": "2026-12-19T11:52:00Z",
@@ -59,7 +59,7 @@
       "type": "metric",
       "resource": "daily-transform",
       "summary": "Transformation job success ratio fell from 1.0 to 0.0.",
-      "evidence_id": "ev-c55a445d90"
+      "evidence_id": "ev-bcb3a4baff"
     },
     {
       "timestamp": "2026-12-19T11:52:00Z",
@@ -67,7 +67,7 @@
       "type": "pipeline_run",
       "resource": "daily-transform",
       "summary": "Transform task failed; downstream materialization for revenue-dashboard did not start.",
-      "evidence_id": "ev-d6be2132e3"
+      "evidence_id": "ev-a5fb4f5890"
     },
     {
       "timestamp": "2026-12-19T11:52:00Z",
@@ -75,7 +75,7 @@
       "type": "service_map",
       "resource": "daily-transform",
       "summary": "revenue-dashboard queries materialized daily_orders mart",
-      "evidence_id": "ev-50827f0d35"
+      "evidence_id": "ev-657fd62223"
     }
   ],
   "dependency_and_blast_radius": {
@@ -91,14 +91,14 @@
         "label": "orders-warehouse",
         "affected": false,
         "role": "upstream",
-        "relationship_evidence_id": "ev-72ada15c53"
+        "relationship_evidence_id": "ev-4a51fb8932"
       },
       {
         "id": "revenue-dashboard",
         "label": "revenue-dashboard",
         "affected": false,
         "role": "downstream",
-        "relationship_evidence_id": "ev-50827f0d35"
+        "relationship_evidence_id": "ev-657fd62223"
       }
     ],
     "edges": [
@@ -106,13 +106,13 @@
         "source": "orders-warehouse",
         "target": "daily-transform",
         "label": "upstream source table",
-        "evidence_id": "ev-72ada15c53"
+        "evidence_id": "ev-4a51fb8932"
       },
       {
         "source": "daily-transform",
         "target": "revenue-dashboard",
         "label": "downstream mart",
-        "evidence_id": "ev-50827f0d35"
+        "evidence_id": "ev-657fd62223"
       }
     ],
     "upstream": [
@@ -125,12 +125,12 @@
   },
   "evidence": [
     {
-      "evidence_id": "ev-5a3236679f",
+      "evidence_id": "ev-430b5befcc",
       "source_name": "query",
       "source_type": "query_log",
       "resource_ref": "daily-transform",
       "event_timestamp": "2026-12-19T11:48:00Z",
-      "retrieved_at": "2026-12-26T14:34:27.034700Z",
+      "retrieved_at": "2026-12-26T18:06:02.587313Z",
       "excerpt": "Compilation error in models/marts/daily_orders.sql: selected column o.region_code is not grouped or aggregated in GROUP BY.",
       "content_hash": "51953c94b2f051570b7fb100f7a8b0f00418b984db967fc85af148e94a1ff8d8",
       "source_reference": null,
@@ -140,12 +140,12 @@
       "stage": "telemetry"
     },
     {
-      "evidence_id": "ev-c55a445d90",
+      "evidence_id": "ev-bcb3a4baff",
       "source_name": "metrics",
       "source_type": "metric",
       "resource_ref": "daily-transform",
       "event_timestamp": "2026-12-19T11:52:00Z",
-      "retrieved_at": "2026-12-26T14:34:27.034746Z",
+      "retrieved_at": "2026-12-26T18:06:02.587354Z",
       "excerpt": {
         "summary": "Transformation job success ratio fell from 1.0 to 0.0.",
         "name": "transform_success_ratio",
@@ -161,12 +161,12 @@
       "stage": "telemetry"
     },
     {
-      "evidence_id": "ev-d6be2132e3",
+      "evidence_id": "ev-a5fb4f5890",
       "source_name": "execution",
       "source_type": "pipeline_run",
       "resource_ref": "daily-transform",
       "event_timestamp": "2026-12-19T11:52:00Z",
-      "retrieved_at": "2026-12-26T14:34:27.034776Z",
+      "retrieved_at": "2026-12-26T18:06:02.587382Z",
       "excerpt": "Transform task failed; downstream materialization for revenue-dashboard did not start.",
       "content_hash": "74a3837a1c073792185a7eb1e674d8922e1caf7fb46c21f82ba05f2693e1172b",
       "source_reference": null,
@@ -176,12 +176,12 @@
       "stage": "telemetry"
     },
     {
-      "evidence_id": "ev-74703d3c80",
+      "evidence_id": "ev-ace0d955b0",
       "source_name": "change",
       "source_type": "git_history",
       "resource_ref": "daily-transform",
       "event_timestamp": "2026-12-19T11:43:00Z",
-      "retrieved_at": "2026-12-26T14:34:27.035418Z",
+      "retrieved_at": "2026-12-26T18:06:02.588006Z",
       "excerpt": "Git commit a91c4f2 modified models/marts/daily_orders.sql to add o.region_code to SELECT list shortly before failing run.",
       "content_hash": "7df2926046d187913ea799fe8388614facbcb6913082d193e320c2ceba543030",
       "source_reference": null,
@@ -191,12 +191,12 @@
       "stage": "artifacts"
     },
     {
-      "evidence_id": "ev-72ada15c53",
+      "evidence_id": "ev-4a51fb8932",
       "source_name": "dependency",
       "source_type": "service_map",
       "resource_ref": "orders-warehouse",
       "event_timestamp": "2026-12-19T11:48:00Z",
-      "retrieved_at": "2026-12-26T14:34:27.035465Z",
+      "retrieved_at": "2026-12-26T18:06:02.588053Z",
       "excerpt": {
         "summary": "daily-transform reads raw_orders from orders-warehouse",
         "source": "orders-warehouse",
@@ -211,12 +211,12 @@
       "stage": "artifacts"
     },
     {
-      "evidence_id": "ev-50827f0d35",
+      "evidence_id": "ev-657fd62223",
       "source_name": "dependency",
       "source_type": "service_map",
       "resource_ref": "daily-transform",
       "event_timestamp": "2026-12-19T11:52:00Z",
-      "retrieved_at": "2026-12-26T14:34:27.035508Z",
+      "retrieved_at": "2026-12-26T18:06:02.588092Z",
       "excerpt": {
         "summary": "revenue-dashboard queries materialized daily_orders mart",
         "source": "daily-transform",
@@ -231,12 +231,12 @@
       "stage": "artifacts"
     },
     {
-      "evidence_id": "ev-57237f60fa",
+      "evidence_id": "ev-fb502de218",
       "source_name": "repository_artifact",
       "source_type": "sql_artifact",
       "resource_ref": "daily-transform",
       "event_timestamp": "2026-12-19T11:43:00Z",
-      "retrieved_at": "2026-12-26T14:34:27.035613Z",
+      "retrieved_at": "2026-12-26T18:06:02.588189Z",
       "excerpt": {
         "summary": "o.region_code was added to SELECT without adding it to GROUP BY order_date.",
         "path": "models/marts/daily_orders.sql",
@@ -260,12 +260,12 @@
       "failure_domain": "sql_transformation",
       "status": "supported",
       "supporting_evidence_ids": [
-        "ev-5a3236679f",
-        "ev-c55a445d90",
-        "ev-d6be2132e3",
-        "ev-74703d3c80",
-        "ev-72ada15c53",
-        "ev-57237f60fa"
+        "ev-430b5befcc",
+        "ev-bcb3a4baff",
+        "ev-a5fb4f5890",
+        "ev-ace0d955b0",
+        "ev-4a51fb8932",
+        "ev-fb502de218"
       ],
       "contradicting_evidence_ids": [],
       "rationale": "Supported by 6 domain-aligned record(s) (domain score 51.2).",
@@ -278,9 +278,9 @@
       "status": "rejected",
       "supporting_evidence_ids": [],
       "contradicting_evidence_ids": [
-        "ev-5a3236679f",
-        "ev-c55a445d90",
-        "ev-d6be2132e3"
+        "ev-430b5befcc",
+        "ev-bcb3a4baff",
+        "ev-a5fb4f5890"
       ],
       "rationale": "Rejected: 3 corroborated error/anomaly record(s) contradict a transient false alarm.",
       "confidence_impact": "Rejected by error evidence"
@@ -292,19 +292,19 @@
       "status": "rejected",
       "supporting_evidence_ids": [],
       "contradicting_evidence_ids": [
-        "ev-5a3236679f",
-        "ev-c55a445d90"
+        "ev-430b5befcc",
+        "ev-bcb3a4baff"
       ],
       "rationale": "Rejected: retrieved logs, metrics, and change artifacts do not implicate this failure domain.",
       "confidence_impact": "Low alignment with retrieved evidence"
     }
   ],
   "missing_evidence_and_limitations": [
-    "Live external monitoring connector corroboration (GitHub/GCP/Instana/Prometheus) not configured."
+    "Live external monitoring connector corroboration (GitHub/GCP/Prometheus) not configured."
   ],
   "recommended_remediation": {
-    "recommendation_id": "rem-01d09b21",
-    "action": "Include o.region_code in the GROUP BY clause (or revert commit a91c4f2) in models/marts/daily_orders.sql.",
+    "recommendation_id": "rem-da2ca3f9",
+    "action": "Fix SQL GROUP BY / compilation error in models/marts/daily_orders.sql (or revert commit a91c4f2).",
     "affected_files_or_services": [
       "daily-transform",
       "models/marts/daily_orders.sql"
@@ -321,11 +321,11 @@
       }
     ],
     "proposed_patch": "--- a/models/marts/daily_orders.sql\n+++ b/models/marts/daily_orders.sql\n@@ -1,3 +1,3 @@\n SELECT order_date, o.region_code, COUNT(*) AS order_count, SUM(amount) AS revenue\n FROM raw_orders o\n-GROUP BY order_date;\n+GROUP BY order_date, o.region_code;",
-    "justification": "Query compilation failed specifically because selected column o.region_code was omitted from GROUP BY.",
-    "minimal_remediation_rationale": "Single-line GROUP BY correction preserves the intended region_code reporting feature without altering table schemas.",
+    "justification": "Query log recorded a SQL compilation/grouping error.",
+    "minimal_remediation_rationale": "Minimal SQL grouping correction preserves intended columns without altering table schemas.",
     "alternative_options": [
-      "Revert commit a91c4f2 to immediately restore prior daily_orders materialization.",
-      "Wrap o.region_code in ANY_VALUE() if regional granularity is not desired in grouping."
+      "Revert commit a91c4f2 to restore prior materialization.",
+      "Use an explicit aggregation function if column-level grouping is unintended."
     ],
     "execution_allowed": false
   },
@@ -355,7 +355,7 @@
       "Diagnosis relied partially or wholly on bundle/demo telemetry without live production confirmation."
     ],
     "unavailable_information": [
-      "Live external monitoring connector corroboration (GitHub/GCP/Instana/Prometheus) not configured.",
+      "Live external monitoring connector corroboration (GitHub/GCP/Prometheus) not configured.",
       "Business revenue/SLA impact figures are unavailable in bundle telemetry."
     ]
   },
@@ -430,7 +430,7 @@
     "status": "APPROVED",
     "reviewer": "Cyril Christopher",
     "reviewer_role": "lead_sre",
-    "timestamp": "2026-12-26T14:34:27.041934+00:00",
+    "timestamp": "2026-12-26T18:06:02.594099+00:00",
     "comments": "SQL GROUP BY patch verified; ready for manual PR application outside TraceRoot."
   },
   "approval_history": [
@@ -438,7 +438,7 @@
       "status": "APPROVED",
       "reviewer": "Cyril Christopher",
       "reviewer_role": "lead_sre",
-      "timestamp": "2026-12-26T14:34:27.041934+00:00",
+      "timestamp": "2026-12-26T18:06:02.594099+00:00",
       "comments": "SQL GROUP BY patch verified; ready for manual PR application outside TraceRoot.",
       "action": "APPROVE",
       "execution_status": "NOT_EXECUTED",

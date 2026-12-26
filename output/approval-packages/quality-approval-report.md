@@ -1,6 +1,6 @@
-# TraceRoot AI — Approval Package (inc-b7a7da64)
+# TraceRoot AI — Approval Package (inc-867b789e)
 
-- **Generated At:** 2026-12-26T14:34:27.115307Z
+- **Generated At:** 2026-12-26T18:06:02.666479Z
 - **Severity:** HIGH | **Outcome:** incident | **Failure Class:** `data_quality`
 - **Execution Status:** `NOT_EXECUTED` (Read-only advisor — no changes applied)
 - **Approval Status:** `PENDING`
@@ -27,10 +27,10 @@
 - **[REJECTED]** Recent runtime configuration or infrastructure resource modification — Rejected: retrieved logs, metrics, and change artifacts do not implicate this failure domain.
 
 ### Missing Evidence & Limitations
-- Live external monitoring connector corroboration (GitHub/GCP/Instana/Prometheus) not configured.
+- Live external monitoring connector corroboration (GitHub/GCP/Prometheus) not configured.
 
 ## 2. Recommended Remediation (UNEXECUTED)
-**Action:** Quarantine failing rows from upstream partner-crm-feed and verify producer regression while keeping customer-source quality gate intact.
+**Action:** Quarantine failing source records and inspect upstream producer while keeping customer-source quality gate intact.
 **Affected Files / Services:** customer-source, quality/expectations/customer_source.yaml
 **Current Observed State:**
 ```
@@ -41,13 +41,13 @@ on_failure: halt_publication
 ```
 **Proposed State:**
 ```
-Route null-country records to quarantine table while resuming valid records only after producer confirmation.
+Route failing records to quarantine while preserving validation checks.
 ```
-**Technical Justification:** 18.4% null rate in billing_country exceeds the 1.0% threshold; relaxing the gate would corrupt downstream data.
-**Why Minimal:** Protects downstream data integrity by isolating bad upstream batch rather than weakening quality checks.
+**Technical Justification:** Quality gate detected rule threshold violation; relaxing the gate would risk downstream corruption.
+**Why Minimal:** Protects downstream data integrity by isolating bad input batches.
 **Alternative Options:**
-- Notify partner-crm-feed owner to backfill missing billing_country before re-ingesting batch.
-- Apply deterministic lookup fallback only if approved by data governance.
+- Notify upstream feed owner to remediate missing/invalid values before re-ingestion.
+- Apply deterministic fallback mapping only with data governance sign-off.
 
 ## 3. Risk & Impact Assessment
 - **Risk Level:** Medium

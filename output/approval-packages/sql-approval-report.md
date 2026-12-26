@@ -1,10 +1,10 @@
-# TraceRoot AI — Approval Package (inc-883b1e54)
+# TraceRoot AI — Approval Package (inc-cb5a5103)
 
-- **Generated At:** 2026-12-26T14:34:27.036838Z
+- **Generated At:** 2026-12-26T18:06:02.589403Z
 - **Severity:** HIGH | **Outcome:** incident | **Failure Class:** `sql_transformation`
 - **Execution Status:** `NOT_EXECUTED` (Read-only advisor — no changes applied)
 - **Approval Status:** `APPROVED`
-- **Reviewer:** Cyril Christopher (lead_sre) at 2026-12-26T14:34:27.041934+00:00 — SQL GROUP BY patch verified; ready for manual PR application outside TraceRoot.
+- **Reviewer:** Cyril Christopher (lead_sre) at 2026-12-26T18:06:02.594099+00:00 — SQL GROUP BY patch verified; ready for manual PR application outside TraceRoot.
 
 ## 1. Incident Summary & Root Cause Diagnosis
 **Summary:** Scheduled SQL transformation run failed with grouping compilation error; downstream materialization blocked. (component: daily-transform, outcome: incident)
@@ -29,10 +29,10 @@
 - **[REJECTED]** Recent runtime configuration or infrastructure resource modification — Rejected: retrieved logs, metrics, and change artifacts do not implicate this failure domain.
 
 ### Missing Evidence & Limitations
-- Live external monitoring connector corroboration (GitHub/GCP/Instana/Prometheus) not configured.
+- Live external monitoring connector corroboration (GitHub/GCP/Prometheus) not configured.
 
 ## 2. Recommended Remediation (UNEXECUTED)
-**Action:** Include o.region_code in the GROUP BY clause (or revert commit a91c4f2) in models/marts/daily_orders.sql.
+**Action:** Fix SQL GROUP BY / compilation error in models/marts/daily_orders.sql (or revert commit a91c4f2).
 **Affected Files / Services:** daily-transform, models/marts/daily_orders.sql
 **Current Observed State:**
 ```
@@ -56,11 +56,11 @@ GROUP BY order_date, o.region_code;
 -GROUP BY order_date;
 +GROUP BY order_date, o.region_code;
 ```
-**Technical Justification:** Query compilation failed specifically because selected column o.region_code was omitted from GROUP BY.
-**Why Minimal:** Single-line GROUP BY correction preserves the intended region_code reporting feature without altering table schemas.
+**Technical Justification:** Query log recorded a SQL compilation/grouping error.
+**Why Minimal:** Minimal SQL grouping correction preserves intended columns without altering table schemas.
 **Alternative Options:**
-- Revert commit a91c4f2 to immediately restore prior daily_orders materialization.
-- Wrap o.region_code in ANY_VALUE() if regional granularity is not desired in grouping.
+- Revert commit a91c4f2 to restore prior materialization.
+- Use an explicit aggregation function if column-level grouping is unintended.
 
 ## 3. Risk & Impact Assessment
 - **Risk Level:** High

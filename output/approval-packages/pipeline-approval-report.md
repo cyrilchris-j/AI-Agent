@@ -1,6 +1,6 @@
-# TraceRoot AI — Approval Package (inc-99f5d079)
+# TraceRoot AI — Approval Package (inc-5eb98093)
 
-- **Generated At:** 2026-12-26T14:34:27.002195Z
+- **Generated At:** 2026-12-26T18:06:02.556582Z
 - **Severity:** HIGH | **Outcome:** incident | **Failure Class:** `data_pipeline`
 - **Execution Status:** `NOT_EXECUTED` (Read-only advisor — no changes applied)
 - **Approval Status:** `PENDING`
@@ -23,12 +23,12 @@
 - `orders-warehouse`
 
 ### Hypotheses Evaluated
-- **[SUPPORTED]** Data pipeline failure affecting orders-ingest — Supported by 6 domain-aligned record(s) (domain score 32.2).
+- **[SUPPORTED]** Data pipeline failure affecting orders-ingest — Supported by 6 domain-aligned record(s) (domain score 34.8).
 - **[REJECTED]** Transient telemetry spike or false alarm without sustained service degradation — Rejected: 6 corroborated error/anomaly record(s) contradict a transient false alarm.
 - **[REJECTED]** Recent runtime configuration or infrastructure resource modification — Rejected: retrieved logs, metrics, and change artifacts do not implicate this failure domain.
 
 ### Missing Evidence & Limitations
-- Live external monitoring connector corroboration (GitHub/GCP/Instana/Prometheus) not configured.
+- Live external monitoring connector corroboration (GitHub/GCP/Prometheus) not configured.
 
 ## 2. Recommended Remediation (UNEXECUTED)
 **Action:** Increase upstream extract read timeout and enable bounded exponential backoff in pipelines/orders_ingest/config.yaml, after verifying upstream DB query health.
@@ -60,11 +60,11 @@ read_timeout_seconds: 45 with exponential_jitter backoff while investigating ups
 -  backoff_strategy: none
 +  backoff_strategy: exponential_jitter
 ```
-**Technical Justification:** Worker logs show extraction aborted at 15s read timeout without backoff while upstream DB latency spiked.
+**Technical Justification:** Retrieved pipeline logs/config show extraction aborted on read timeout without exponential backoff.
 **Why Minimal:** Adjusts only client timeout/backoff parameters in extract configuration without altering schema, storage, or batch logic.
 **Alternative Options:**
-- Temporarily reduce extract batch_size (e.g., 50000 -> 10000) to lower upstream query latency.
-- Defer scheduled ingest run until upstream orders-source-db latency returns to baseline.
+- Temporarily reduce extract batch size to lower upstream query latency.
+- Defer scheduled ingest run until upstream source DB latency returns to baseline.
 
 ## 3. Risk & Impact Assessment
 - **Risk Level:** High

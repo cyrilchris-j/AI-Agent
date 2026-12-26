@@ -188,43 +188,6 @@ class GoogleCloudAdapter(SourceAdapter):
         ]
 
 
-class InstanaAdapter(SourceAdapter):
-    name = 'IBM Instana'
-    source_type = 'instana'
-
-    def available(self) -> bool:
-        return bool(os.getenv('INSTANA_BASE_URL') and os.getenv('INSTANA_API_TOKEN'))
-
-    def retrieve(self, signal: Signal, stage: str = 'all') -> list[Evidence]:
-        assert_read_only('read')
-        if not self.available():
-            raise RuntimeError('Instana URL or token unavailable')
-        import httpx
-
-        url = os.getenv('INSTANA_BASE_URL', '').rstrip('/') + '/api/application-monitoring/services'
-        r = httpx.get(
-            url,
-            headers={
-                'Authorization': f"apiToken {os.getenv('INSTANA_API_TOKEN')}",
-                'Accept': 'application/json',
-            },
-            timeout=8,
-        )
-        r.raise_for_status()
-        return [
-            make_evidence(
-                self.name,
-                'service_map',
-                'services',
-                r.json(),
-                None,
-                False,
-                url,
-                stage='artifacts',
-            )
-        ]
-
-
 class PrometheusAdapter(SourceAdapter):
     name = 'Prometheus'
     source_type = 'prometheus'
@@ -414,7 +377,7 @@ class _TargetAwareUrlProbeAdapter(UrlProbeAdapter):
 
 
 def external_adapters() -> list[SourceAdapter]:
-    return [GitHubAdapter(), GoogleCloudAdapter(), InstanaAdapter(), PrometheusAdapter()]
+    return [GitHubAdapter(), GoogleCloudAdapter(), PrometheusAdapter()]
 
 
 def configured_adapters(scenario: dict[str, Any]) -> list[SourceAdapter]:

@@ -1,6 +1,6 @@
-# TraceRoot AI — Approval Package (inc-6c20be9d)
+# TraceRoot AI — Approval Package (inc-abc17327)
 
-- **Generated At:** 2026-12-26T14:34:27.070421Z
+- **Generated At:** 2026-12-26T18:06:02.621852Z
 - **Severity:** CRITICAL | **Outcome:** incident | **Failure Class:** `auth_connectivity`
 - **Execution Status:** `NOT_EXECUTED` (Read-only advisor — no changes applied)
 - **Approval Status:** `PENDING`
@@ -22,15 +22,15 @@
 - `lakehouse-bucket`
 
 ### Hypotheses Evaluated
-- **[SUPPORTED]** Authentication or permission failure affecting identity-connector — Supported by 4 domain-aligned record(s) (domain score 32.2).
+- **[SUPPORTED]** Authentication or permission failure affecting identity-connector — Supported by 4 domain-aligned record(s) (domain score 34.0).
 - **[REJECTED]** Transient telemetry spike or false alarm without sustained service degradation — Rejected: 3 corroborated error/anomaly record(s) contradict a transient false alarm.
 - **[REJECTED]** Recent runtime configuration or infrastructure resource modification — Rejected: retrieved logs, metrics, and change artifacts do not implicate this failure domain.
 
 ### Missing Evidence & Limitations
-- Live external monitoring connector corroboration (GitHub/GCP/Instana/Prometheus) not configured.
+- Live external monitoring connector corroboration (GitHub/GCP/Prometheus) not configured.
 
 ## 2. Recommended Remediation (UNEXECUTED)
-**Action:** Restore least-privilege read role roles/storage.objectViewer on identity-connector workload identity binding in infra/iam/identity_connector.tf.
+**Action:** Restore least-privilege read permissions / credentials for infra/iam/identity_connector.tf.
 **Affected Files / Services:** identity-connector, infra/iam/identity_connector.tf
 **Current Observed State:**
 ```
@@ -48,11 +48,11 @@ roles = ["roles/logging.logWriter", "roles/storage.objectViewer"]
 -roles = ["roles/logging.logWriter"]
 +roles = ["roles/logging.logWriter", "roles/storage.objectViewer"]
 ```
-**Technical Justification:** 403 PermissionDenied began immediately after IAM change removed roles/storage.objectViewer.
-**Why Minimal:** Restores only the specific read-only role required for object reads without granting admin or write permissions.
+**Technical Justification:** Logs show HTTP 401/403 authorization rejections.
+**Why Minimal:** Restores only least-privilege read access without granting admin or write permissions.
 **Alternative Options:**
-- Bind a narrower custom read-only role scoped exclusively to lakehouse-bucket objects.
-- Roll back the recent Terraform IAM state revision.
+- Bind a narrower read-only role scoped strictly to required resources.
+- Verify token/certificate expiration and recent IAM policy changes.
 
 ## 3. Risk & Impact Assessment
 - **Risk Level:** High

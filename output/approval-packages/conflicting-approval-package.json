@@ -1,7 +1,7 @@
 {
   "package_version": "2.0.0",
-  "generated_at": "2026-12-26T14:34:27.170096Z",
-  "incident_id": "inc-252ffa56",
+  "generated_at": "2026-12-26T18:06:02.720726Z",
+  "incident_id": "inc-3529d3cc",
   "incident_summary": "Worker reports elevated error rate while concurrent synthetic health checks and downstream service report normal status. (component: checkout-worker, outcome: incident)",
   "failure_class": "unknown",
   "severity": "medium",
@@ -27,7 +27,7 @@
       "type": "application_log",
       "resource": "checkout-worker",
       "summary": "Task execution timeout contacting payment-gateway endpoint during shard-3 burst.",
-      "evidence_id": "ev-e02b7810e2"
+      "evidence_id": "ev-a3b293ea0e"
     },
     {
       "timestamp": "2026-12-19T11:52:00Z",
@@ -35,7 +35,7 @@
       "type": "metric",
       "resource": "checkout-worker",
       "summary": "Worker task failure rate increased to 8.2% against 0.4% baseline.",
-      "evidence_id": "ev-df2a0ad8e3"
+      "evidence_id": "ev-65d779cedc"
     },
     {
       "timestamp": "2026-12-19T11:54:00Z",
@@ -43,7 +43,7 @@
       "type": "health_check",
       "resource": "payment-gateway",
       "summary": "No degradation observed on payment-gateway; synthetic health checks remained normal and within baseline throughout window.",
-      "evidence_id": "ev-8f3561e43a"
+      "evidence_id": "ev-3a1fd3f9fa"
     },
     {
       "timestamp": "2026-12-19T11:54:00Z",
@@ -51,7 +51,7 @@
       "type": "service_map",
       "resource": "payment-gateway",
       "summary": "checkout-worker calls payment-gateway for settlement",
-      "evidence_id": "ev-da4fc1a5b0"
+      "evidence_id": "ev-d1e0a4c009"
     },
     {
       "timestamp": "2026-12-19T11:55:00Z",
@@ -59,7 +59,7 @@
       "type": "health_check",
       "resource": "checkout-worker",
       "summary": "Liveness probe returned to baseline with no downstream error reported on primary pool.",
-      "evidence_id": "ev-ba2e8e7f9b"
+      "evidence_id": "ev-4f0a692f92"
     }
   ],
   "dependency_and_blast_radius": {
@@ -75,7 +75,7 @@
         "label": "payment-gateway",
         "affected": false,
         "role": "upstream",
-        "relationship_evidence_id": "ev-da4fc1a5b0"
+        "relationship_evidence_id": "ev-d1e0a4c009"
       }
     ],
     "edges": [
@@ -83,7 +83,7 @@
         "source": "payment-gateway",
         "target": "checkout-worker",
         "label": "upstream dependency",
-        "evidence_id": "ev-da4fc1a5b0"
+        "evidence_id": "ev-d1e0a4c009"
       }
     ],
     "upstream": [
@@ -94,12 +94,12 @@
   },
   "evidence": [
     {
-      "evidence_id": "ev-e02b7810e2",
+      "evidence_id": "ev-a3b293ea0e",
       "source_name": "logs",
       "source_type": "application_log",
       "resource_ref": "checkout-worker",
       "event_timestamp": "2026-12-19T11:50:00Z",
-      "retrieved_at": "2026-12-26T14:34:27.168173Z",
+      "retrieved_at": "2026-12-26T18:06:02.718839Z",
       "excerpt": "Task execution timeout contacting payment-gateway endpoint during shard-3 burst.",
       "content_hash": "d594627909493afa544433dd3efa44130c8374b3b6dd7aa74281ca4f26286d9f",
       "source_reference": null,
@@ -109,12 +109,12 @@
       "stage": "telemetry"
     },
     {
-      "evidence_id": "ev-df2a0ad8e3",
+      "evidence_id": "ev-65d779cedc",
       "source_name": "metrics",
       "source_type": "metric",
       "resource_ref": "checkout-worker",
       "event_timestamp": "2026-12-19T11:52:00Z",
-      "retrieved_at": "2026-12-26T14:34:27.168224Z",
+      "retrieved_at": "2026-12-26T18:06:02.718886Z",
       "excerpt": {
         "summary": "Worker task failure rate increased to 8.2% against 0.4% baseline.",
         "name": "worker_error_pct",
@@ -130,12 +130,12 @@
       "stage": "telemetry"
     },
     {
-      "evidence_id": "ev-8f3561e43a",
+      "evidence_id": "ev-3a1fd3f9fa",
       "source_name": "health",
       "source_type": "health_check",
       "resource_ref": "payment-gateway",
       "event_timestamp": "2026-12-19T11:54:00Z",
-      "retrieved_at": "2026-12-26T14:34:27.168264Z",
+      "retrieved_at": "2026-12-26T18:06:02.718923Z",
       "excerpt": "No degradation observed on payment-gateway; synthetic health checks remained normal and within baseline throughout window.",
       "content_hash": "b4c628eca4bec53f110d6364d1684da36a0538af14d7884f23b8b8aab33d99e9",
       "source_reference": null,
@@ -145,12 +145,12 @@
       "stage": "telemetry"
     },
     {
-      "evidence_id": "ev-ba2e8e7f9b",
+      "evidence_id": "ev-4f0a692f92",
       "source_name": "health",
       "source_type": "health_check",
       "resource_ref": "checkout-worker",
       "event_timestamp": "2026-12-19T11:55:00Z",
-      "retrieved_at": "2026-12-26T14:34:27.168293Z",
+      "retrieved_at": "2026-12-26T18:06:02.718952Z",
       "excerpt": "Liveness probe returned to baseline with no downstream error reported on primary pool.",
       "content_hash": "6f53f55c2c05007ec103c93062f206718d32eb844312dcc712178e7e3c340d3a",
       "source_reference": null,
@@ -160,12 +160,12 @@
       "stage": "telemetry"
     },
     {
-      "evidence_id": "ev-da4fc1a5b0",
+      "evidence_id": "ev-d1e0a4c009",
       "source_name": "dependency",
       "source_type": "service_map",
       "resource_ref": "payment-gateway",
       "event_timestamp": "2026-12-19T11:54:00Z",
-      "retrieved_at": "2026-12-26T14:34:27.168959Z",
+      "retrieved_at": "2026-12-26T18:06:02.719602Z",
       "excerpt": {
         "summary": "checkout-worker calls payment-gateway for settlement",
         "source": "payment-gateway",
@@ -188,8 +188,8 @@
       "status": "rejected",
       "supporting_evidence_ids": [],
       "contradicting_evidence_ids": [
-        "ev-e02b7810e2",
-        "ev-df2a0ad8e3"
+        "ev-a3b293ea0e",
+        "ev-65d779cedc"
       ],
       "rationale": "Rejected: retrieved logs, metrics, and change artifacts do not implicate this failure domain.",
       "confidence_impact": "Low alignment with retrieved evidence"
@@ -201,8 +201,8 @@
       "status": "rejected",
       "supporting_evidence_ids": [],
       "contradicting_evidence_ids": [
-        "ev-e02b7810e2",
-        "ev-df2a0ad8e3"
+        "ev-a3b293ea0e",
+        "ev-65d779cedc"
       ],
       "rationale": "Rejected: retrieved logs, metrics, and change artifacts do not implicate this failure domain.",
       "confidence_impact": "Low alignment with retrieved evidence"
@@ -213,45 +213,45 @@
       "failure_domain": "unknown",
       "status": "rejected",
       "supporting_evidence_ids": [
-        "ev-8f3561e43a",
-        "ev-ba2e8e7f9b"
+        "ev-3a1fd3f9fa",
+        "ev-4f0a692f92"
       ],
       "contradicting_evidence_ids": [
-        "ev-e02b7810e2",
-        "ev-df2a0ad8e3"
+        "ev-a3b293ea0e",
+        "ev-65d779cedc"
       ],
       "rationale": "Rejected: 2 corroborated error/anomaly record(s) contradict a transient false alarm.",
       "confidence_impact": "Rejected by error evidence"
     }
   ],
   "missing_evidence_and_limitations": [
-    "Live external monitoring connector corroboration (GitHub/GCP/Instana/Prometheus) not configured.",
+    "Live external monitoring connector corroboration (GitHub/GCP/Prometheus) not configured.",
     "Disambiguation of why worker errors occurred while concurrent synthetic health checks reported OK.",
     "Repository configuration, code diff, or deployment manifest snapshot for exact patch targeting."
   ],
   "recommended_remediation": {
-    "recommendation_id": "rem-559b4c73",
-    "action": "Perform targeted read-only verification on checkout-worker shards and connection pools before modifying service configuration.",
+    "recommendation_id": "rem-b6fd5f07",
+    "action": "Investigate observed errors on checkout-worker using read-only service logs and recent change history before applying configuration changes.",
     "affected_files_or_services": [
       "checkout-worker"
     ],
     "current_observed_state": "Task execution timeout contacting payment-gateway endpoint during shard-3 burst.",
-    "proposed_state": "Conflicting telemetry reconciled (error shard vs healthy synthetic probe) prior to any configuration change.",
+    "proposed_state": "checkout-worker error condition resolved and verified via read-only health/metric checks.",
     "proposed_changes": [
       {
         "target": "checkout-worker",
         "change_type": "targeted_diagnostic_review",
         "current_state": "Task execution timeout contacting payment-gateway endpoint during shard-3 burst.",
-        "proposed_state": "Inspect shard-level worker logs and retry timeouts via read-only telemetry.",
+        "proposed_state": "Inspect service logs, routing, and recent deployments via read-only telemetry.",
         "patch_preview": null
       }
     ],
     "proposed_patch": null,
-    "justification": "Telemetry contains both worker error signals and healthy synthetic probes; premature mutation could destabilize healthy paths.",
-    "minimal_remediation_rationale": "Avoids invasive restart or config rollouts until conflicting evidence is reconciled.",
+    "justification": "Grounded strictly in observed evidence on checkout-worker: unknown on checkout-worker: Task execution timeout contacting payment-gateway endpoint during shard-3 burst. (Conflicting healthy probe observations require targeted verification.)",
+    "minimal_remediation_rationale": "Avoids speculative code or infrastructure changes when repository/config snapshots are absent.",
     "alternative_options": [
-      "Increase log sampling on affected worker shard (read-only observability change).",
-      "Drain or inspect only the isolated worker shard if errors persist."
+      "Attach repository/config artifacts or external monitoring credentials and re-investigate.",
+      "Verify recent deployment logs on the affected service host."
     ],
     "execution_allowed": false
   },
@@ -280,7 +280,7 @@
       "Diagnosis relied partially or wholly on bundle/demo telemetry without live production confirmation."
     ],
     "unavailable_information": [
-      "Live external monitoring connector corroboration (GitHub/GCP/Instana/Prometheus) not configured.",
+      "Live external monitoring connector corroboration (GitHub/GCP/Prometheus) not configured.",
       "Disambiguation of why worker errors occurred while concurrent synthetic health checks reported OK.",
       "Repository configuration, code diff, or deployment manifest snapshot for exact patch targeting.",
       "Business revenue/SLA impact figures are unavailable in bundle telemetry."
@@ -357,7 +357,7 @@
     "status": "FURTHER_INVESTIGATION_REQUESTED",
     "reviewer": "Cyril Christopher",
     "reviewer_role": "incident_commander",
-    "timestamp": "2026-12-26T14:34:27.174237+00:00",
+    "timestamp": "2026-12-26T18:06:02.724660+00:00",
     "comments": "Gather shard-3 worker trace before changing pool settings."
   },
   "approval_history": [
@@ -365,7 +365,7 @@
       "status": "FURTHER_INVESTIGATION_REQUESTED",
       "reviewer": "Cyril Christopher",
       "reviewer_role": "incident_commander",
-      "timestamp": "2026-12-26T14:34:27.174237+00:00",
+      "timestamp": "2026-12-26T18:06:02.724660+00:00",
       "comments": "Gather shard-3 worker trace before changing pool settings.",
       "action": "REQUEST_FURTHER_INVESTIGATION",
       "execution_status": "NOT_EXECUTED",

@@ -10,9 +10,6 @@ FROM python:3.12-slim
 WORKDIR /app
 COPY backend/requirements.txt ./requirements.txt
 RUN pip install --no-cache-dir -r requirements.txt
-COPY backend/requirements-watsonx.txt ./requirements-watsonx.txt
-ARG INSTALL_WATSONX=false
-RUN if [ "$INSTALL_WATSONX" = "true" ]; then pip install --no-cache-dir -r requirements-watsonx.txt; fi
 COPY backend/app ./app
 COPY schemas ./schemas
 COPY incident-bundles ./incident-bundles

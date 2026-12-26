@@ -1,7 +1,7 @@
 {
   "package_version": "2.0.0",
-  "generated_at": "2026-12-26T14:34:27.143428Z",
-  "incident_id": "inc-412e669b",
+  "generated_at": "2026-12-26T18:06:02.695216Z",
+  "incident_id": "inc-6fcbcc39",
   "incident_summary": "Single latency threshold crossing followed by immediate return to baseline and healthy probe responses. (component: edge-gateway, outcome: false_alarm)",
   "failure_class": "unknown",
   "severity": "low",
@@ -25,7 +25,7 @@
       "type": "metric",
       "resource": "edge-gateway",
       "summary": "One sampled latency value briefly reached 620ms at 11:52Z; subsequent samples at 11:54Z and 11:56Z returned to baseline (182ms vs 180ms).",
-      "evidence_id": "ev-f465e0359b"
+      "evidence_id": "ev-3e9b1da456"
     },
     {
       "timestamp": "2026-12-19T11:58:00Z",
@@ -33,7 +33,7 @@
       "type": "health_check",
       "resource": "edge-gateway",
       "summary": "Service health checks remained normal (HTTP 200 OK, zero errors) throughout the observation window.",
-      "evidence_id": "ev-d7d80edf5a"
+      "evidence_id": "ev-e7b5800da9"
     }
   ],
   "dependency_and_blast_radius": {
@@ -52,12 +52,12 @@
   },
   "evidence": [
     {
-      "evidence_id": "ev-f465e0359b",
+      "evidence_id": "ev-3e9b1da456",
       "source_name": "metrics",
       "source_type": "metric",
       "resource_ref": "edge-gateway",
       "event_timestamp": "2026-12-19T11:56:00Z",
-      "retrieved_at": "2026-12-26T14:34:27.142291Z",
+      "retrieved_at": "2026-12-26T18:06:02.694126Z",
       "excerpt": {
         "summary": "One sampled latency value briefly reached 620ms at 11:52Z; subsequent samples at 11:54Z and 11:56Z returned to baseline (182ms vs 180ms).",
         "name": "p95_latency_ms",
@@ -73,12 +73,12 @@
       "stage": "telemetry"
     },
     {
-      "evidence_id": "ev-d7d80edf5a",
+      "evidence_id": "ev-e7b5800da9",
       "source_name": "health",
       "source_type": "health_check",
       "resource_ref": "edge-gateway",
       "event_timestamp": "2026-12-19T11:58:00Z",
-      "retrieved_at": "2026-12-26T14:34:27.142333Z",
+      "retrieved_at": "2026-12-26T18:06:02.694160Z",
       "excerpt": "Service health checks remained normal (HTTP 200 OK, zero errors) throughout the observation window.",
       "content_hash": "6363403a2cdabff83b0ac46b5697f2c4f2abd4fd33b4ad7aa081e7d1b0d210ed",
       "source_reference": null,
@@ -96,8 +96,8 @@
       "status": "rejected",
       "supporting_evidence_ids": [],
       "contradicting_evidence_ids": [
-        "ev-f465e0359b",
-        "ev-d7d80edf5a"
+        "ev-3e9b1da456",
+        "ev-e7b5800da9"
       ],
       "rationale": "Rejected: concurrent health checks remained normal and no sustained failures occurred.",
       "confidence_impact": "Eliminated by healthy probe evidence"
@@ -109,8 +109,8 @@
       "status": "rejected",
       "supporting_evidence_ids": [],
       "contradicting_evidence_ids": [
-        "ev-f465e0359b",
-        "ev-d7d80edf5a"
+        "ev-3e9b1da456",
+        "ev-e7b5800da9"
       ],
       "rationale": "Rejected: concurrent health checks remained normal and no sustained failures occurred.",
       "confidence_impact": "Eliminated by healthy probe evidence"
@@ -121,8 +121,8 @@
       "failure_domain": "unknown",
       "status": "supported",
       "supporting_evidence_ids": [
-        "ev-f465e0359b",
-        "ev-d7d80edf5a"
+        "ev-3e9b1da456",
+        "ev-e7b5800da9"
       ],
       "contradicting_evidence_ids": [],
       "rationale": "Confirmed by recovery to baseline and normal concurrent health checks.",
@@ -131,10 +131,10 @@
   ],
   "missing_evidence_and_limitations": [
     "Additional independent metric, log, or trace observations across the incident window.",
-    "Live external monitoring connector corroboration (GitHub/GCP/Instana/Prometheus) not configured."
+    "Live external monitoring connector corroboration (GitHub/GCP/Prometheus) not configured."
   ],
   "recommended_remediation": {
-    "recommendation_id": "rem-26146b31",
+    "recommendation_id": "rem-022d0154",
     "action": "No code or infrastructure change recommended; review alert threshold hysteresis on edge-gateway.",
     "affected_files_or_services": [
       "edge-gateway"
@@ -145,14 +145,14 @@
       {
         "target": "edge-gateway alert monitor policy",
         "change_type": "alert_rule_review",
-        "current_state": "Single-sample latency alert triggered page despite immediate baseline recovery.",
+        "current_state": "Single-sample latency alert or healthy live probe without sustained degradation.",
         "proposed_state": "Evaluate multi-sample sustained threshold before firing high-urgency alert.",
         "patch_preview": null
       }
     ],
     "proposed_patch": null,
-    "justification": "Health checks remained normal and metrics returned to baseline; modifying production services would introduce unnecessary risk.",
-    "minimal_remediation_rationale": "Avoids any service restart, deployment, or configuration mutation for a transient false alarm.",
+    "justification": "Health checks remained normal or returned within baseline; modifying production services would introduce unnecessary risk.",
+    "minimal_remediation_rationale": "Avoids any service restart, deployment, or configuration mutation for a healthy/transient signal.",
     "alternative_options": [
       "Keep existing alert rule unchanged and log occurrence as transient noise.",
       "Add synthetic canary correlation check before alert escalation."
@@ -184,7 +184,7 @@
     ],
     "unavailable_information": [
       "Additional independent metric, log, or trace observations across the incident window.",
-      "Live external monitoring connector corroboration (GitHub/GCP/Instana/Prometheus) not configured.",
+      "Live external monitoring connector corroboration (GitHub/GCP/Prometheus) not configured.",
       "Business revenue/SLA impact figures are unavailable in bundle telemetry."
     ]
   },
@@ -244,7 +244,7 @@
     "status": "REJECTED",
     "reviewer": "Cyril Christopher",
     "reviewer_role": "reviewer",
-    "timestamp": "2026-12-26T14:34:27.147091+00:00",
+    "timestamp": "2026-12-26T18:06:02.698690+00:00",
     "comments": "Keep single-sample warning active during peak launch week."
   },
   "approval_history": [
@@ -252,7 +252,7 @@
       "status": "REJECTED",
       "reviewer": "Cyril Christopher",
       "reviewer_role": "reviewer",
-      "timestamp": "2026-12-26T14:34:27.147091+00:00",
+      "timestamp": "2026-12-26T18:06:02.698690+00:00",
       "comments": "Keep single-sample warning active during peak launch week.",
       "action": "REJECT",
       "execution_status": "NOT_EXECUTED",

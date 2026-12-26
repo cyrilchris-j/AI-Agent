@@ -1,7 +1,7 @@
 {
   "package_version": "2.0.0",
-  "generated_at": "2026-12-26T14:34:27.130011Z",
-  "incident_id": "inc-9a2bbbff",
+  "generated_at": "2026-12-26T18:06:02.682351Z",
+  "incident_id": "inc-d20c97a4",
   "incident_summary": "HTTP 500 error spike in event-api caused by unhandled NoneType conversion after commit f4b82e1. (component: event-api, outcome: incident)",
   "failure_class": "application_code",
   "severity": "high",
@@ -26,7 +26,7 @@
       "type": "git_history",
       "resource": "event-api",
       "summary": "Code revision f4b82e1 ('parse optional retry_limit') was deployed at 11:46Z shortly before first observed exception at 11:50Z.",
-      "evidence_id": "ev-efe91e1fe1"
+      "evidence_id": "ev-6f928aff45"
     },
     {
       "timestamp": "2026-12-19T11:46:00Z",
@@ -34,7 +34,7 @@
       "type": "code_snippet",
       "resource": "event-api",
       "summary": "Line 48 casts payload.get('retry_limit') directly with int() without handling None.",
-      "evidence_id": "ev-064f6606d0"
+      "evidence_id": "ev-d845539f7c"
     },
     {
       "timestamp": "2026-12-19T11:50:00Z",
@@ -42,7 +42,7 @@
       "type": "application_log",
       "resource": "event-api",
       "summary": "Unhandled exception in src/handlers/ingest.py:48: TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'",
-      "evidence_id": "ev-849ea6392f"
+      "evidence_id": "ev-0f0e378540"
     },
     {
       "timestamp": "2026-12-19T11:50:00Z",
@@ -50,7 +50,7 @@
       "type": "service_map",
       "resource": "api-gateway",
       "summary": "api-gateway routes /v1/events POST traffic to event-api",
-      "evidence_id": "ev-52b28327d0"
+      "evidence_id": "ev-b136841a05"
     },
     {
       "timestamp": "2026-12-19T11:56:00Z",
@@ -58,7 +58,7 @@
       "type": "metric",
       "resource": "event-api",
       "summary": "Error rate jumped from 0.1% to 14.2% after revision f4b82e1 while request volume stayed steady at 420 rps.",
-      "evidence_id": "ev-ed5c9fd9a6"
+      "evidence_id": "ev-ca25f172ba"
     }
   ],
   "dependency_and_blast_radius": {
@@ -74,7 +74,7 @@
         "label": "api-gateway",
         "affected": false,
         "role": "upstream",
-        "relationship_evidence_id": "ev-52b28327d0"
+        "relationship_evidence_id": "ev-b136841a05"
       }
     ],
     "edges": [
@@ -82,7 +82,7 @@
         "source": "api-gateway",
         "target": "event-api",
         "label": "upstream ingress",
-        "evidence_id": "ev-52b28327d0"
+        "evidence_id": "ev-b136841a05"
       }
     ],
     "upstream": [
@@ -93,12 +93,12 @@
   },
   "evidence": [
     {
-      "evidence_id": "ev-849ea6392f",
+      "evidence_id": "ev-0f0e378540",
       "source_name": "logs",
       "source_type": "application_log",
       "resource_ref": "event-api",
       "event_timestamp": "2026-12-19T11:50:00Z",
-      "retrieved_at": "2026-12-26T14:34:27.127958Z",
+      "retrieved_at": "2026-12-26T18:06:02.680418Z",
       "excerpt": "Unhandled exception in src/handlers/ingest.py:48: TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'",
       "content_hash": "09792aed657aed3bc77a15fa4624a181710ee62f90545792731e01054615c8f0",
       "source_reference": null,
@@ -108,12 +108,12 @@
       "stage": "telemetry"
     },
     {
-      "evidence_id": "ev-ed5c9fd9a6",
+      "evidence_id": "ev-ca25f172ba",
       "source_name": "metrics",
       "source_type": "metric",
       "resource_ref": "event-api",
       "event_timestamp": "2026-12-19T11:56:00Z",
-      "retrieved_at": "2026-12-26T14:34:27.128011Z",
+      "retrieved_at": "2026-12-26T18:06:02.680472Z",
       "excerpt": {
         "summary": "Error rate jumped from 0.1% to 14.2% after revision f4b82e1 while request volume stayed steady at 420 rps.",
         "name": "http_500_rate",
@@ -129,12 +129,12 @@
       "stage": "telemetry"
     },
     {
-      "evidence_id": "ev-efe91e1fe1",
+      "evidence_id": "ev-6f928aff45",
       "source_name": "history",
       "source_type": "git_history",
       "resource_ref": "event-api",
       "event_timestamp": "2026-12-19T11:46:00Z",
-      "retrieved_at": "2026-12-26T14:34:27.128647Z",
+      "retrieved_at": "2026-12-26T18:06:02.681065Z",
       "excerpt": "Code revision f4b82e1 ('parse optional retry_limit') was deployed at 11:46Z shortly before first observed exception at 11:50Z.",
       "content_hash": "4d59dd23000b458b772cf285dfaaac0d92ba1367702d74baf0348787ee61bad3",
       "source_reference": null,
@@ -144,12 +144,12 @@
       "stage": "artifacts"
     },
     {
-      "evidence_id": "ev-52b28327d0",
+      "evidence_id": "ev-b136841a05",
       "source_name": "dependency",
       "source_type": "service_map",
       "resource_ref": "api-gateway",
       "event_timestamp": "2026-12-19T11:50:00Z",
-      "retrieved_at": "2026-12-26T14:34:27.128693Z",
+      "retrieved_at": "2026-12-26T18:06:02.681104Z",
       "excerpt": {
         "summary": "api-gateway routes /v1/events POST traffic to event-api",
         "source": "api-gateway",
@@ -164,12 +164,12 @@
       "stage": "artifacts"
     },
     {
-      "evidence_id": "ev-064f6606d0",
+      "evidence_id": "ev-d845539f7c",
       "source_name": "repository_artifact",
       "source_type": "code_snippet",
       "resource_ref": "event-api",
       "event_timestamp": "2026-12-19T11:46:00Z",
-      "retrieved_at": "2026-12-26T14:34:27.128788Z",
+      "retrieved_at": "2026-12-26T18:06:02.681193Z",
       "excerpt": {
         "summary": "Line 48 casts payload.get('retry_limit') directly with int() without handling None.",
         "path": "src/handlers/ingest.py",
@@ -193,12 +193,12 @@
       "failure_domain": "application_code",
       "status": "supported",
       "supporting_evidence_ids": [
-        "ev-849ea6392f",
-        "ev-efe91e1fe1",
-        "ev-064f6606d0"
+        "ev-0f0e378540",
+        "ev-6f928aff45",
+        "ev-d845539f7c"
       ],
       "contradicting_evidence_ids": [],
-      "rationale": "Supported by 3 domain-aligned record(s) (domain score 22.8).",
+      "rationale": "Supported by 3 domain-aligned record(s) (domain score 24.8).",
       "confidence_impact": "Primary supported root-cause hypothesis"
     },
     {
@@ -208,9 +208,9 @@
       "status": "rejected",
       "supporting_evidence_ids": [],
       "contradicting_evidence_ids": [
-        "ev-849ea6392f",
-        "ev-ed5c9fd9a6",
-        "ev-efe91e1fe1"
+        "ev-0f0e378540",
+        "ev-ca25f172ba",
+        "ev-6f928aff45"
       ],
       "rationale": "Rejected: 3 corroborated error/anomaly record(s) contradict a transient false alarm.",
       "confidence_impact": "Rejected by error evidence"
@@ -222,19 +222,19 @@
       "status": "rejected",
       "supporting_evidence_ids": [],
       "contradicting_evidence_ids": [
-        "ev-849ea6392f",
-        "ev-ed5c9fd9a6"
+        "ev-0f0e378540",
+        "ev-ca25f172ba"
       ],
       "rationale": "Rejected: retrieved logs, metrics, and change artifacts do not implicate this failure domain.",
       "confidence_impact": "Low alignment with retrieved evidence"
     }
   ],
   "missing_evidence_and_limitations": [
-    "Live external monitoring connector corroboration (GitHub/GCP/Instana/Prometheus) not configured."
+    "Live external monitoring connector corroboration (GitHub/GCP/Prometheus) not configured."
   ],
   "recommended_remediation": {
-    "recommendation_id": "rem-5b5c108b",
-    "action": "Guard None payload values in src/handlers/ingest.py (or roll back revision f4b82e1) so missing retry_limit defaults safely.",
+    "recommendation_id": "rem-4d106d0d",
+    "action": "Patch the unhandled exception in src/handlers/ingest.py (or roll back revision f4b82e1).",
     "affected_files_or_services": [
       "event-api",
       "src/handlers/ingest.py"
@@ -251,11 +251,11 @@
       }
     ],
     "proposed_patch": "--- a/src/handlers/ingest.py\n+++ b/src/handlers/ingest.py\n@@ -1,2 +1,2 @@\n def parse_event(payload: dict) -> int:\n-    return int(payload.get(\"retry_limit\"))\n+    return int(payload.get(\"retry_limit\") or 3)",
-    "justification": "Application logs pinpoint TypeError on NoneType at parse_event right after revision f4b82e1.",
-    "minimal_remediation_rationale": "Single-line null guard resolves the unhandled exception without modifying API contract or downstream consumers.",
+    "justification": "Application logs pinpoint an unhandled exception in the code path.",
+    "minimal_remediation_rationale": "Targeted guard resolves the exception without altering public API contracts.",
     "alternative_options": [
-      "Roll back deployment f4b82e1 immediately and re-verify in staging.",
-      "Add Pydantic request schema validation returning HTTP 400 for malformed payloads."
+      "Roll back deployment f4b82e1 and re-verify in staging.",
+      "Add strict request schema validation returning HTTP 400 for malformed payloads."
     ],
     "execution_allowed": false
   },
@@ -284,7 +284,7 @@
       "Diagnosis relied partially or wholly on bundle/demo telemetry without live production confirmation."
     ],
     "unavailable_information": [
-      "Live external monitoring connector corroboration (GitHub/GCP/Instana/Prometheus) not configured.",
+      "Live external monitoring connector corroboration (GitHub/GCP/Prometheus) not configured.",
       "Business revenue/SLA impact figures are unavailable in bundle telemetry."
     ]
   },

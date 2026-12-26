@@ -1,6 +1,6 @@
-# TraceRoot AI — Approval Package (inc-1496b0fa)
+# TraceRoot AI — Approval Package (inc-f01b91e7)
 
-- **Generated At:** 2026-12-26T14:34:27.099294Z
+- **Generated At:** 2026-12-26T18:06:02.650151Z
 - **Severity:** CRITICAL | **Outcome:** incident | **Failure Class:** `api_dependency`
 - **Execution Status:** `NOT_EXECUTED` (Read-only advisor — no changes applied)
 - **Approval Status:** `PENDING`
@@ -23,15 +23,15 @@
 - `checkout-service`
 
 ### Hypotheses Evaluated
-- **[SUPPORTED]** API failure or rate limiting affecting enrichment-client — Supported by 4 domain-aligned record(s) (domain score 28.0).
+- **[SUPPORTED]** API failure or rate limiting affecting enrichment-client — Supported by 4 domain-aligned record(s) (domain score 31.5).
 - **[REJECTED]** Transient telemetry spike or false alarm without sustained service degradation — Rejected: 2 corroborated error/anomaly record(s) contradict a transient false alarm.
 - **[REJECTED]** Recent runtime configuration or infrastructure resource modification — Rejected: retrieved logs, metrics, and change artifacts do not implicate this failure domain.
 
 ### Missing Evidence & Limitations
-- Live external monitoring connector corroboration (GitHub/GCP/Instana/Prometheus) not configured.
+- Live external monitoring connector corroboration (GitHub/GCP/Prometheus) not configured.
 
 ## 2. Recommended Remediation (UNEXECUTED)
-**Action:** Configure client to honor Retry-After headers, reduce max_retries to 3, and add exponential backoff in services/enrichment-client/http_client.yaml.
+**Action:** Configure client to honor Retry-After headers and bounded exponential backoff in services/enrichment-client/http_client.yaml.
 **Affected Files / Services:** enrichment-client, services/enrichment-client/http_client.yaml
 **Current Observed State:**
 ```
@@ -63,11 +63,11 @@ http_client:
 +  respect_retry_after: true
    rate_limit_rps: null
 ```
-**Technical Justification:** HTTP 429 responses escalated due to fixed 100ms retries ignoring Retry-After: 30 headers.
-**Why Minimal:** Stops retry-storm amplification immediately from client configuration without requiring upstream quota changes.
+**Technical Justification:** Telemetry shows HTTP 429 rate-limit throttling from upstream API.
+**Why Minimal:** Stops retry-storm amplification from client configuration without requiring upstream quota changes.
 **Alternative Options:**
-- Enable response caching for repeatable enrichment lookups.
-- Request higher rate quota from upstream-api provider.
+- Enable response caching for repeatable lookups.
+- Request higher rate quota from upstream API provider.
 
 ## 3. Risk & Impact Assessment
 - **Risk Level:** High

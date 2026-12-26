@@ -680,8 +680,8 @@ def build_diagnosis_payload(
     missing: list[str] = []
     if len(evidence) < 3:
         missing.append('Additional independent metric, log, or trace observations across the incident window.')
-    if not any(e['source_type'] in ('github', 'gcp', 'instana', 'prometheus') for e in evidence if not e['simulated']):
-        missing.append('Live external monitoring connector corroboration (GitHub/GCP/Instana/Prometheus) not configured.')
+    if not any(e['source_type'] in ('github', 'gcp', 'prometheus', 'http_probe') for e in evidence if not e['simulated']):
+        missing.append('Live external monitoring connector corroboration (GitHub/GCP/Prometheus) not configured.')
     if contradictions:
         missing.append('Disambiguation of why worker errors occurred while concurrent synthetic health checks reported OK.')
     if not _extract_artifacts(evidence) and outcome == 'incident':
@@ -806,7 +806,7 @@ def build_remediation_recommendation(
             minimal_remediation_rationale='Prevents blind remediation on unverified telemetry; strictly limits action to read-only inspection.',
             alternative_options=[
                 'Wait for the next scheduled metric scrape window and re-evaluate.',
-                'Attach external monitoring credentials (GCP/Instana/Prometheus/GitHub) and re-investigate.',
+                'Attach external monitoring credentials (GCP/Prometheus/GitHub) and re-investigate.',
             ],
         )
 
