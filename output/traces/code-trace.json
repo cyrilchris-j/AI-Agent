@@ -1,6 +1,6 @@
 {
-  "incident_id": "inc-ec43649c",
-  "generated_at": "2026-12-27T17:39:58.198773Z",
+  "incident_id": "inc-92eb8c88",
+  "generated_at": "2026-12-27T17:50:59.182357Z",
   "bundle_checksum": "b6bb8f725fa3b37319784f37bf168c1920ac24599fae19c6a3dff1c06bc3adaa",
   "execution_status": "NOT_EXECUTED",
   "safety": {
@@ -27,7 +27,7 @@
   },
   "trace": [
     {
-      "timestamp": "2026-12-27T17:39:58.195973Z",
+      "timestamp": "2026-12-27T17:50:59.179531Z",
       "event_type": "decision",
       "step": "ingest_signal",
       "summary": "Signal and telemetry bundle validated, redacted, and checksummed (b6bb8f725fa3); source content treated as untrusted data.",
@@ -57,7 +57,7 @@
       }
     },
     {
-      "timestamp": "2026-12-27T17:39:58.196123Z",
+      "timestamp": "2026-12-27T17:50:59.179680Z",
       "event_type": "decision",
       "step": "detect_anomaly",
       "summary": "Initial signal intake recorded (1 unique alert(s)); awaiting read-only evidence collection.",
@@ -86,7 +86,7 @@
       }
     },
     {
-      "timestamp": "2026-12-27T17:39:58.196241Z",
+      "timestamp": "2026-12-27T17:50:59.179804Z",
       "event_type": "hypothesis",
       "step": "generate_hypotheses",
       "summary": "3 candidate root-cause hypotheses opened from observed symptoms.",
@@ -104,7 +104,7 @@
       "metadata": {}
     },
     {
-      "timestamp": "2026-12-27T17:39:58.196342Z",
+      "timestamp": "2026-12-27T17:50:59.179915Z",
       "event_type": "decision",
       "step": "plan_investigation",
       "summary": "Planned bounded read-only Pass 1 tools (inspect_logs, query_alerts_and_metrics) for open hypotheses hyp-1, hyp-2, hyp-3.",
@@ -133,12 +133,12 @@
       }
     },
     {
-      "timestamp": "2026-12-27T17:39:58.196580Z",
+      "timestamp": "2026-12-27T17:50:59.180148Z",
       "event_type": "tool_call",
       "step": "collect_evidence",
       "summary": "Tool inspect_logs (telemetry) returned 1 read-only record(s).",
       "evidence_ids": [
-        "ev-c23d789507"
+        "ev-14a95202a3"
       ],
       "tool_or_source": "inspect_logs",
       "operation": "read_telemetry_logs",
@@ -155,12 +155,12 @@
       }
     },
     {
-      "timestamp": "2026-12-27T17:39:58.196588Z",
+      "timestamp": "2026-12-27T17:50:59.180156Z",
       "event_type": "tool_call",
       "step": "collect_evidence",
       "summary": "Tool query_alerts_and_metrics (telemetry) returned 1 read-only record(s).",
       "evidence_ids": [
-        "ev-b7fc18150f"
+        "ev-0b534f7b8a"
       ],
       "tool_or_source": "query_alerts_and_metrics",
       "operation": "read_metrics_and_runs",
@@ -177,13 +177,13 @@
       }
     },
     {
-      "timestamp": "2026-12-27T17:39:58.196764Z",
+      "timestamp": "2026-12-27T17:50:59.180339Z",
       "event_type": "correlation",
       "step": "correlate_evidence",
       "summary": "Correlated 2 record(s); triage=incident, domain=application_code, severity=high.",
       "evidence_ids": [
-        "ev-c23d789507",
-        "ev-b7fc18150f"
+        "ev-14a95202a3",
+        "ev-0b534f7b8a"
       ],
       "tool_or_source": "correlation_engine",
       "operation": "correlate_and_score",
@@ -211,7 +211,7 @@
       }
     },
     {
-      "timestamp": "2026-12-27T17:39:58.196868Z",
+      "timestamp": "2026-12-27T17:50:59.180454Z",
       "event_type": "dependency",
       "step": "trace_dependencies",
       "summary": "Dependency blast radius: isolated to primary component (no cross-service edges in evidence).",
@@ -225,7 +225,7 @@
       "metadata": {}
     },
     {
-      "timestamp": "2026-12-27T17:39:58.196981Z",
+      "timestamp": "2026-12-27T17:50:59.180566Z",
       "event_type": "decision",
       "step": "evaluate_hypotheses",
       "summary": "Loop 1 evaluated 3 hypotheses. Hypotheses require deeper artifact verification; queuing adaptive tools: inspect_execution_history, inspect_dependencies, inspect_configs_and_code.",
@@ -252,12 +252,12 @@
       }
     },
     {
-      "timestamp": "2026-12-27T17:39:58.197355Z",
+      "timestamp": "2026-12-27T17:50:59.180922Z",
       "event_type": "tool_call",
       "step": "collect_evidence",
       "summary": "Tool inspect_execution_history (artifacts) returned 1 read-only record(s).",
       "evidence_ids": [
-        "ev-531fc93f0d"
+        "ev-9ede657e60"
       ],
       "tool_or_source": "inspect_execution_history",
       "operation": "read_execution_and_change_history",
@@ -274,12 +274,12 @@
       }
     },
     {
-      "timestamp": "2026-12-27T17:39:58.197362Z",
+      "timestamp": "2026-12-27T17:50:59.180930Z",
       "event_type": "tool_call",
       "step": "collect_evidence",
       "summary": "Tool inspect_dependencies (artifacts) returned 1 read-only record(s).",
       "evidence_ids": [
-        "ev-1a8dfd8d85"
+        "ev-c26e9bd258"
       ],
       "tool_or_source": "inspect_dependencies",
       "operation": "read_dependency_topology",
@@ -296,12 +296,12 @@
       }
     },
     {
-      "timestamp": "2026-12-27T17:39:58.197368Z",
+      "timestamp": "2026-12-27T17:50:59.180938Z",
       "event_type": "tool_call",
       "step": "collect_evidence",
       "summary": "Tool inspect_configs_and_code (artifacts) returned 1 read-only record(s).",
       "evidence_ids": [
-        "ev-bc2985652b"
+        "ev-8ddfb70718"
       ],
       "tool_or_source": "inspect_configs_and_code",
       "operation": "read_config_and_code_artifacts",
@@ -318,16 +318,16 @@
       }
     },
     {
-      "timestamp": "2026-12-27T17:39:58.197600Z",
+      "timestamp": "2026-12-27T17:50:59.181169Z",
       "event_type": "correlation",
       "step": "correlate_evidence",
       "summary": "Correlated 5 record(s); triage=incident, domain=application_code, severity=high.",
       "evidence_ids": [
-        "ev-c23d789507",
-        "ev-b7fc18150f",
-        "ev-531fc93f0d",
-        "ev-1a8dfd8d85",
-        "ev-bc2985652b"
+        "ev-14a95202a3",
+        "ev-0b534f7b8a",
+        "ev-9ede657e60",
+        "ev-c26e9bd258",
+        "ev-8ddfb70718"
       ],
       "tool_or_source": "correlation_engine",
       "operation": "correlate_and_score",
@@ -355,12 +355,12 @@
       }
     },
     {
-      "timestamp": "2026-12-27T17:39:58.197714Z",
+      "timestamp": "2026-12-27T17:50:59.181285Z",
       "event_type": "dependency",
       "step": "trace_dependencies",
       "summary": "Dependency blast radius: 1 upstream dependency(ies).",
       "evidence_ids": [
-        "ev-1a8dfd8d85"
+        "ev-c26e9bd258"
       ],
       "tool_or_source": "dependency_mapper",
       "operation": "map_blast_radius",
@@ -371,7 +371,7 @@
       "metadata": {}
     },
     {
-      "timestamp": "2026-12-27T17:39:58.197823Z",
+      "timestamp": "2026-12-27T17:50:59.181397Z",
       "event_type": "decision",
       "step": "evaluate_hypotheses",
       "summary": "Loop 2 evaluated 3 hypotheses. Sufficient evidence evaluated or investigation budget reached; proceeding to root-cause diagnosis.",
@@ -394,16 +394,16 @@
       }
     },
     {
-      "timestamp": "2026-12-27T17:39:58.198006Z",
+      "timestamp": "2026-12-27T17:50:59.181582Z",
       "event_type": "diagnosis",
       "step": "diagnose_root_cause",
       "summary": "Application-code defect on event-api: Unhandled exception in src/handlers/ingest.py:48: TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'",
       "evidence_ids": [
-        "ev-c23d789507",
-        "ev-b7fc18150f",
-        "ev-531fc93f0d",
-        "ev-1a8dfd8d85",
-        "ev-bc2985652b"
+        "ev-14a95202a3",
+        "ev-0b534f7b8a",
+        "ev-9ede657e60",
+        "ev-c26e9bd258",
+        "ev-8ddfb70718"
       ],
       "tool_or_source": "diagnostic_synthesizer",
       "operation": "diagnose_and_calibrate",
@@ -419,16 +419,16 @@
       }
     },
     {
-      "timestamp": "2026-12-27T17:39:58.198165Z",
+      "timestamp": "2026-12-27T17:50:59.181740Z",
       "event_type": "recommendation",
       "step": "recommend_remediation",
       "summary": "Generated unexecuted remediation recommendation: Patch the unhandled exception in src/handlers/ingest.py (or roll back revision f4b82e1).",
       "evidence_ids": [
-        "ev-c23d789507",
-        "ev-b7fc18150f",
-        "ev-531fc93f0d",
-        "ev-1a8dfd8d85",
-        "ev-bc2985652b"
+        "ev-14a95202a3",
+        "ev-0b534f7b8a",
+        "ev-9ede657e60",
+        "ev-c26e9bd258",
+        "ev-8ddfb70718"
       ],
       "tool_or_source": "remediation_planner",
       "operation": "draft_proposal_readonly",
@@ -437,12 +437,12 @@
       "hypotheses_updated": [],
       "missing_evidence": [],
       "metadata": {
-        "recommendation_id": "rem-fbae9afc",
+        "recommendation_id": "rem-548d5a28",
         "execution_allowed": false
       }
     },
     {
-      "timestamp": "2026-12-27T17:39:58.198288Z",
+      "timestamp": "2026-12-27T17:50:59.181869Z",
       "event_type": "risk_assessment",
       "step": "assess_risk",
       "summary": "Risk assessed as Medium; probability: Low-to-Medium (15\u201330% heuristic estimate \u2014 uncalibrated).",
@@ -461,7 +461,7 @@
       }
     },
     {
-      "timestamp": "2026-12-27T17:39:58.198414Z",
+      "timestamp": "2026-12-27T17:50:59.181994Z",
       "event_type": "planning",
       "step": "plan_validation_rollback",
       "summary": "Generated 4 proposed validation check(s) and 3 rollback step(s); none executed.",
@@ -475,7 +475,7 @@
       "metadata": {}
     },
     {
-      "timestamp": "2026-12-27T17:39:58.198623Z",
+      "timestamp": "2026-12-27T17:50:59.182204Z",
       "event_type": "approval_gate",
       "step": "generate_approval_package",
       "summary": "Validated Level 2 JSON & human-readable approval package ready at Human Approval Gate. Execution status: NOT_EXECUTED.",
@@ -492,7 +492,7 @@
       }
     },
     {
-      "timestamp": "2026-12-27T17:39:58.198722Z",
+      "timestamp": "2026-12-27T17:50:59.182306Z",
       "event_type": "decision",
       "step": "provider_selection",
       "summary": "Configured provider: mock; deterministic local inference remains available.",

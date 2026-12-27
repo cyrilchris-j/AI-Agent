@@ -220,6 +220,7 @@ SOURCE_RELIABILITY = {
     'application_log': 0.72,
     'cloud_log': 0.78,
     'http_probe': 0.84,
+    'network_preflight': 0.82,
     'pipeline_run': 0.82,
     'pipeline_log': 0.76,
     'schema_snapshot': 0.84,
@@ -695,18 +696,45 @@ def build_diagnosis_payload(
     strength = sum(SOURCE_RELIABILITY.get(e['source_type'], 0.55) for e in supporting_records) / max(1, len(supporting_records))
     live_sources = {e['source_name'] for e in supporting_records if not e['simulated']}
     independent_sources = len(live_sources) if live_sources else (1 if supporting_records else 0)
-    coverage = min(1.0, len(supporting_records) / 3.0)
+    coverage = min(1.0, len(supporting_records) / 5.0)
     corroboration = min(1.0, independent_sources / 3.0)
     consistency = 1.0 - (len(contradictions) / max(1, len(evidence)))
+    artifacts = _extract_artifacts(evidence)
+    probe = _extract_http_probe(evidence)
+    has_pasted_logs = any(e.get('source_name') == 'pasted_logs' for e in evidence)
 
-    confidence = (
-        28
-        if outcome == 'uncertain'
-        else (15 if not evidence else round(100 * (0.35 * strength + 0.25 * coverage + 0.25 * corroboration + 0.15 * consistency)))
-    )
+    if outcome == 'uncertain':
+        confidence = min(35, 22 + 3 * len(evidence))
+    elif not evidence:
+        confidence = 15
+    else:
+        confidence = round(100 * (0.35 * strength + 0.25 * coverage + 0.25 * corroboration + 0.15 * consistency))
+        if outcome == 'incident' and artifacts:
+            confidence += 3
+        if probe:
+            latency = probe.get('latency_ms')
+            status_code = probe.get('status_code')
+            if probe.get('error'):
+                confidence += 2
+            elif isinstance(status_code, int) and status_code >= 500:
+                confidence += 3
+            elif isinstance(status_code, int) and status_code >= 400:
+                confidence -= 2
+            elif isinstance(status_code, int) and status_code < 400 and isinstance(latency, (int, float)):
+                if float(latency) < 450:
+                    confidence += 4
+                elif float(latency) >= 1200:
+                    confidence -= 9
+                elif float(latency) >= 500:
+                    confidence -= 4
+            if has_pasted_logs:
+                confidence += 6
+
     confidence = max(0, confidence - 8 * len(contradictions))
     if evidence and all(e['simulated'] for e in evidence):
         confidence = min(confidence, 70)
+    elif evidence:
+        confidence = max(5, min(95, confidence))
 
     # Sort evidence chronologically to build an evidence-grounded causal chain
     ordered_ev = sorted(
@@ -717,7 +745,6 @@ def build_diagnosis_payload(
     prioritized_errors = [excerpt_text(e) for e in ordered_ev if is_error_record(e) and e.get('source_type') in primary_err_types]
     error_summary_parts = prioritized_errors or [excerpt_text(e) for e in ordered_ev if is_error_record(e)]
 
-    probe = _extract_http_probe(evidence)
     if outcome == 'false_alarm':
         if probe and isinstance(probe.get('status_code'), int) and probe['status_code'] < 400:
             root_cause = (
@@ -748,6 +775,17 @@ def build_diagnosis_payload(
         f'{independent_sources} independent source cluster(s) corroborate the claim.',
         f'Evidence consistency is {consistency:.0%}; {len(contradictions)} contradictory record(s).',
     ]
+    if probe and isinstance(probe.get('latency_ms'), (int, float)):
+        lat = float(probe['latency_ms'])
+        if probe.get('status_code') and probe['status_code'] < 400:
+            if lat < 450:
+                reasons.append(f'Live probe responded rapidly ({lat}ms < 450ms baseline), raising healthy-check confidence (+4).')
+            elif lat >= 1200:
+                reasons.append(f'Live probe latency ({lat}ms >= 1200ms) adds edge uncertainty without internal server logs (-9).')
+            elif lat >= 500:
+                reasons.append(f'Live probe latency ({lat}ms >= 500ms) applies a moderate TTFB adjustment (-4).')
+    if has_pasted_logs:
+        reasons.append('Corroborating application/server logs increased multi-source confidence (+6).')
     if contradictions:
         reasons.append('Applied an 8-point confidence penalty per contradictory observation.')
     if evidence and all(e['simulated'] for e in evidence):

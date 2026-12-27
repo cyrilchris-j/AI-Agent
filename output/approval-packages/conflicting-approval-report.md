@@ -1,16 +1,16 @@
-# TraceRoot AI — Approval Package (inc-674f9eaa)
+# TraceRoot AI — Approval Package (inc-e9d767ef)
 
-- **Generated At:** 2026-12-27T17:39:58.250448Z
+- **Generated At:** 2026-12-27T17:50:59.222364Z
 - **Severity:** MEDIUM | **Outcome:** incident | **Failure Class:** `unknown`
 - **Execution Status:** `NOT_EXECUTED` (Read-only advisor — no changes applied)
 - **Approval Status:** `FURTHER_INVESTIGATION_REQUESTED`
-- **Reviewer:** Cyril Christopher (incident_commander) at 2026-12-27T17:39:58.258033+00:00 — Gather shard-3 worker trace before changing pool settings.
+- **Reviewer:** Cyril Christopher (incident_commander) at 2026-12-27T17:50:59.227193+00:00 — Gather shard-3 worker trace before changing pool settings.
 
 ## 1. Incident Summary & Root Cause Diagnosis
 **Summary:** Worker reports elevated error rate while concurrent synthetic health checks and downstream service report normal status. (component: checkout-worker, outcome: incident)
 
 **Root Cause:** unknown on checkout-worker: Task execution timeout contacting payment-gateway endpoint during shard-3 burst. (Conflicting healthy probe observations require targeted verification.)
-**Confidence:** 53/100 (medium)
+**Confidence:** 43/100 (low)
 
 ### Confidence Justification
 - 3 supporting record(s); mean evidence-strength rating 0.76.

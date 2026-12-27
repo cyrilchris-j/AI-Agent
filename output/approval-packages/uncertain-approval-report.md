@@ -1,6 +1,6 @@
-# TraceRoot AI — Approval Package (inc-d8a875cf)
+# TraceRoot AI — Approval Package (inc-b42ad471)
 
-- **Generated At:** 2026-12-27T17:39:58.234276Z
+- **Generated At:** 2026-12-27T17:50:59.208844Z
 - **Severity:** LOW | **Outcome:** uncertain | **Failure Class:** `unknown`
 - **Execution Status:** `NOT_EXECUTED` (Read-only advisor — no changes applied)
 - **Approval Status:** `PENDING`
@@ -9,7 +9,7 @@
 **Summary:** Single isolated metric sample differs from baseline; adjacent logs, events, and traces are unavailable. (component: unknown-service, outcome: uncertain)
 
 **Root Cause:** Inconclusive anomaly on unknown-service: available telemetry is too sparse to establish a verified root cause without additional logs, traces, or adjacent metric samples.
-**Confidence:** 28/100 (low)
+**Confidence:** 25/100 (low)
 
 ### Confidence Justification
 - 1 supporting record(s); mean evidence-strength rating 0.75.

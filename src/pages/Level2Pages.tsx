@@ -848,7 +848,7 @@ export function CustomBundleRunner({
             Analyze Any Unknown Website or Live Error <span className="badge low">LIVE READ-ONLY</span>
           </h3>
           <div className="card-sub" style={{ marginBottom: 0 }}>
-            Probe any public URL (read-only GET), paste raw logs/stack traces, or upload an unseen JSON bundle for ChatGPT + Groq + deterministic analysis.
+            Probe any public URL (read-only GET), paste raw logs/stack traces, or upload an unseen JSON bundle for Gemini + Groq + deterministic analysis.
           </div>
         </div>
         <div className="row">

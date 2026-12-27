@@ -1,7 +1,7 @@
 {
   "package_version": "2.0.0",
-  "generated_at": "2026-12-27T17:39:58.152715Z",
-  "incident_id": "inc-1f61a2d5",
+  "generated_at": "2026-12-27T17:50:59.137619Z",
+  "incident_id": "inc-799f42bc",
   "incident_summary": "Stream worker replicas terminating repeatedly due to memory limit exhaustion following Helm values change. (component: stream-worker, outcome: incident)",
   "failure_class": "infrastructure_config",
   "severity": "high",
@@ -26,7 +26,7 @@
       "type": "change_history",
       "resource": "stream-worker",
       "summary": "Helm chart release r-204 updated runtime resources shortly before first OOM termination.",
-      "evidence_id": "ev-77d99c15c8"
+      "evidence_id": "ev-93ad190a0f"
     },
     {
       "timestamp": "2026-12-19T11:46:00Z",
@@ -34,7 +34,7 @@
       "type": "configuration_snapshot",
       "resource": "stream-worker",
       "summary": "Memory limit was lowered from 1024Mi to 256Mi in release r-204.",
-      "evidence_id": "ev-6156767820"
+      "evidence_id": "ev-e21ed51771"
     },
     {
       "timestamp": "2026-12-19T11:48:00Z",
@@ -42,7 +42,7 @@
       "type": "service_map",
       "resource": "kafka-events",
       "summary": "stream-worker consumes partitioned events from kafka-events",
-      "evidence_id": "ev-1dc308d48e"
+      "evidence_id": "ev-aea387305f"
     },
     {
       "timestamp": "2026-12-19T11:48:00Z",
@@ -50,7 +50,7 @@
       "type": "configuration_snapshot",
       "resource": "stream-worker",
       "summary": "Worker memory limit reduced to 256Mi compared with 1024Mi in prior revision.",
-      "evidence_id": "ev-aff4300e3f"
+      "evidence_id": "ev-df9494c998"
     },
     {
       "timestamp": "2026-12-19T11:50:00Z",
@@ -58,7 +58,7 @@
       "type": "metric",
       "resource": "stream-worker",
       "summary": "Memory usage hit hard limit 256MiB (historical steady working set 412MiB) triggering OOM kill.",
-      "evidence_id": "ev-8a24a104cc"
+      "evidence_id": "ev-7365e17564"
     },
     {
       "timestamp": "2026-12-19T11:52:00Z",
@@ -66,7 +66,7 @@
       "type": "application_log",
       "resource": "stream-worker",
       "summary": "Worker process terminated with exit code 137 (OOMKilled) after memory pressure warning during window buffer aggregation.",
-      "evidence_id": "ev-a1d17ba642"
+      "evidence_id": "ev-004f32f7a3"
     }
   ],
   "dependency_and_blast_radius": {
@@ -82,7 +82,7 @@
         "label": "kafka-events",
         "affected": false,
         "role": "upstream",
-        "relationship_evidence_id": "ev-1dc308d48e"
+        "relationship_evidence_id": "ev-aea387305f"
       }
     ],
     "edges": [
@@ -90,7 +90,7 @@
         "source": "kafka-events",
         "target": "stream-worker",
         "label": "upstream stream",
-        "evidence_id": "ev-1dc308d48e"
+        "evidence_id": "ev-aea387305f"
       }
     ],
     "upstream": [
@@ -101,12 +101,12 @@
   },
   "evidence": [
     {
-      "evidence_id": "ev-a1d17ba642",
+      "evidence_id": "ev-004f32f7a3",
       "source_name": "logs",
       "source_type": "application_log",
       "resource_ref": "stream-worker",
       "event_timestamp": "2026-12-19T11:52:00Z",
-      "retrieved_at": "2026-12-27T17:39:58.150660Z",
+      "retrieved_at": "2026-12-27T17:50:59.135598Z",
       "excerpt": "Worker process terminated with exit code 137 (OOMKilled) after memory pressure warning during window buffer aggregation.",
       "content_hash": "8a457046d7bf5bd7da8a50ca193a01fe1f630a1482d7c6516681e63ae9564c53",
       "source_reference": null,
@@ -116,12 +116,12 @@
       "stage": "telemetry"
     },
     {
-      "evidence_id": "ev-8a24a104cc",
+      "evidence_id": "ev-7365e17564",
       "source_name": "metrics",
       "source_type": "metric",
       "resource_ref": "stream-worker",
       "event_timestamp": "2026-12-19T11:50:00Z",
-      "retrieved_at": "2026-12-27T17:39:58.150716Z",
+      "retrieved_at": "2026-12-27T17:50:59.135650Z",
       "excerpt": {
         "summary": "Memory usage hit hard limit 256MiB (historical steady working set 412MiB) triggering OOM kill.",
         "name": "container_memory_working_set_mb",
@@ -137,12 +137,12 @@
       "stage": "telemetry"
     },
     {
-      "evidence_id": "ev-77d99c15c8",
+      "evidence_id": "ev-93ad190a0f",
       "source_name": "history",
       "source_type": "change_history",
       "resource_ref": "stream-worker",
       "event_timestamp": "2026-12-19T11:46:00Z",
-      "retrieved_at": "2026-12-27T17:39:58.151353Z",
+      "retrieved_at": "2026-12-27T17:50:59.136276Z",
       "excerpt": "Helm chart release r-204 updated runtime resources shortly before first OOM termination.",
       "content_hash": "0be7bac74b882b9b74e23a94e804f2b1ae95e5d30925b7fe233f99c1bb77f969",
       "source_reference": null,
@@ -152,12 +152,12 @@
       "stage": "artifacts"
     },
     {
-      "evidence_id": "ev-1dc308d48e",
+      "evidence_id": "ev-aea387305f",
       "source_name": "dependency",
       "source_type": "service_map",
       "resource_ref": "kafka-events",
       "event_timestamp": "2026-12-19T11:48:00Z",
-      "retrieved_at": "2026-12-27T17:39:58.151396Z",
+      "retrieved_at": "2026-12-27T17:50:59.136319Z",
       "excerpt": {
         "summary": "stream-worker consumes partitioned events from kafka-events",
         "source": "kafka-events",
@@ -172,12 +172,12 @@
       "stage": "artifacts"
     },
     {
-      "evidence_id": "ev-aff4300e3f",
+      "evidence_id": "ev-df9494c998",
       "source_name": "config",
       "source_type": "configuration_snapshot",
       "resource_ref": "stream-worker",
       "event_timestamp": "2026-12-19T11:48:00Z",
-      "retrieved_at": "2026-12-27T17:39:58.151321Z",
+      "retrieved_at": "2026-12-27T17:50:59.136245Z",
       "excerpt": "Worker memory limit reduced to 256Mi compared with 1024Mi in prior revision.",
       "content_hash": "f12a47bd977e30ca4b6c118d0cfdd007fb4557ce2286ac5a8566edff0fde6195",
       "source_reference": null,
@@ -187,12 +187,12 @@
       "stage": "artifacts"
     },
     {
-      "evidence_id": "ev-6156767820",
+      "evidence_id": "ev-e21ed51771",
       "source_name": "repository_artifact",
       "source_type": "configuration_snapshot",
       "resource_ref": "stream-worker",
       "event_timestamp": "2026-12-19T11:46:00Z",
-      "retrieved_at": "2026-12-27T17:39:58.151482Z",
+      "retrieved_at": "2026-12-27T17:50:59.136406Z",
       "excerpt": {
         "summary": "Memory limit was lowered from 1024Mi to 256Mi in release r-204.",
         "path": "deploy/helm/stream-worker/values.yaml",
@@ -216,11 +216,11 @@
       "failure_domain": "infrastructure_config",
       "status": "supported",
       "supporting_evidence_ids": [
-        "ev-a1d17ba642",
-        "ev-8a24a104cc",
-        "ev-77d99c15c8",
-        "ev-aff4300e3f",
-        "ev-6156767820"
+        "ev-004f32f7a3",
+        "ev-7365e17564",
+        "ev-93ad190a0f",
+        "ev-df9494c998",
+        "ev-e21ed51771"
       ],
       "contradicting_evidence_ids": [],
       "rationale": "Supported by 5 domain-aligned record(s) (domain score 29.2).",
@@ -233,7 +233,7 @@
       "status": "rejected",
       "supporting_evidence_ids": [],
       "contradicting_evidence_ids": [
-        "ev-a1d17ba642"
+        "ev-004f32f7a3"
       ],
       "rationale": "Rejected: 1 corroborated error/anomaly record(s) contradict a transient false alarm.",
       "confidence_impact": "Rejected by error evidence"
@@ -243,7 +243,7 @@
     "Live telemetry (website URL probe or live service logs) was not supplied; only synthetic bundle records were used."
   ],
   "recommended_remediation": {
-    "recommendation_id": "rem-28e470b0",
+    "recommendation_id": "rem-e9fe72ae",
     "action": "Restore memory limit above observed working set in deploy/helm/stream-worker/values.yaml.",
     "affected_files_or_services": [
       "stream-worker",

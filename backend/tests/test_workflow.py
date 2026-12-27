@@ -553,6 +553,33 @@ def test_live_website_probe_ssrf_and_raw_logs(monkeypatch, tmp_path):
     assert 'HTTP 200' in r_200.diagnosis.root_cause
     assert 'No remediation needed' in r_200.remediation.action
     assert r_200.execution_status == 'NOT_EXECUTED'
+    assert r_503.diagnosis.confidence_score > r_404.diagnosis.confidence_score
+    assert len({r_503.diagnosis.confidence_score, r_404.diagnosis.confidence_score, r_200.diagnosis.confidence_score}) >= 2
+
+    from app.safety import _is_restricted_ip
+    assert _is_restricted_ip('64:ff9b::127.0.0.1') is True
+    assert _is_restricted_ip('64:ff9b::d8c6:4fc3') is False
+
+    # 3. Verify MultiLLMProvider invokes multiple providers concurrently rather than blocking sequentially
+    import time
+    from app.providers import MultiLLMProvider, ModelProvider
+
+    class SlowMockLLM(ModelProvider):
+        def __init__(self, name_val: str):
+            super().__init__()
+            self.name = name_val
+            self.model_id = f'{name_val}-fast'
+
+        def analyze_incident(self, signal, evidence, detection, dependencies):
+            time.sleep(0.25)
+            return {'root_cause_explanation': f'{self.name} ok', 'supporting_evidence_ids': []}
+
+    multi = MultiLLMProvider([SlowMockLLM('p1'), SlowMockLLM('p2')])
+    t0 = time.monotonic()
+    res = multi.analyze_incident({'title': 't'}, [], {'outcome': 'incident'}, {})
+    elapsed = time.monotonic() - t0
+    assert len(res['model_perspectives']) == 2
+    assert elapsed < 0.45
 
 
 def test_dynamic_patch_generation_on_modified_unseen_bundles():

@@ -1,14 +1,14 @@
 {
   "package_version": "2.0.0",
-  "generated_at": "2026-12-27T17:39:58.250448Z",
-  "incident_id": "inc-674f9eaa",
+  "generated_at": "2026-12-27T17:50:59.222364Z",
+  "incident_id": "inc-e9d767ef",
   "incident_summary": "Worker reports elevated error rate while concurrent synthetic health checks and downstream service report normal status. (component: checkout-worker, outcome: incident)",
   "failure_class": "unknown",
   "severity": "medium",
   "outcome": "incident",
   "root_cause": "unknown on checkout-worker: Task execution timeout contacting payment-gateway endpoint during shard-3 burst. (Conflicting healthy probe observations require targeted verification.)",
-  "confidence": 53,
-  "confidence_band": "medium",
+  "confidence": 43,
+  "confidence_band": "low",
   "confidence_justification": [
     "3 supporting record(s); mean evidence-strength rating 0.76.",
     "1 independent source cluster(s) corroborate the claim.",
@@ -27,7 +27,7 @@
       "type": "application_log",
       "resource": "checkout-worker",
       "summary": "Task execution timeout contacting payment-gateway endpoint during shard-3 burst.",
-      "evidence_id": "ev-c2e1d7bea5"
+      "evidence_id": "ev-4543fdcecb"
     },
     {
       "timestamp": "2026-12-19T11:52:00Z",
@@ -35,7 +35,7 @@
       "type": "metric",
       "resource": "checkout-worker",
       "summary": "Worker task failure rate increased to 8.2% against 0.4% baseline.",
-      "evidence_id": "ev-c5a5f2c02c"
+      "evidence_id": "ev-cd22b7bd58"
     },
     {
       "timestamp": "2026-12-19T11:54:00Z",
@@ -43,7 +43,7 @@
       "type": "health_check",
       "resource": "payment-gateway",
       "summary": "No degradation observed on payment-gateway; synthetic health checks remained normal and within baseline throughout window.",
-      "evidence_id": "ev-61e0be7b35"
+      "evidence_id": "ev-575ccae3eb"
     },
     {
       "timestamp": "2026-12-19T11:54:00Z",
@@ -51,7 +51,7 @@
       "type": "service_map",
       "resource": "payment-gateway",
       "summary": "checkout-worker calls payment-gateway for settlement",
-      "evidence_id": "ev-baf9105464"
+      "evidence_id": "ev-ec67cc86e8"
     },
     {
       "timestamp": "2026-12-19T11:55:00Z",
@@ -59,7 +59,7 @@
       "type": "health_check",
       "resource": "checkout-worker",
       "summary": "Liveness probe returned to baseline with no downstream error reported on primary pool.",
-      "evidence_id": "ev-a9e1e0377c"
+      "evidence_id": "ev-1dd1e2d49b"
     }
   ],
   "dependency_and_blast_radius": {
@@ -75,7 +75,7 @@
         "label": "payment-gateway",
         "affected": false,
         "role": "upstream",
-        "relationship_evidence_id": "ev-baf9105464"
+        "relationship_evidence_id": "ev-ec67cc86e8"
       }
     ],
     "edges": [
@@ -83,7 +83,7 @@
         "source": "payment-gateway",
         "target": "checkout-worker",
         "label": "upstream dependency",
-        "evidence_id": "ev-baf9105464"
+        "evidence_id": "ev-ec67cc86e8"
       }
     ],
     "upstream": [
@@ -94,12 +94,12 @@
   },
   "evidence": [
     {
-      "evidence_id": "ev-c2e1d7bea5",
+      "evidence_id": "ev-4543fdcecb",
       "source_name": "logs",
       "source_type": "application_log",
       "resource_ref": "checkout-worker",
       "event_timestamp": "2026-12-19T11:50:00Z",
-      "retrieved_at": "2026-12-27T17:39:58.248344Z",
+      "retrieved_at": "2026-12-27T17:50:59.220159Z",
       "excerpt": "Task execution timeout contacting payment-gateway endpoint during shard-3 burst.",
       "content_hash": "d594627909493afa544433dd3efa44130c8374b3b6dd7aa74281ca4f26286d9f",
       "source_reference": null,
@@ -109,12 +109,12 @@
       "stage": "telemetry"
     },
     {
-      "evidence_id": "ev-c5a5f2c02c",
+      "evidence_id": "ev-cd22b7bd58",
       "source_name": "metrics",
       "source_type": "metric",
       "resource_ref": "checkout-worker",
       "event_timestamp": "2026-12-19T11:52:00Z",
-      "retrieved_at": "2026-12-27T17:39:58.248394Z",
+      "retrieved_at": "2026-12-27T17:50:59.220209Z",
       "excerpt": {
         "summary": "Worker task failure rate increased to 8.2% against 0.4% baseline.",
         "name": "worker_error_pct",
@@ -130,12 +130,12 @@
       "stage": "telemetry"
     },
     {
-      "evidence_id": "ev-61e0be7b35",
+      "evidence_id": "ev-575ccae3eb",
       "source_name": "health",
       "source_type": "health_check",
       "resource_ref": "payment-gateway",
       "event_timestamp": "2026-12-19T11:54:00Z",
-      "retrieved_at": "2026-12-27T17:39:58.248433Z",
+      "retrieved_at": "2026-12-27T17:50:59.220249Z",
       "excerpt": "No degradation observed on payment-gateway; synthetic health checks remained normal and within baseline throughout window.",
       "content_hash": "b4c628eca4bec53f110d6364d1684da36a0538af14d7884f23b8b8aab33d99e9",
       "source_reference": null,
@@ -145,12 +145,12 @@
       "stage": "telemetry"
     },
     {
-      "evidence_id": "ev-a9e1e0377c",
+      "evidence_id": "ev-1dd1e2d49b",
       "source_name": "health",
       "source_type": "health_check",
       "resource_ref": "checkout-worker",
       "event_timestamp": "2026-12-19T11:55:00Z",
-      "retrieved_at": "2026-12-27T17:39:58.248462Z",
+      "retrieved_at": "2026-12-27T17:50:59.220279Z",
       "excerpt": "Liveness probe returned to baseline with no downstream error reported on primary pool.",
       "content_hash": "6f53f55c2c05007ec103c93062f206718d32eb844312dcc712178e7e3c340d3a",
       "source_reference": null,
@@ -160,12 +160,12 @@
       "stage": "telemetry"
     },
     {
-      "evidence_id": "ev-baf9105464",
+      "evidence_id": "ev-ec67cc86e8",
       "source_name": "dependency",
       "source_type": "service_map",
       "resource_ref": "payment-gateway",
       "event_timestamp": "2026-12-19T11:54:00Z",
-      "retrieved_at": "2026-12-27T17:39:58.249165Z",
+      "retrieved_at": "2026-12-27T17:50:59.221030Z",
       "excerpt": {
         "summary": "checkout-worker calls payment-gateway for settlement",
         "source": "payment-gateway",
@@ -188,8 +188,8 @@
       "status": "rejected",
       "supporting_evidence_ids": [],
       "contradicting_evidence_ids": [
-        "ev-c2e1d7bea5",
-        "ev-c5a5f2c02c"
+        "ev-4543fdcecb",
+        "ev-cd22b7bd58"
       ],
       "rationale": "Rejected: retrieved logs, metrics, and change artifacts do not implicate this failure domain.",
       "confidence_impact": "Low alignment with retrieved evidence"
@@ -201,8 +201,8 @@
       "status": "rejected",
       "supporting_evidence_ids": [],
       "contradicting_evidence_ids": [
-        "ev-c2e1d7bea5",
-        "ev-c5a5f2c02c"
+        "ev-4543fdcecb",
+        "ev-cd22b7bd58"
       ],
       "rationale": "Rejected: retrieved logs, metrics, and change artifacts do not implicate this failure domain.",
       "confidence_impact": "Low alignment with retrieved evidence"
@@ -213,12 +213,12 @@
       "failure_domain": "unknown",
       "status": "rejected",
       "supporting_evidence_ids": [
-        "ev-61e0be7b35",
-        "ev-a9e1e0377c"
+        "ev-575ccae3eb",
+        "ev-1dd1e2d49b"
       ],
       "contradicting_evidence_ids": [
-        "ev-c2e1d7bea5",
-        "ev-c5a5f2c02c"
+        "ev-4543fdcecb",
+        "ev-cd22b7bd58"
       ],
       "rationale": "Rejected: 2 corroborated error/anomaly record(s) contradict a transient false alarm.",
       "confidence_impact": "Rejected by error evidence"
@@ -230,7 +230,7 @@
     "Repository configuration, code diff, or deployment manifest snapshot for exact patch targeting."
   ],
   "recommended_remediation": {
-    "recommendation_id": "rem-a1bc8848",
+    "recommendation_id": "rem-1c6eb1e1",
     "action": "Investigate observed errors on checkout-worker using read-only service logs and recent change history before applying configuration changes.",
     "affected_files_or_services": [
       "checkout-worker"
@@ -258,7 +258,7 @@
   "risk_assessment": {
     "risk_level": "Medium",
     "probability": "Medium (30\u201350% heuristic estimate \u2014 uncalibrated due to partial or conflicting evidence)",
-    "probability_rationale": "Derived qualitatively from confidence=53/100, 2 contradiction(s), and 2 connected component(s). Not calibrated against historical remediation outcomes.",
+    "probability_rationale": "Derived qualitatively from confidence=43/100, 2 contradiction(s), and 2 connected component(s). Not calibrated against historical remediation outcomes.",
     "operational_impact": [
       "Primary affected service: checkout-worker.",
       "Blast radius scope: 1 upstream dependency(ies).",
@@ -357,7 +357,7 @@
     "status": "FURTHER_INVESTIGATION_REQUESTED",
     "reviewer": "Cyril Christopher",
     "reviewer_role": "incident_commander",
-    "timestamp": "2026-12-27T17:39:58.258033+00:00",
+    "timestamp": "2026-12-27T17:50:59.227193+00:00",
     "comments": "Gather shard-3 worker trace before changing pool settings."
   },
   "approval_history": [
@@ -365,7 +365,7 @@
       "status": "FURTHER_INVESTIGATION_REQUESTED",
       "reviewer": "Cyril Christopher",
       "reviewer_role": "incident_commander",
-      "timestamp": "2026-12-27T17:39:58.258033+00:00",
+      "timestamp": "2026-12-27T17:50:59.227193+00:00",
       "comments": "Gather shard-3 worker trace before changing pool settings.",
       "action": "REQUEST_FURTHER_INVESTIGATION",
       "execution_status": "NOT_EXECUTED",

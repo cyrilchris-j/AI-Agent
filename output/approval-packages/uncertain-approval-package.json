@@ -1,13 +1,13 @@
 {
   "package_version": "2.0.0",
-  "generated_at": "2026-12-27T17:39:58.234276Z",
-  "incident_id": "inc-d8a875cf",
+  "generated_at": "2026-12-27T17:50:59.208844Z",
+  "incident_id": "inc-b42ad471",
   "incident_summary": "Single isolated metric sample differs from baseline; adjacent logs, events, and traces are unavailable. (component: unknown-service, outcome: uncertain)",
   "failure_class": "unknown",
   "severity": "low",
   "outcome": "uncertain",
   "root_cause": "Inconclusive anomaly on unknown-service: available telemetry is too sparse to establish a verified root cause without additional logs, traces, or adjacent metric samples.",
-  "confidence": 28,
+  "confidence": 25,
   "confidence_band": "low",
   "confidence_justification": [
     "1 supporting record(s); mean evidence-strength rating 0.75.",
@@ -26,7 +26,7 @@
       "type": "metric",
       "resource": "unknown-service",
       "summary": "One isolated metric sample differs from baseline; no adjacent samples are available.",
-      "evidence_id": "ev-f1e65ce6d7"
+      "evidence_id": "ev-efb66eaeae"
     }
   ],
   "dependency_and_blast_radius": {
@@ -45,12 +45,12 @@
   },
   "evidence": [
     {
-      "evidence_id": "ev-f1e65ce6d7",
+      "evidence_id": "ev-efb66eaeae",
       "source_name": "metrics",
       "source_type": "metric",
       "resource_ref": "unknown-service",
       "event_timestamp": "2026-12-19T11:56:00Z",
-      "retrieved_at": "2026-12-27T17:39:58.232994Z",
+      "retrieved_at": "2026-12-27T17:50:59.207763Z",
       "excerpt": {
         "summary": "One isolated metric sample differs from baseline; no adjacent samples are available.",
         "name": "cpu_utilization_pct",
@@ -73,7 +73,7 @@
       "failure_domain": "infrastructure_config",
       "status": "unresolved",
       "supporting_evidence_ids": [
-        "ev-f1e65ce6d7"
+        "ev-efb66eaeae"
       ],
       "contradicting_evidence_ids": [],
       "rationale": "Insufficient corroborating evidence to confirm or refute this hypothesis.",
@@ -85,7 +85,7 @@
       "failure_domain": "application_code",
       "status": "unresolved",
       "supporting_evidence_ids": [
-        "ev-f1e65ce6d7"
+        "ev-efb66eaeae"
       ],
       "contradicting_evidence_ids": [],
       "rationale": "Insufficient corroborating evidence to confirm or refute this hypothesis.",
@@ -107,7 +107,7 @@
     "Live telemetry (website URL probe or live service logs) was not supplied; only synthetic bundle records were used."
   ],
   "recommended_remediation": {
-    "recommendation_id": "rem-d01e6fcc",
+    "recommendation_id": "rem-362f265d",
     "action": "Collect read-only diagnostic logs, recent deployment history, and adjacent metric samples for unknown-service before altering configuration.",
     "affected_files_or_services": [
       "unknown-service"

@@ -156,12 +156,13 @@ class UrlProbeAdapter(SourceAdapter):
             ]
 
         import httpx
+        import re
 
         started = time.monotonic()
         try:
             r = httpx.get(
                 url,
-                timeout=8.0,
+                timeout=5.0,
                 follow_redirects=False,
                 headers={'User-Agent': 'TraceRoot-AI-ReadOnly-Probe/2.0', 'Accept': 'text/html,application/json,*/*'},
             )
@@ -172,6 +173,13 @@ class UrlProbeAdapter(SourceAdapter):
                 if k.lower() in ('content-type', 'server', 'location', 'retry-after', 'x-ratelimit-remaining', 'cf-ray', 'cache-control')
             }
             body_preview = r.text[:2500] if r.text else ''
+            title_match = re.search(r'<title[^>]*>(.*?)</title>', body_preview, flags=re.IGNORECASE | re.DOTALL)
+            page_title = re.sub(r'\s+', ' ', title_match.group(1)).strip()[:120] if title_match else None
+            embedded_errors = [
+                sig
+                for sig in ('__next_error__', 'Application error:', 'FUNCTION_INVOCATION_FAILED', 'Internal Server Error', '502 Bad Gateway', 'Database connection failed')
+                if sig.lower() in body_preview.lower()
+            ]
             summary = f'HTTP GET {url} returned status {r.status_code} in {elapsed_ms}ms.'
             out = [
                 make_evidence(
@@ -182,6 +190,7 @@ class UrlProbeAdapter(SourceAdapter):
                         'url': url,
                         'status_code': r.status_code,
                         'latency_ms': elapsed_ms,
+                        'page_title': page_title,
                         'headers': safe_headers,
                         'body_excerpt': body_preview[:800],
                         'summary': summary,
@@ -190,7 +199,17 @@ class UrlProbeAdapter(SourceAdapter):
                     False,
                     url,
                     stage='telemetry',
-                )
+                ),
+                make_evidence(
+                    'DNS & TLS Preflight',
+                    'network_preflight',
+                    host,
+                    f'Public DNS resolution succeeded for {host}; HTTPS={url.startswith("https://")}; server={safe_headers.get("server", "unspecified")}.',
+                    now,
+                    False,
+                    url,
+                    stage='telemetry',
+                ),
             ]
             if r.status_code >= 400:
                 out.append(
@@ -205,10 +224,23 @@ class UrlProbeAdapter(SourceAdapter):
                         stage='telemetry',
                     )
                 )
+            elif embedded_errors:
+                out.append(
+                    make_evidence(
+                        'HTTP Response Body Scanner',
+                        'application_log',
+                        host,
+                        f'HTTP {r.status_code} body contains embedded application error marker(s): {", ".join(embedded_errors)} on {url}.',
+                        now,
+                        False,
+                        url,
+                        stage='telemetry',
+                    )
+                )
             elif elapsed_ms >= 2500:
                 out.append(
                     make_evidence(
-                        self.name,
+                        'HTTP Latency Scanner',
                         'metric',
                         host,
                         {'name': 'http_probe_latency_ms', 'value': elapsed_ms, 'baseline': 500, 'unit': 'ms', 'summary': f'Elevated response latency {elapsed_ms}ms (>500ms baseline) on {url}.'},
@@ -221,10 +253,14 @@ class UrlProbeAdapter(SourceAdapter):
             else:
                 out.append(
                     make_evidence(
-                        self.name,
+                        'HTTP Response Body Scanner',
                         'health_check',
                         host,
-                        f'Live HTTP GET returned {r.status_code} OK in {elapsed_ms}ms; within baseline with no degradation observed.',
+                        (
+                            f'Live HTTP GET returned {r.status_code} OK in {elapsed_ms}ms'
+                            + (f' (title="{page_title}")' if page_title else '')
+                            + '; zero embedded error markers; within baseline.'
+                        ),
                         now,
                         False,
                         url,

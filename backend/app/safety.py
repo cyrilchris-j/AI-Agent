@@ -120,6 +120,9 @@ def validate_readonly_query(query: str) -> str:
 
 def _is_restricted_ip(ip_str: str) -> bool:
     ip = ipaddress.ip_address(ip_str)
+    # Handle DNS64/NAT64 well-known prefix (64:ff9b::/96) by validating the embedded IPv4 target
+    if isinstance(ip, ipaddress.IPv6Address) and int(ip) >> 32 == 0x0064FF9B0000000000000000:
+        ip = ipaddress.IPv4Address(int(ip) & 0xFFFFFFFF)
     return bool(
         ip.is_private
         or ip.is_loopback

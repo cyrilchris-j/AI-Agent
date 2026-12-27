@@ -1,10 +1,10 @@
-# TraceRoot AI — Approval Package (inc-13514e4c)
+# TraceRoot AI — Approval Package (inc-0ef009c1)
 
-- **Generated At:** 2026-12-27T17:39:58.099443Z
+- **Generated At:** 2026-12-27T17:50:59.086926Z
 - **Severity:** HIGH | **Outcome:** incident | **Failure Class:** `sql_transformation`
 - **Execution Status:** `NOT_EXECUTED` (Read-only advisor — no changes applied)
 - **Approval Status:** `APPROVED`
-- **Reviewer:** Cyril Christopher (lead_sre) at 2026-12-27T17:39:58.104698+00:00 — SQL GROUP BY patch verified; ready for manual PR application outside TraceRoot.
+- **Reviewer:** Cyril Christopher (lead_sre) at 2026-12-27T17:50:59.092412+00:00 — SQL GROUP BY patch verified; ready for manual PR application outside TraceRoot.
 
 ## 1. Incident Summary & Root Cause Diagnosis
 **Summary:** Scheduled SQL transformation run failed with grouping compilation error; downstream materialization blocked. (component: daily-transform, outcome: incident)

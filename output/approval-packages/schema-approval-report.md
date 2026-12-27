@@ -1,6 +1,6 @@
-# TraceRoot AI — Approval Package (inc-d8cd9321)
+# TraceRoot AI — Approval Package (inc-800cb02e)
 
-- **Generated At:** 2026-12-27T17:39:58.082843Z
+- **Generated At:** 2026-12-27T17:50:59.070186Z
 - **Severity:** HIGH | **Outcome:** incident | **Failure Class:** `schema_contract`
 - **Execution Status:** `NOT_EXECUTED` (Read-only advisor — no changes applied)
 - **Approval Status:** `PENDING`

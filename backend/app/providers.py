@@ -1,3 +1,4 @@
+from concurrent.futures import ThreadPoolExecutor, wait
 import json
 import os
 from pathlib import Path
@@ -172,10 +173,11 @@ class _OpenAICompatibleProvider(ModelProvider):
                 candidates.append(clean)
 
         try:
-            r = httpx.get(f'{self.base_url}/models', headers=headers, timeout=10.0)
-            if r.status_code == 200:
-                models = r.json().get('data') or []
-                _collect([str(m.get('id', '')) for m in models if isinstance(m, dict) and m.get('id')])
+            if self.name != 'gemini':
+                r = httpx.get(f'{self.base_url}/models', headers=headers, timeout=3.5)
+                if r.status_code == 200:
+                    models = r.json().get('data') or []
+                    _collect([str(m.get('id', '')) for m in models if isinstance(m, dict) and m.get('id')])
         except Exception:
             pass
 
@@ -185,7 +187,7 @@ class _OpenAICompatibleProvider(ModelProvider):
                 r = httpx.get(
                     'https://generativelanguage.googleapis.com/v1beta/models',
                     params={'key': self.api_key},
-                    timeout=10.0,
+                    timeout=3.5,
                 )
                 if r.status_code == 200:
                     models = r.json().get('models') or []
@@ -200,16 +202,16 @@ class _OpenAICompatibleProvider(ModelProvider):
 
         preferred_prefixes = (
             'gemini-flash-latest',
-            'gemini-3',
             'gemini-2.5-flash-lite',
             'gemini-2.0-flash',
-            'gpt-4o-mini',
-            'openai/gpt-oss-120b',
+            'llama-3.1-8b-instant',
             'openai/gpt-oss-20b',
             'llama-3.3',
+            'openai/gpt-oss-120b',
+            'gpt-4o-mini',
             'llama-4',
-            'llama-3.1',
             'qwen',
+            'gemini-3',
         )
         ranked: list[str] = []
         for pref in preferred_prefixes:
@@ -239,17 +241,17 @@ class _OpenAICompatibleProvider(ModelProvider):
             payload['response_format'] = {'type': 'json_object'}
 
         self.model_invocations += 1
-        r = httpx.post(f'{self.base_url}/chat/completions', headers=headers, json=payload, timeout=20.0)
+        r = httpx.post(f'{self.base_url}/chat/completions', headers=headers, json=payload, timeout=7.0)
         if r.status_code == 400 and 'response_format' in payload:
             payload.pop('response_format', None)
-            r = httpx.post(f'{self.base_url}/chat/completions', headers=headers, json=payload, timeout=20.0)
+            r = httpx.post(f'{self.base_url}/chat/completions', headers=headers, json=payload, timeout=7.0)
 
         if r.status_code in (400, 404):
             tried = {self.model_id}
-            for candidate in self._discover_active_models(headers, exclude=tried)[:3]:
+            for candidate in self._discover_active_models(headers, exclude=tried)[:2]:
                 tried.add(candidate)
                 payload['model'] = candidate
-                r = httpx.post(f'{self.base_url}/chat/completions', headers=headers, json=payload, timeout=20.0)
+                r = httpx.post(f'{self.base_url}/chat/completions', headers=headers, json=payload, timeout=7.0)
                 if r.status_code < 400:
                     self.model_id = candidate
                     break
@@ -416,16 +418,39 @@ class MultiLLMProvider(ModelProvider):
         analyses: list[dict[str, Any]] = []
         self.provider_runs = []
         self.provider_errors = []
-        for p in self.providers:
-            try:
-                res = p.analyze_incident(signal, evidence, detection, dependencies)
-                if res:
-                    analyses.append({'provider': p.name, 'model': p.model_id, **res})
+
+        def _invoke(p: ModelProvider) -> dict[str, Any]:
+            return p.analyze_incident(signal, evidence, detection, dependencies)
+
+        with ThreadPoolExecutor(max_workers=max(1, len(self.providers))) as pool:
+            future_map = {pool.submit(_invoke, p): idx for idx, p in enumerate(self.providers)}
+            done, not_done = wait(future_map.keys(), timeout=9.5)
+            ordered_results: list[Optional[dict[str, Any]]] = [None] * len(self.providers)
+            ordered_errors: list[Optional[str]] = [None] * len(self.providers)
+            for fut in done:
+                idx = future_map[fut]
+                p = self.providers[idx]
+                try:
+                    res = fut.result()
+                    if res:
+                        ordered_results[idx] = {'provider': p.name, 'model': p.model_id, **res}
+                except Exception as exc:
+                    ordered_errors[idx] = f'{p.name}: {str(redact(str(exc)))[:180]}'
+            for fut in not_done:
+                idx = future_map[fut]
+                p = self.providers[idx]
+                ordered_errors[idx] = f'{p.name}: timed out after 9.5s; skipped to keep response fast.'
+                fut.cancel()
+
+            for idx, p in enumerate(self.providers):
+                if ordered_results[idx] is not None:
+                    analyses.append(ordered_results[idx])
                     self.provider_runs.append({'provider': p.name, 'model': p.model_id, 'status': 'ok'})
-            except Exception as exc:
-                err = f'{p.name}: {str(redact(str(exc)))[:180]}'
-                self.provider_errors.append(err)
-                self.provider_runs.append({'provider': p.name, 'model': p.model_id, 'status': 'error', 'error': err})
+                elif ordered_errors[idx] is not None:
+                    err = ordered_errors[idx]
+                    self.provider_errors.append(err)
+                    self.provider_runs.append({'provider': p.name, 'model': p.model_id, 'status': 'error', 'error': err})
+
         self._sync_metrics()
         if not analyses:
             return {}

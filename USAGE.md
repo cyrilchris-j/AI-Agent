@@ -25,7 +25,7 @@ Executed locally via `generate_deliverables.py` across all 12 bundles under `inc
 - **Total Model Invocations (Offline Verification Run):** `0` (external keys intentionally unset for reproducible offline package generation)
 - **Prompt / Completion Tokens (Offline Verification Run):** `0` / `0` (`token_count_method: "none"`)
 - **Total Named Read-Only Tool Calls:** `51` (`inspect_logs`, `query_alerts_and_metrics`, `inspect_execution_history`, `inspect_dependencies`, `inspect_configs_and_code`)
-- **Total Investigation Wall Time Across All 12 Scenarios:** `0.047s` (`3–5ms` per bundle locally)
+- **Total Investigation Wall Time Across All 12 Scenarios:** `0.045s` (`2–5ms` per bundle locally)
 - **Remediations Executed:** `0` (`execution_status == "NOT_EXECUTED"` for 12/12 runs; HTTP `403` confirmed on `/execute`)
 
 ### Per-Scenario Breakdown (Observed Artifacts in `output/`)
@@ -41,9 +41,9 @@ Executed locally via `generate_deliverables.py` across all 12 bundles under `inc
 | `api` | `api_dependency` | `incident` | `critical` | 70 | 5 | 0.004s | `PENDING` | `NOT_EXECUTED` |
 | `quality` | `data_quality` | `incident` | `high` | 70 | 4 | 0.004s | `PENDING` | `NOT_EXECUTED` |
 | `code` | `application_code` | `incident` | `high` | 70 | 5 | 0.004s | `PENDING` | `NOT_EXECUTED` |
-| `false_alarm` | `unknown` | `false_alarm` | `low` | 67 | 2 | 0.003s | `REJECTED` | `NOT_EXECUTED` |
-| `uncertain` | `unknown` | `uncertain` | `low` | 28 | 2 | 0.003s | `PENDING` | `NOT_EXECUTED` |
-| `conflicting` | `unknown` | `incident` | `medium` | 53 | 3 | 0.004s | `FURTHER_INVESTIGATION_REQUESTED` | `NOT_EXECUTED` |
+| `false_alarm` | `unknown` | `false_alarm` | `low` | 60 | 2 | 0.002s | `REJECTED` | `NOT_EXECUTED` |
+| `uncertain` | `unknown` | `uncertain` | `low` | 25 | 2 | 0.002s | `PENDING` | `NOT_EXECUTED` |
+| `conflicting` | `unknown` | `incident` | `medium` | 43 | 3 | 0.004s | `FURTHER_INVESTIGATION_REQUESTED` | `NOT_EXECUTED` |
 
 ### Cloud Multi-Provider Telemetry Observed in Production
 

@@ -1,16 +1,16 @@
-# TraceRoot AI — Approval Package (inc-41029a2d)
+# TraceRoot AI — Approval Package (inc-f9e9e914)
 
-- **Generated At:** 2026-12-27T17:39:58.212546Z
+- **Generated At:** 2026-12-27T17:50:59.195198Z
 - **Severity:** LOW | **Outcome:** false_alarm | **Failure Class:** `unknown`
 - **Execution Status:** `NOT_EXECUTED` (Read-only advisor — no changes applied)
 - **Approval Status:** `REJECTED`
-- **Reviewer:** Cyril Christopher (reviewer) at 2026-12-27T17:39:58.216732+00:00 — Keep single-sample warning active during peak launch week.
+- **Reviewer:** Cyril Christopher (reviewer) at 2026-12-27T17:50:59.198639+00:00 — Keep single-sample warning active during peak launch week.
 
 ## 1. Incident Summary & Root Cause Diagnosis
 **Summary:** Single latency threshold crossing followed by immediate return to baseline and healthy probe responses. (component: edge-gateway, outcome: false_alarm)
 
 **Root Cause:** Transient alert / false alarm on edge-gateway; latency or metric sample briefly crossed threshold and returned to baseline while health checks remained normal.
-**Confidence:** 67/100 (medium)
+**Confidence:** 60/100 (medium)
 
 ### Confidence Justification
 - 2 supporting record(s); mean evidence-strength rating 0.77.
