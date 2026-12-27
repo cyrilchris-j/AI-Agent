@@ -433,13 +433,17 @@ def test_multi_llm_gemini_groq_and_db_url_normalization(monkeypatch):
         def json(self):
             return self._data
 
-    def fake_get(url, headers=None, timeout=10.0):
+    def fake_get(url, headers=None, params=None, timeout=10.0):
         if 'api.groq.com/openai/v1/models' in url:
             return FakeResp({'data': [{'id': 'whisper-large-v3'}, {'id': 'openai/gpt-oss-120b'}]})
+        if 'generativelanguage.googleapis.com/v1beta/models' in url:
+            return FakeResp({'models': [{'name': 'models/gemini-2.5-flash', 'supportedGenerationMethods': ['generateContent']}, {'name': 'models/gemini-3.5-flash-lite', 'supportedGenerationMethods': ['generateContent']}]})
         return FakeResp({'data': []})
 
     def fake_post(url, headers=None, json=None, data=None, timeout=20.0):
         if 'generativelanguage.googleapis.com' in url:
+            if (json or {}).get('model') != 'gemini-3.5-flash-lite':
+                return FakeResp({}, status_code=404, text='[{"error":{"code":404,"message":"no longer available"}}]')
             content = '{"root_cause_explanation": "Gemini observed read timeout at 15s.", "supporting_evidence_ids": ["ev-fabricated-ignore"], "recommended_action": "Increase read timeout", "remediation_justification": "Matches timeout log", "risk_notes": "Low config risk", "validation_checks": ["Monitor throughput"]}'
             return FakeResp({'choices': [{'message': {'content': content}}], 'usage': {'prompt_tokens': 110, 'completion_tokens': 25}})
         if 'api.groq.com' in url:
@@ -454,6 +458,7 @@ def test_multi_llm_gemini_groq_and_db_url_normalization(monkeypatch):
     monkeypatch.delenv('OPENAI_API_KEY', raising=False)
     monkeypatch.setenv('LLM_PROVIDER', 'auto')
     monkeypatch.setenv('GEMINI_API_KEY', 'AIzaTestGeminiKey1234567890123456789012345')
+    monkeypatch.setenv('GEMINI_MODEL', 'gemini-2.5-flash')
     monkeypatch.setenv('GROQ_API_KEY', 'gsk_test_groq')
     get_provider.cache_clear()
     try:
@@ -545,4 +550,6 @@ def test_live_website_probe_ssrf_and_raw_logs(monkeypatch, tmp_path):
     )
     assert r_200.data_mode == 'live'
     assert r_200.detection['outcome'] == 'false_alarm'
+    assert 'HTTP 200' in r_200.diagnosis.root_cause
+    assert 'No remediation needed' in r_200.remediation.action
     assert r_200.execution_status == 'NOT_EXECUTED'

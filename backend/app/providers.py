@@ -113,22 +113,72 @@ class _OpenAICompatibleProvider(ModelProvider):
         self.use_json_response_format = use_json_response_format
         self.token_count_method = 'estimated from characters / 4'
 
-    def _discover_active_model(self, headers: dict[str, str]) -> Optional[str]:
+    def _discover_active_models(self, headers: dict[str, str], exclude: set[str]) -> list[str]:
+        skip = (
+            'whisper', 'tts', 'guard', 'safeguard', 'orpheus', 'embed',
+            'dall-e', 'moderation', 'audio', 'realtime', 'transcribe',
+            'imagen', 'veo', 'aqa', 'robotics', 'computer-use',
+        )
+        candidates: list[str] = []
+
+        def _collect(ids: list[str]) -> None:
+            for mid in ids:
+                clean = mid.removeprefix('models/').strip()
+                if not clean or clean in exclude or clean in candidates:
+                    continue
+                if any(tok in clean.lower() for tok in skip):
+                    continue
+                candidates.append(clean)
+
         try:
             r = httpx.get(f'{self.base_url}/models', headers=headers, timeout=10.0)
-            if r.status_code != 200:
-                return None
-            models = r.json().get('data') or []
-            ids = [str(m.get('id', '')).removeprefix('models/') for m in models if isinstance(m, dict) and m.get('id')]
-            skip = ('whisper', 'tts', 'guard', 'safeguard', 'orpheus', 'embed', 'dall-e', 'moderation', 'audio', 'realtime', 'transcribe', 'imagen', 'veo')
-            chat_ids = [mid for mid in ids if not any(tok in mid.lower() for tok in skip)]
-            for preferred in ('gemini-2.5-flash', 'gemini-2.5-pro', 'gemini-2.0-flash', 'gpt-4o-mini', 'openai/gpt-oss-120b', 'openai/gpt-oss-20b', 'llama-3.3', 'llama-4', 'llama-3.1', 'qwen'):
-                for mid in chat_ids:
-                    if preferred in mid.lower():
-                        return mid
-            return chat_ids[0] if chat_ids else None
+            if r.status_code == 200:
+                models = r.json().get('data') or []
+                _collect([str(m.get('id', '')) for m in models if isinstance(m, dict) and m.get('id')])
         except Exception:
-            return None
+            pass
+
+        # Gemini native /v1beta/models fallback lists supportedGenerationMethods reliably
+        if self.name == 'gemini':
+            try:
+                r = httpx.get(
+                    'https://generativelanguage.googleapis.com/v1beta/models',
+                    params={'key': self.api_key},
+                    timeout=10.0,
+                )
+                if r.status_code == 200:
+                    models = r.json().get('models') or []
+                    gen_ids = [
+                        str(m.get('name', ''))
+                        for m in models
+                        if isinstance(m, dict) and 'generateContent' in (m.get('supportedGenerationMethods') or [])
+                    ]
+                    _collect(gen_ids)
+            except Exception:
+                pass
+
+        preferred_prefixes = (
+            'gemini-flash-latest',
+            'gemini-3',
+            'gemini-2.5-flash-lite',
+            'gemini-2.0-flash',
+            'gpt-4o-mini',
+            'openai/gpt-oss-120b',
+            'openai/gpt-oss-20b',
+            'llama-3.3',
+            'llama-4',
+            'llama-3.1',
+            'qwen',
+        )
+        ranked: list[str] = []
+        for pref in preferred_prefixes:
+            for mid in candidates:
+                if pref in mid.lower() and mid not in ranked:
+                    ranked.append(mid)
+        for mid in candidates:
+            if mid not in ranked:
+                ranked.append(mid)
+        return ranked
 
     def _chat(self, system_prompt: str, user_prompt: str, max_tokens: int) -> str:
         headers = {
@@ -149,18 +199,20 @@ class _OpenAICompatibleProvider(ModelProvider):
 
         self.model_invocations += 1
         r = httpx.post(f'{self.base_url}/chat/completions', headers=headers, json=payload, timeout=20.0)
+        if r.status_code == 400 and 'response_format' in payload:
+            payload.pop('response_format', None)
+            r = httpx.post(f'{self.base_url}/chat/completions', headers=headers, json=payload, timeout=20.0)
+
         if r.status_code in (400, 404):
-            discovered = self._discover_active_model(headers) if r.status_code == 404 or 'model' in r.text.lower() else None
-            retried = False
-            if discovered and discovered != self.model_id:
-                self.model_id = discovered
-                payload['model'] = discovered
-                retried = True
-            elif 'response_format' in payload and r.status_code == 400:
-                payload.pop('response_format', None)
-                retried = True
-            if retried:
+            tried = {self.model_id}
+            for candidate in self._discover_active_models(headers, exclude=tried)[:3]:
+                tried.add(candidate)
+                payload['model'] = candidate
                 r = httpx.post(f'{self.base_url}/chat/completions', headers=headers, json=payload, timeout=20.0)
+                if r.status_code < 400:
+                    self.model_id = candidate
+                    break
+
         if r.status_code >= 400:
             detail = r.text[:220] if hasattr(r, 'text') else ''
             raise RuntimeError(f'HTTP {r.status_code} from {self.base_url}: {detail}')
@@ -260,7 +312,7 @@ class GeminiProvider(_OpenAICompatibleProvider):
             name='gemini',
             api_key=api_key,
             base_url=os.getenv('GEMINI_BASE_URL', 'https://generativelanguage.googleapis.com/v1beta/openai'),
-            model_id=os.getenv('GEMINI_MODEL', 'gemini-2.5-flash'),
+            model_id=os.getenv('GEMINI_MODEL', 'gemini-flash-latest'),
             temperature=float(os.getenv('GEMINI_TEMPERATURE', '0')),
             use_json_response_format=True,
         )
@@ -380,7 +432,7 @@ def configured_ai_providers_status() -> list[dict[str, Any]]:
             'name': 'Google Gemini',
             'key': 'gemini',
             'configured': bool((os.getenv('GEMINI_API_KEY') or os.getenv('GOOGLE_API_KEY') or '').strip()),
-            'model': os.getenv('GEMINI_MODEL', 'gemini-2.5-flash'),
+            'model': os.getenv('GEMINI_MODEL', 'gemini-flash-latest'),
         },
         {
             'name': 'Groq',

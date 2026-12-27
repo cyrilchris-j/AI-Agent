@@ -69,7 +69,7 @@ Copy `.env.example` to `.env`. Never commit `.env` or place credentials in front
 | Variable | Purpose | Default |
 |---|---|---|
 | `LLM_PROVIDER` | `auto` (uses configured Gemini/Groq/OpenAI, else deterministic), `multi`, `gemini`, `groq`, `openai`, or `mock` | `auto` |
-| `GEMINI_API_KEY`, `GEMINI_MODEL` | Optional Google Gemini API key and model ID | unset (`gemini-2.5-flash`) |
+| `GEMINI_API_KEY`, `GEMINI_MODEL` | Optional Google Gemini API key and model ID (auto-discovers active model if needed) | unset (`gemini-flash-latest`) |
 | `GROQ_API_KEY`, `GROQ_MODEL` | Optional Groq API key and model ID (auto-discovers active model if needed) | unset (`llama-3.3-70b-versatile`) |
 | `OPENAI_API_KEY`, `OPENAI_MODEL` | Optional OpenAI (ChatGPT) API key and model ID | unset (`gpt-4o-mini`) |
 | `APPROVAL_API_TOKEN` | Optional bearer/header token required for `/approval` & `/reinvestigate` | unset (role check active) |

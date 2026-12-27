@@ -644,11 +644,18 @@ def build_diagnosis_payload(
     prioritized_errors = [excerpt_text(e) for e in ordered_ev if is_error_record(e) and e.get('source_type') in primary_err_types]
     error_summary_parts = prioritized_errors or [excerpt_text(e) for e in ordered_ev if is_error_record(e)]
 
+    probe = _extract_http_probe(evidence)
     if outcome == 'false_alarm':
-        root_cause = (
-            f'Transient alert / false alarm on {comp}; latency or metric sample briefly crossed threshold '
-            'and returned to baseline while health checks remained normal.'
-        )
+        if probe and isinstance(probe.get('status_code'), int) and probe['status_code'] < 400:
+            root_cause = (
+                f'Live read-only check confirmed {comp} is healthy '
+                f'(HTTP {probe["status_code"]} in {probe.get("latency_ms")}ms); no outage or degradation observed.'
+            )
+        else:
+            root_cause = (
+                f'Transient alert / false alarm on {comp}; latency or metric sample briefly crossed threshold '
+                'and returned to baseline while health checks remained normal.'
+            )
     elif outcome == 'uncertain':
         root_cause = (
             f'Inconclusive anomaly on {comp}: available telemetry is too sparse to establish a verified root cause '
@@ -761,6 +768,29 @@ def build_remediation_recommendation(
     )
 
     if outcome == 'false_alarm':
+        if probe and isinstance(probe.get('status_code'), int) and probe['status_code'] < 400:
+            return RemediationRecommendation(
+                recommendation_id='rem-' + uuid4().hex[:8],
+                action=f'No remediation needed; {comp} responded HTTP {probe["status_code"]} OK in {probe.get("latency_ms")}ms.',
+                affected_files_or_services=affected_targets,
+                current_observed_state=current_state,
+                proposed_state=f'{comp} continues serving HTTP {probe["status_code"]} within baseline latency.',
+                proposed_changes=[
+                    ProposedChange(
+                        target=str(probe.get('url') or comp),
+                        change_type='no_change_verified_healthy',
+                        current_state=f'HTTP {probe["status_code"]} OK ({probe.get("latency_ms")}ms)',
+                        proposed_state='No code or infrastructure change required.',
+                        patch_preview=None,
+                    )
+                ],
+                proposed_patch=None,
+                justification=f'Live read-only HTTP probe returned {probe["status_code"]} OK in {probe.get("latency_ms")}ms with no errors observed.',
+                minimal_remediation_rationale='No issue was detected during the live check; avoiding unnecessary changes prevents risk.',
+                alternative_options=[
+                    'Paste raw server or browser console logs if a client-side or backend-only issue is suspected.',
+                ],
+            )
         return RemediationRecommendation(
             recommendation_id='rem-' + uuid4().hex[:8],
             action=f'No code or infrastructure change recommended; review alert threshold hysteresis on {comp}.',
@@ -1062,9 +1092,14 @@ def build_remediation_recommendation(
 
     if domain == 'infrastructure_config' and ('256mi' in evidence_blob or 'oomkilled' in evidence_blob or 'memory limit' in evidence_blob):
         patch = _unified_diff(target_path or 'values.yaml', current_snippet, previous_snippet)
+        action_msg = (
+            f'Restore memory limit above observed working set in {target_path or comp}.'
+            if (previous_snippet or '256mi' in evidence_blob or 'reduced' in evidence_blob)
+            else f'Inspect container memory limits and OOMKilled pressure in {target_path or comp}.'
+        )
         return RemediationRecommendation(
             recommendation_id='rem-' + uuid4().hex[:8],
-            action=f'Restore memory limit above observed working set in {target_path or comp}.',
+            action=action_msg,
             affected_files_or_services=affected_targets,
             current_observed_state=current_state,
             proposed_state=previous_snippet or 'Memory requests/limits sized above steady-state working set.',
