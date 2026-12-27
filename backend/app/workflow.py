@@ -62,6 +62,7 @@ class State(TypedDict, total=False):
     calls: int
     loops: int
     started_monotonic: float
+    planned_tools: list
     detection: dict
     diagnosis: dict
     dependencies: dict
@@ -125,6 +126,7 @@ def ingest(s: State) -> State:
     s['loops'] = 0
     s['errors'] = []
     s['current_confidence'] = 0
+    s['planned_tools'] = []
     s['started_monotonic'] = time.monotonic()
     s['deduplication'] = deduplicate_alerts(s['signal'], s['bundle'])
     dedup = s['deduplication']
@@ -190,16 +192,50 @@ def hypotheses_node(s: State) -> State:
     return s
 
 
+READ_ONLY_TOOL_GROUPS: dict[str, set[str]] = {
+    'inspect_logs': {'application_log', 'cloud_log', 'pipeline_log', 'query_log', 'log', 'event'},
+    'query_alerts_and_metrics': {'metric', 'pipeline_run', 'quality_report', 'source_snapshot', 'health', 'health_check'},
+    'inspect_execution_history': {'execution_history', 'git_history', 'change_history'},
+    'inspect_dependencies': {'service_map', 'service_dependency'},
+    'inspect_configs_and_code': {'configuration_snapshot', 'schema_snapshot', 'sql_artifact', 'code_snippet'},
+}
+
+TOOL_OPERATIONS: dict[str, str] = {
+    'inspect_logs': 'read_telemetry_logs',
+    'query_alerts_and_metrics': 'read_metrics_and_runs',
+    'inspect_execution_history': 'read_execution_and_change_history',
+    'inspect_dependencies': 'read_dependency_topology',
+    'inspect_configs_and_code': 'read_config_and_code_artifacts',
+    'probe_live_endpoint': 'read_http_get_probe',
+}
+
+
 def plan(s: State) -> State:
+    stage0_types = {
+        item.get('type', 'log')
+        for item in s['scenario'].get('evidence', [])
+        if item.get('stage', 'telemetry') == 'telemetry'
+    }
+    planned = ['inspect_logs', 'query_alerts_and_metrics']
+    if stage0_types & READ_ONLY_TOOL_GROUPS['inspect_execution_history']:
+        planned.append('inspect_execution_history')
+    if stage0_types & READ_ONLY_TOOL_GROUPS['inspect_dependencies']:
+        planned.append('inspect_dependencies')
+    if s['scenario'].get('target_url'):
+        planned.append('probe_live_endpoint')
+    s['planned_tools'] = planned
+
+    open_hyps = [h['hypothesis_id'] for h in s.get('hypotheses', []) if h.get('status') in ('open', 'unresolved', None)]
     _trace(
         s,
         'decision',
         'plan_investigation',
-        'Planned bounded read-only retrieval across telemetry and repository/config artifact sources.',
+        f'Planned bounded read-only Pass 1 tools ({", ".join(planned)}) for open hypotheses {", ".join(open_hyps) or "initial triage"}.',
         tool_or_source='investigation_planner',
-        operation='select_readonly_sources',
+        operation='select_readonly_tools',
         metadata={
-            'planned_sources': ['Local incident bundle', 'Live Website Probe'],
+            'planned_tools': planned,
+            'open_hypotheses': open_hyps,
             'budget': {
                 'max_calls': MAX_TOOL_CALLS,
                 'max_loops': MAX_INVESTIGATION_LOOPS,
@@ -215,9 +251,10 @@ def collect(s: State) -> State:
     stage = 'telemetry' if loop_num == 0 else 'artifacts'
     adapters = configured_adapters(s['scenario'])
     seen_hashes = {e.get('content_hash') for e in s['evidence'] if e.get('content_hash')}
+    planned_tools = s.get('planned_tools') or ['inspect_logs', 'query_alerts_and_metrics']
+    signal_obj = Signal.model_validate(s['signal'])
 
     for adapter in adapters:
-        # External adapters only queried on first pass to conserve API budgets
         if loop_num > 0 and adapter.source_type != 'bundle':
             continue
         if s['calls'] >= MAX_TOOL_CALLS:
@@ -227,38 +264,46 @@ def collect(s: State) -> State:
             _trace(s, 'budget_exhausted', 'collect_evidence', 'Investigation wall-clock budget exhausted; halting retrieval.')
             break
         if not adapter.available():
-            if loop_num == 0 and adapter.source_type != 'bundle':
+            continue
+
+        if adapter.source_type != 'bundle':
+            try:
+                s['calls'] += 1
+                found = adapter.retrieve(signal_obj, stage=stage)
+                ids: list[str] = []
+                for e in found:
+                    item = e.model_dump(mode='json')
+                    if item.get('content_hash') in seen_hashes:
+                        continue
+                    seen_hashes.add(item.get('content_hash'))
+                    s['evidence'].append(item)
+                    ids.append(item['evidence_id'])
                 _trace(
                     s,
-                    'source_unavailable',
+                    'tool_call',
                     'collect_evidence',
-                    f'{adapter.name} unavailable; required configuration/credentials not present.',
-                    tool_or_source=adapter.name,
-                    operation=f'read_{stage}',
-                    metadata={'source': adapter.name},
+                    f'Tool probe_live_endpoint ({adapter.name}) returned {len(ids)} read-only record(s).',
+                    ids,
+                    tool_or_source='probe_live_endpoint',
+                    operation=TOOL_OPERATIONS['probe_live_endpoint'],
+                    metadata={'adapter': adapter.name, 'tool': 'probe_live_endpoint', 'operation': 'read', 'stage': stage, 'simulated': adapter.simulated},
+                )
+            except Exception as exc:
+                safe_error = str(redact(str(exc)))[:240]
+                s['errors'].append(f'{adapter.name}: {safe_error}')
+                _trace(
+                    s,
+                    'source_error',
+                    'collect_evidence',
+                    f'Tool probe_live_endpoint ({adapter.name}) failed: {safe_error}',
+                    tool_or_source='probe_live_endpoint',
+                    operation=TOOL_OPERATIONS['probe_live_endpoint'],
+                    metadata={'adapter': adapter.name, 'tool': 'probe_live_endpoint'},
                 )
             continue
+
         try:
-            s['calls'] += 1
-            found = adapter.retrieve(Signal.model_validate(s['signal']), stage=stage)
-            ids: list[str] = []
-            for e in found:
-                item = e.model_dump(mode='json')
-                if item.get('content_hash') in seen_hashes:
-                    continue
-                seen_hashes.add(item.get('content_hash'))
-                s['evidence'].append(item)
-                ids.append(item['evidence_id'])
-            _trace(
-                s,
-                'tool_call',
-                'collect_evidence',
-                f'{adapter.name} read-only ({stage}) retrieval returned {len(ids)} evidence record(s).',
-                ids,
-                tool_or_source=adapter.name,
-                operation=f'read_{stage}',
-                metadata={'source': adapter.name, 'operation': 'read', 'stage': stage, 'simulated': adapter.simulated},
-            )
+            stage_items = [e.model_dump(mode='json') for e in adapter.retrieve(signal_obj, stage=stage)]
         except Exception as exc:
             safe_error = str(redact(str(exc)))[:240]
             s['errors'].append(f'{adapter.name}: {safe_error}')
@@ -271,6 +316,44 @@ def collect(s: State) -> State:
                 operation=f'read_{stage}',
                 metadata={'source': adapter.name},
             )
+            continue
+
+        bundle_tools = [t for t in planned_tools if t in READ_ONLY_TOOL_GROUPS]
+        known_grouped: set[str] = set().union(*(READ_ONLY_TOOL_GROUPS[t] for t in bundle_tools)) if bundle_tools else set()
+        for tool_idx, tool_name in enumerate(bundle_tools):
+            if s['calls'] >= MAX_TOOL_CALLS:
+                _trace(s, 'budget_exhausted', 'collect_evidence', 'Tool call budget reached; halting additional queries.')
+                break
+            if time.monotonic() - s['started_monotonic'] >= MAX_INVESTIGATION_SECONDS:
+                _trace(s, 'budget_exhausted', 'collect_evidence', 'Investigation wall-clock budget exhausted; halting retrieval.')
+                break
+            allowed_types = READ_ONLY_TOOL_GROUPS[tool_name]
+            matched: list[dict[str, Any]] = []
+            for item in stage_items:
+                if item.get('content_hash') in seen_hashes:
+                    continue
+                stype = item.get('source_type', '')
+                if stype in allowed_types or (tool_idx == len(bundle_tools) - 1 and stype not in known_grouped):
+                    matched.append(item)
+            if not matched and len(s['evidence']) > 0:
+                continue
+            s['calls'] += 1
+            ids = []
+            for item in matched:
+                seen_hashes.add(item.get('content_hash'))
+                s['evidence'].append(item)
+                ids.append(item['evidence_id'])
+            _trace(
+                s,
+                'tool_call',
+                'collect_evidence',
+                f'Tool {tool_name} ({stage}) returned {len(ids)} read-only record(s).',
+                ids,
+                tool_or_source=tool_name,
+                operation=TOOL_OPERATIONS.get(tool_name, f'read_{stage}'),
+                metadata={'adapter': adapter.name, 'tool': tool_name, 'operation': 'read', 'stage': stage, 'simulated': adapter.simulated},
+            )
+
     if not s['evidence']:
         _trace(
             s,
@@ -384,23 +467,40 @@ def impact(s: State) -> State:
     return s
 
 
+def _next_adaptive_tools(s: State) -> list[str]:
+    artifact_types = {
+        item.get('type', '')
+        for item in s['scenario'].get('evidence', [])
+        if item.get('stage') == 'artifacts'
+    }
+    retrieved_artifacts = any(e.get('stage') == 'artifacts' for e in s['evidence'])
+    if retrieved_artifacts or not artifact_types:
+        return []
+    next_tools: list[str] = []
+    for tool_name in ('inspect_execution_history', 'inspect_dependencies', 'inspect_configs_and_code'):
+        if artifact_types & READ_ONLY_TOOL_GROUPS[tool_name]:
+            next_tools.append(tool_name)
+    if not next_tools:
+        next_tools.append('inspect_configs_and_code')
+    return next_tools
+
+
 def evaluate(s: State) -> State:
     s['loops'] = s.get('loops', 0) + 1
-    has_artifact_stage = any(
-        item.get('stage') == 'artifacts' for item in s['scenario'].get('evidence', [])
-    )
-    retrieved_artifacts = any(e.get('stage') == 'artifacts' for e in s['evidence'])
+    next_tools = _next_adaptive_tools(s)
     will_loop = (
         s['loops'] < MAX_INVESTIGATION_LOOPS
         and s['calls'] < MAX_TOOL_CALLS
         and time.monotonic() - s['started_monotonic'] < MAX_INVESTIGATION_SECONDS
-        and (not s['evidence'] or (has_artifact_stage and not retrieved_artifacts))
+        and (not s['evidence'] or bool(next_tools))
     )
-    reason = (
-        'Triggering targeted read-only artifact/code/config retrieval pass.'
-        if will_loop
-        else 'Sufficient evidence evaluated or investigation budget reached; proceeding to root-cause diagnosis.'
-    )
+    if will_loop and next_tools:
+        s['planned_tools'] = next_tools
+        reason = f'Hypotheses require deeper artifact verification; queuing adaptive tools: {", ".join(next_tools)}.'
+    elif will_loop:
+        reason = 'Zero evidence retrieved so far; retrying bounded telemetry verification.'
+    else:
+        reason = 'Sufficient evidence evaluated or investigation budget reached; proceeding to root-cause diagnosis.'
     _trace(
         s,
         'decision',
@@ -409,21 +509,23 @@ def evaluate(s: State) -> State:
         tool_or_source='hypothesis_evaluator',
         operation='evaluate_and_route',
         hypotheses_updated=[f"{h['hypothesis_id']}:{h['status']}" for h in s['hypotheses']],
-        metadata={'loops': s['loops'], 'tool_calls': s['calls'], 'elapsed_seconds': round(time.monotonic() - s['started_monotonic'], 3)},
+        metadata={
+            'loops': s['loops'],
+            'tool_calls': s['calls'],
+            'next_tools': next_tools,
+            'elapsed_seconds': round(time.monotonic() - s['started_monotonic'], 3),
+        },
     )
     return s
 
 
 def router(s: State) -> str:
-    has_artifact_stage = any(
-        item.get('stage') == 'artifacts' for item in s['scenario'].get('evidence', [])
-    )
-    retrieved_artifacts = any(e.get('stage') == 'artifacts' for e in s['evidence'])
+    next_tools = _next_adaptive_tools(s)
     if (
         s.get('loops', 0) < MAX_INVESTIGATION_LOOPS
         and s.get('calls', 0) < MAX_TOOL_CALLS
         and time.monotonic() - s.get('started_monotonic', 0) < MAX_INVESTIGATION_SECONDS
-        and (not s.get('evidence') or (has_artifact_stage and not retrieved_artifacts))
+        and (not s.get('evidence') or bool(next_tools))
     ):
         return 'collect_evidence'
     return 'diagnose_root_cause'
@@ -830,6 +932,9 @@ def run_investigation(
         usage={
             'provider': provider.name,
             'model': getattr(provider, 'model_id', 'deterministic-local-v2'),
+            'temperature': getattr(provider, 'temperature', 0.0),
+            'seed': getattr(provider, 'seed', None),
+            'prompt_versions': getattr(provider, 'prompt_versions', {}),
             'model_invocations': getattr(provider, 'model_invocations', 0),
             'prompt_tokens': getattr(provider, 'prompt_tokens_estimate', 0),
             'completion_tokens': getattr(provider, 'completion_tokens_estimate', 0),

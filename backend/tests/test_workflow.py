@@ -553,3 +553,150 @@ def test_live_website_probe_ssrf_and_raw_logs(monkeypatch, tmp_path):
     assert 'HTTP 200' in r_200.diagnosis.root_cause
     assert 'No remediation needed' in r_200.remediation.action
     assert r_200.execution_status == 'NOT_EXECUTED'
+
+
+def test_dynamic_patch_generation_on_modified_unseen_bundles():
+    schema_bundle = {
+        'title': 'Partner stream schema incompatibility',
+        'component': 'partner-ingestor',
+        'observed_at': '2026-12-27T10:00:00Z',
+        'metrics': [{'name': 'dlq_rate', 'resource': 'partner-ingestor', 'value': 100, 'baseline': 0, 'timestamp': '2026-12-27T09:59:00Z', 'summary': '100% routed to DLQ due to schema type mismatch.'}],
+        'logs': [{'source': 'pipeline', 'type': 'pipeline_log', 'resource': 'partner-ingestor', 'timestamp': '2026-12-27T09:58:00Z', 'excerpt': 'Schema compatibility check failed: tenant_key expects uuid but received string.'}],
+        'artifacts': [{
+            'artifact_type': 'schema_snapshot',
+            'path': 'contracts/partner_v4.json',
+            'resource': 'partner-ingestor',
+            'timestamp': '2026-12-27T09:55:00Z',
+            'summary': 'Contract expects tenant_key: uuid; payload sends string.',
+            'current_snippet': '{"tenant_key": "string", "country": "string"}',
+            'previous_snippet': '{"tenant_key": "uuid"}',
+        }],
+    }
+    r_schema = run_investigation({'title': 'Unseen schema'}, bundle=schema_bundle)
+    assert r_schema.detection['classification'] == 'schema_contract'
+    assert 'tenant_key' in (r_schema.remediation.proposed_patch or '')
+    assert 'uuid|string_coercible' in (r_schema.remediation.proposed_patch or '')
+
+    sql_bundle = {
+        'title': 'Ledger transform failed on GROUP BY',
+        'component': 'ledger-job',
+        'observed_at': '2026-12-27T10:05:00Z',
+        'metrics': [{'name': 'job_status', 'resource': 'ledger-job', 'value': 0, 'baseline': 1, 'timestamp': '2026-12-27T10:04:00Z', 'summary': 'SQL transform fell to 0.'}],
+        'logs': [{'source': 'query', 'type': 'query_log', 'resource': 'ledger-job', 'timestamp': '2026-12-27T10:03:00Z', 'excerpt': 'SQL compilation error: l.account_tier not grouped or aggregated in GROUP BY.'}],
+        'artifacts': [{
+            'artifact_type': 'sql_artifact',
+            'path': 'sql/ledger_daily.sql',
+            'resource': 'ledger-job',
+            'timestamp': '2026-12-27T10:00:00Z',
+            'summary': 'Added l.account_tier to SELECT.',
+            'current_snippet': 'SELECT dt, l.account_tier, SUM(amount) FROM ledger l GROUP BY dt;',
+        }],
+    }
+    r_sql = run_investigation({'title': 'Unseen SQL patch'}, bundle=sql_bundle)
+    assert r_sql.detection['classification'] == 'sql_transformation'
+    assert 'GROUP BY dt, l.account_tier;' in (r_sql.remediation.proposed_patch or '')
+
+    pipe_bundle = {
+        'title': 'Extract timeout in warehouse loader',
+        'component': 'warehouse-loader',
+        'observed_at': '2026-12-27T10:10:00Z',
+        'metrics': [{'name': 'rows_ingested', 'resource': 'warehouse-loader', 'value': 0, 'baseline': 5000, 'timestamp': '2026-12-27T10:09:00Z', 'summary': 'Pipeline throughput fell to 0.'}],
+        'logs': [{'source': 'pipeline', 'type': 'pipeline_run', 'resource': 'warehouse-loader', 'timestamp': '2026-12-27T10:08:00Z', 'excerpt': 'Extract stage aborted on read timeout; retry count exhausted.'}],
+        'artifacts': [{
+            'artifact_type': 'configuration_snapshot',
+            'path': 'pipelines/loader.yaml',
+            'resource': 'warehouse-loader',
+            'timestamp': '2026-12-27T10:02:00Z',
+            'summary': 'Extract read timeout too low without backoff.',
+            'current_snippet': 'read_timeout_seconds: 8\nbackoff_strategy: none',
+        }],
+    }
+    r_pipe = run_investigation({'title': 'Unseen pipeline patch'}, bundle=pipe_bundle)
+    assert r_pipe.detection['classification'] == 'data_pipeline'
+    assert 'read_timeout_seconds: 30' in (r_pipe.remediation.proposed_patch or '')
+    assert 'exponential_jitter' in (r_pipe.remediation.proposed_patch or '')
+
+
+def test_alert_correlation_distinguishes_duplicates_correlated_and_independent():
+    from app.investigator import deduplicate_alerts
+
+    correlated = deduplicate_alerts(
+        {'component': 'etl-worker'},
+        {
+            'dependencies': [{'source': 'source-db', 'target': 'etl-worker'}],
+            'alerts': [
+                {'component': 'etl-worker', 'name': 'queue_depth', 'fingerprint': 'etl:q'},
+                {'component': 'source-db', 'name': 'latency_high', 'fingerprint': 'db:lat'},
+            ],
+        },
+    )
+    assert correlated['correlation_classification'] == 'correlated_multi_symptom'
+    assert correlated['unique_alerts'] == 2
+
+    independent = deduplicate_alerts(
+        {'component': 'billing-api'},
+        {
+            'dependencies': [],
+            'alerts': [
+                {'component': 'billing-api', 'name': 'http_500', 'fingerprint': 'b:500'},
+                {'component': 'search-indexer', 'name': 'oom', 'fingerprint': 's:oom'},
+            ],
+        },
+    )
+    assert independent['correlation_classification'] == 'independent_failures_detected'
+    assert len(independent['correlated_groups']) == 2
+
+
+def test_adaptive_named_tools_and_prompt_metadata():
+    from app.providers import _load_prompt_template, _DEFAULT_HYPOTHESIS_PROMPT, _DEFAULT_ANALYSIS_PROMPT
+
+    _, hyp_ver = _load_prompt_template('hypothesis_v2.txt', _DEFAULT_HYPOTHESIS_PROMPT)
+    _, ana_ver = _load_prompt_template('error_analysis_v2.txt', _DEFAULT_ANALYSIS_PROMPT)
+    assert hyp_ver == 'hypothesis_v2.txt'
+    assert ana_ver == 'error_analysis_v2.txt'
+
+    r = run_investigation({'component': 'orders-ingest', 'description': 'Pipeline stopped'}, 'pipeline')
+    tools_used = {t.tool_or_source for t in r.trace if t.event_type == 'tool_call'}
+    assert {'inspect_logs', 'query_alerts_and_metrics', 'inspect_dependencies', 'inspect_configs_and_code'} <= tools_used
+
+
+def test_cli_evaluates_unseen_bundle_and_exports_artifacts(tmp_path):
+    import subprocess
+
+    bundle_file = tmp_path / 'unseen_api.json'
+    out_dir = tmp_path / 'exports'
+    bundle_file.write_text(
+        json.dumps({
+            'title': 'Partner gateway rate limit storm',
+            'component': 'partner-gateway',
+            'environment': 'production',
+            'observed_at': '2026-12-27T11:00:00Z',
+            'metrics': [{'name': 'http_429_rate', 'resource': 'partner-gateway', 'value': 95, 'baseline': 1, 'timestamp': '2026-12-27T10:59:00Z', 'summary': 'HTTP 429 rate-limit responses surged.'}],
+            'logs': [{'source': 'app', 'type': 'application_log', 'resource': 'partner-gateway', 'timestamp': '2026-12-27T10:58:00Z', 'excerpt': 'Upstream returned HTTP 429; Retry-After header ignored.'}],
+            'artifacts': [{
+                'artifact_type': 'configuration_snapshot',
+                'path': 'services/gateway/client.yaml',
+                'resource': 'partner-gateway',
+                'timestamp': '2026-12-27T10:50:00Z',
+                'summary': 'Aggressive retry configuration.',
+                'current_snippet': 'max_retries: 15\nbackoff_ms: 50\nrespect_retry_after: false',
+            }],
+        }),
+        encoding='utf-8',
+    )
+    proc = subprocess.run(
+        ['python3', '-m', 'app.cli', '--bundle', str(bundle_file), '--out', str(out_dir)],
+        env={'PATH': '/usr/bin:/bin:/usr/local/bin', 'PYTHONPATH': 'backend'},
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    summary = json.loads(proc.stdout)
+    assert summary['failure_class'] == 'api_dependency'
+    assert summary['execution_status'] == 'NOT_EXECUTED'
+    inc_id = summary['incident_id']
+    pkg_json = json.loads((out_dir / f'{inc_id}-approval-package.json').read_text(encoding='utf-8'))
+    validate_approval_package_schema(pkg_json)
+    assert 'max_retries: 3' in (pkg_json['recommended_remediation']['proposed_patch'] or '')
+    assert (out_dir / f'{inc_id}-approval-package.md').exists()
+    assert (out_dir / f'{inc_id}-trace.json').exists()

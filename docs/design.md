@@ -1,54 +1,66 @@
 # TraceRoot AI — Level 2 Technical Design Document
 
-## 1. System Overview & Architectural Principles
+*(Maximum 4-page concise architecture & governance specification for SHAASTRA 2027 Self-Healing Platform Hackathon)*
 
-TraceRoot AI is a read-only incident intelligence and remediation advisory platform covering the complete Level 2 lifecycle: **Observe → Detect → Investigate → Diagnose → Recommend → Assess Risk → Generate Approval Package → Human Approval Gate**. The design enforces three core invariants: (1) **Zero autonomous execution** — the platform contains no execution engine, shell runner, SQL mutator, or deployment tool; (2) **Strict separation of failure generation and investigation** — synthetic bundles in `incident-bundles/` contain raw telemetry only (alerts, metrics, logs, events, dependencies, code/config artifacts) with zero answer keys or expected classifications; and (3) **Evidence-grounded traceability** — every claim references retrieved `evidence_id` values validated within the current run.
+## 1. System Overview & Library Attribution
 
-```mermaid
-flowchart TB
-  UI[React 19 + TypeScript Dashboard] --> API[FastAPI API + Role/Token Authz]
-  API --> DB[(SQLAlchemy Store: Incidents + Audit Log)]
-  API --> GRAPH[LangGraph 13-Node State Graph]
-  GRAPH --> INGEST[1. Ingest, Deduplicate, Redact & Strip Labels]
-  INGEST --> DETECT[2. Initial Triage & Hypothesis Opening]
-  DETECT --> RETRIEVE[3. Bounded Read-Only Loop: Telemetry -> Artifacts]
-  RETRIEVE --> CORRELATE[4. Domain Scoring, Dependency Graph & Hypothesis Eval]
-  CORRELATE --> DIAG[5. Root-Cause Diagnosis & Calibrated Confidence]
-  DIAG --> PLAN[6. Remediation, Risk/Impact, Validation & Rollback]
-  PLAN --> PKG[7. JSON / MD / HTML Approval Package]
-  PKG --> GATE[8. Human Approval Gate: NOT_EXECUTED]
-```
+**TraceRoot AI** is an autonomous, strictly read-only **Incident Intelligence and Safe Remediation Recommendation Platform** converting abnormal operational signals into evidence-grounded root-cause diagnoses, risk/validation/rollback assessments, and schema-validated human approval packages. Its design enforces one non-negotiable invariant: **TraceRoot AI is an advisor, never an operator** — `execution_status` remains permanently locked to `"NOT_EXECUTED"`.
 
-## 2. Stack & Data Persistence
+**Architecture & Stack Attribution:**
+- **Original Hackathon Contributions:** 13-node LangGraph investigation orchestrator, named adaptive read-only tool dispatcher, dependency blast-radius mapper, alert deduplication/correlation engine, generic zero-hardcoding patch/SQL/schema diff engine, SSRF-protected live website probe adapter, Pydantic/JSON-Schema security guardrails, 12 synthetic telemetry bundles, CLI evaluation runner, and 10-page React operational console.
+- **Open-Source Infrastructure Libraries:** FastAPI (`0.115.12`), LangGraph (`0.4.3`), Pydantic (`2.11.4`), SQLAlchemy (`2.0.41`), HTTPX (`0.28.1`), React/TypeScript/Vite, and optional REST inference via Google Gemini, Groq, and OpenAI (with full local offline deterministic fallback).
 
-- **Frontend:** React 19, Vite, TypeScript, Tailwind CSS, Recharts (activity & domain charts), and React Flow (upstream/affected/downstream blast-radius graph).
-- **Backend:** Python with FastAPI, Pydantic v2 (`ApprovalPackage`, `IncidentBundle`, `RemediationRecommendation`, `RiskAssessment`), and a compiled LangGraph `StateGraph`.
-- **Persistence:** SQLAlchemy manages two tables (`incidents` and append-only `audit_logs`) using SQLite locally (`traceroot.db`) or PostgreSQL 16 via Docker Compose, with automatic schema migration for existing Level 1 databases.
+## 2. Agentic Workflow & Orchestration
 
-## 3. Autonomous Investigation & Planning Pipeline
+Every investigation executes a typed **LangGraph state machine** (`backend/app/workflow.py`) strictly decoupled from expected answers:
 
-1. **Ingest & Deduplication (`ingest_signal`):** Validates `Signal` or `IncidentBundle`, normalizes timestamps to UTC, runs `strip_answer_keys()` to prevent ground-truth leakage, scans all inputs for prompt injection, redacts credentials/PII, computes SHA-256 bundle checksums, and deduplicates alerts by fingerprint `(component, alert/metric)`.
-2. **Bounded Two-Pass Read-Only Retrieval (`plan_investigation` → `collect_evidence` → `evaluate_hypotheses`):** Pass 1 queries primary telemetry (`logs`, `metrics`, `pipeline_run`, `health_check`, raw pasted logs, and the SSRF-guarded `Live Website Probe`). When open hypotheses warrant deeper inspection and budgets permit (`MAX_TOOL_CALLS=10`, `MAX_INVESTIGATION_LOOPS=2`, `MAX_INVESTIGATION_SECONDS=60`), the conditional router triggers Pass 2 (`stage="artifacts"`) to retrieve source code snippets, SQL transformations, schema contracts, configuration diffs, and dependency edges.
-3. **Autonomous Triage, Domain Classification & Hypothesis Evaluation (`correlate_evidence`, `trace_dependencies`):** Rather than reading hidden labels, `investigator.py` scores evidence across 9 failure classes (`data_pipeline`, `schema_contract`, `sql_transformation`, `gcp_service` / `service_degradation`, `auth_connectivity`, `infrastructure_config`, `api_dependency`, `data_quality`, `application_code`), checks baseline recovery vs. concurrent health probes to detect false alarms, detects sparse single-sample telemetry (`uncertain`), and isolates contradicting observations. Every hypothesis transitions explicitly to `supported`, `rejected`, or `unresolved` with supporting/contradicting `evidence_id` links and logged confidence deltas.
-4. **Diagnosis & Confidence Scoring (`diagnose_root_cause`):** Computes a conservative deterministic score: `35%` mean source-type reliability + `25%` supporting coverage (up to 3 records) + `25%` independent live corroboration + `15%` consistency, minus `8` points per contradiction, capped at `70` when all evidence is synthetic (`28` for sparse uncertain signals, `15` for zero evidence). `validate_evidence_references()` rejects any ungrounded ID.
-5. **Remediation, Risk, Validation & Rollback (`recommend_remediation` → `assess_risk` → `plan_validation_rollback`):** Extracts observed artifact paths and snippets (`previous_snippet` / `current_snippet`) to synthesize minimal targeted patches (unified diffs where safe, or read-only diagnostic actions for `false_alarm` / `uncertain` / `conflicting`), avoiding blind mutations. Risk assessment derives `Low`/`Medium`/`High`/`Critical` risk, qualitative uncalibrated failure probability, downtime, data-integrity, security, and business-impact entries while explicitly labeling missing telemetry. Validation and rollback sections provide proposed read-only checks, metrics, log conditions, restore targets, and trigger conditions.
+1. **Observe & Ingest (`ingest_signal`)**: Validates inputs via Pydantic, strips any accidental answer keys (`strip_answer_keys()`), scans for prompt injection (`<UNTRUSTED_*>` containment), masks secrets via regex (`redact()`), computes an integrity SHA-256 checksum, and runs alert deduplication/correlation.
+2. **Detect & Hypothesize (`detect_anomaly` → `generate_hypotheses`)**: Extracts preliminary symptoms, generates ranked candidate failure hypotheses (domain hypotheses + transient false-alarm hypothesis + optional LLM-proposed hypotheses).
+3. **Adaptive Read-Only Retrieval Loop (`plan_investigation` → `collect_evidence` → `correlate_evidence` → `trace_dependencies` → `evaluate_hypotheses`)**:
+   - **Pass 1 (Triage):** `plan_investigation` queues telemetry tools (`inspect_logs`, `query_alerts_and_metrics`, and telemetry `inspect_execution_history` / `inspect_dependencies` or `probe_live_endpoint` when applicable).
+   - **Correlate & Blast Radius:** Updates failure-domain scores, classifies genuine incident vs `false_alarm` vs `uncertain`, builds upstream/downstream dependency graphs, and computes confidence scores.
+   - **Adaptive Loop 2 (`router`):** If hypotheses require repository, configuration, change-history, or dependency verification (or initial evidence is empty), `evaluate_hypotheses` dynamically queues `inspect_execution_history`, `inspect_dependencies`, and `inspect_configs_and_code` within hard execution bounds (`MAX_TOOL_CALLS=10`, `MAX_INVESTIGATION_LOOPS=2`, `MAX_INVESTIGATION_SECONDS=60`).
+4. **Diagnose & Recommend (`diagnose_root_cause` → `recommend_remediation`)**: Validates every cited evidence ID (`validate_evidence_references()`), synthesizes causal timelines and minimal diffs grounded purely in retrieved artifacts.
+5. **Assess & Gate (`assess_risk` → `plan_validation_rollback` → `generate_approval_package`)**: Evaluates operational/data/security/business risk (explicitly listing unavailable data), generates read-only validation and rollback steps, validates JSON output against `schemas/approval-package.schema.json`, and pauses at the Human Approval Gate (`PENDING`, `NOT_EXECUTED`).
 
-## 4. Extending TraceRoot AI with a New Failure Class
+## 3. Investigation Framework & Failure-Class Coverage
 
-Adding a new failure class requires changes in three modular locations without modifying graph orchestration:
-1. **Domain identifier & rules:** Add the domain key to `FailureDomain` in `backend/app/models.py` and register weighted keywords and `source_types` in `DOMAIN_RULES` inside `backend/app/investigator.py`.
-2. **Advisory template:** Add a minimal remediation/diff mapping branch in `build_remediation_recommendation()` inside `backend/app/investigator.py` using extracted artifact snippets.
-3. **Sample telemetry & tests:** Drop a raw telemetry bundle into `incident-bundles/`, register its catalog mapping in `backend/app/scenarios.py`, and add a generalization assertion in `backend/tests/test_workflow.py`.
+The framework separates telemetry inputs cleanly from diagnostic logic across **nine operational failure classes** plus three triage boundary cases:
+- **Pipeline / Data Classes:** `data_pipeline`, `schema_contract`, `sql_transformation`, `data_quality`.
+- **Cloud, Auth, Infra & Code Classes:** `gcp_service`, `service_degradation`, `auth_connectivity`, `infrastructure_config`, `api_dependency`, `application_code`.
+- **Edge Conditions:** `false_alarm` (self-healed spike or healthy live probe), `uncertain` (insufficient isolated telemetry), and `conflicting` (real worker errors alongside passing health probes, applying explicit confidence penalties).
 
-## 5. Read-Only Tools, Guardrails & Human Approval Gate
+Reproducible evaluation runs identically via Web UI, REST API, or CLI (`PYTHONPATH=backend python3 -m app.cli --bundle <file.json> --out <dir>`).
 
-- **Tool & Adapter Guardrails:** Every adapter inherits `SourceAdapter`, enforces `assert_read_only()` (`read`, `list`, `query_readonly`, `fetch`, `search`, `inspect`), uses bounded read-only operations (local bundle parsing and SSRF-blocked HTTP GET `UrlProbeAdapter`), and never exposes shell, write-SQL, git-push, or restart primitives.
-- **Untrusted Evidence & Redaction:** Retrieved text is scrubbed via regex/key redaction (`redact()`) before persistence and wrapped in `<UNTRUSTED_*>` XML delimiters when sent to Gemini / Groq / OpenAI inference; detected prompt injections set `prompt_injection_detected=true` without altering workflow execution.
-- **Approval Gate Authorization & Non-Execution:** `POST /api/incidents/{id}/approval` validates `ApprovalActionRequest` (`APPROVE`, `REJECT`, `REQUEST_FURTHER_INVESTIGATION`), blocks `observer`/`viewer`/`agent` roles via `authorize_approval_action()`, enforces `APPROVAL_API_TOKEN` when configured, rejects any truthy `execute`/`apply` flag via `assert_no_execution_allowed()` (HTTP `403`), and records `execution_status="NOT_EXECUTED"` in both `ApprovalPackage` and `audit_logs`. Calling `POST /api/incidents/{id}/execute` always returns HTTP `403` and writes an `EXECUTION_BLOCKED` audit entry.
+## 4. Data Sources & Read-Only Tool Integrations
 
-## 6. Known Limitations
+- **Local Bundle Adapter (`LocalBundleAdapter`)**: Exposes read-only views partitioned by tool role (`inspect_logs`, `query_alerts_and_metrics`, `inspect_execution_history`, `inspect_dependencies`, `inspect_configs_and_code`), deduplicated by `content_hash` and timestamped into UTC ISO-8601.
+- **Live Website Probe (`UrlProbeAdapter`)**: Performs read-only HTTP GET inspection for user-provided public URLs, enforcing DNS resolution against private/loopback/link-local/metadata IP ranges (SSRF protection) and grounding remediation purely in observed HTTP status codes (`200`, `401/403`, `404`, `429`, `5xx`), headers, and pasted raw logs without leaking synthetic demos.
 
-- **Telemetry completeness:** Diagnosis precision depends on supplied logs, metrics, and artifact snapshots; missing live connectors yield conservative confidence capped at `70` and explicit missing-information lists.
-- **Uncalibrated scores:** Confidence scores and qualitative failure probability bands are deterministic heuristics and require empirical calibration against labeled production incident histories before automated SLA gating.
-- **Optional external integrations:** Gemini, Groq, and OpenAI adapters degrade safely to deterministic local mode when environment credentials are absent or quota-limited.
-- **Single-tenant demo authorization:** Local role checking demonstrates reviewer vs. read-only observer enforcement; production deployments should enable `APPROVAL_API_TOKEN` or integrate upstream SSO/OIDC authentication behind TLS.
+## 5. Correlation, Confidence & Dynamic Patch Generation
+
+- **Alert Correlation (`deduplicate_alerts`):** Groups alerts by fingerprint and dependency graph connectivity into `duplicate_alert_storm`, `correlated_multi_symptom`, or `independent_failures_detected`.
+- **Zero-Hardcoding Synthesis:** Remediation generators (`backend/app/investigator.py`) inspect observed artifacts via structure-aware parsers rather than literal incident strings:
+  - *JSON Schema Contracts:* Merges incompatible producer/consumer keys dynamically (`prev_type|curr_type_coercible`).
+  - *SQL Queries:* Parses `SELECT` vs `GROUP BY` columns dynamically to append ungrouped non-aggregated columns.
+  - *Config & Rate Limits:* Scales `read_timeout_seconds`, `acquire_timeout_ms`, `max_retries`, and `backoff_ms` via bounded regex transformations and diffs `current_snippet` vs `previous_snippet`.
+- **Evidence Grounding:** Synthetic evidence caps confidence at `70/100`; contradictory healthy probes trigger an explicit 8-point penalty per contradiction and record disambiguation gaps in `missing_information`.
+
+## 6. Mechanism for Adding New Failure Classes
+
+Extending TraceRoot AI to an unseen failure domain requires zero changes to LangGraph core orchestration:
+1. **Add Scoring Rule:** Register a weighted keyword and `source_type` signature in `DOMAIN_RULES` (`backend/app/investigator.py`).
+2. **Add Optional Domain Remediation/Risk Hook:** Add domain-specific risk nuance in `build_risk_assessment()` or artifact parser in `build_remediation_recommendation()`.
+3. **Supply Telemetry Bundle:** Add a JSON bundle conforming to `schemas/incident-bundle.schema.json` (no expected-answer fields). Unknown domains automatically fall through the evidence-grounded generic diagnostic pipeline.
+
+## 7. Security Controls & Operational Guardrails
+
+- **Code-Enforced Non-Execution:** `assert_read_only()` rejects `write`, `update`, `delete`, `restart`, `redeploy`, `commit`, and `change_permissions`. `assert_no_execution_allowed()` blocks execution flags (`execute`, `apply`, `auto_remediate`, `deploy`). Database persistence and `POST /api/incidents/{id}/execute` (HTTP `403`) enforce `execution_status == "NOT_EXECUTED"`.
+- **Approval Gate RBAC & Audit Trail:** `authorize_approval_action()` blocks `observer`, `viewer`, `agent`, `ai`, and `bot` roles, optional bearer token enforcement (`APPROVAL_API_TOKEN`), and logs all decisions and blocked attempts to `AuditLogRow`.
+- **Untrusted Data & Secret Isolation:** Secret patterns (`Bearer`, `sk-...`, `AIza...`, `gsk_...`, emails, SSNs, phones) are redacted prior to LLM calls and DB writes; retrieved telemetry is wrapped inside `<UNTRUSTED_*>` tags; LLM outputs are pruned to strictly existing `evidence_id` references.
+
+## 8. Technical Limitations & Assumptions
+
+- **Telemetry Scope:** Built-in scenarios rely on synthetic JSON bundles rather than live cloud/GitHub write connectors; live analysis uses HTTP GET probes and pasted logs.
+- **Heuristic Risk & Offline Fallback:** Probability ranges are uncalibrated heuristics when business impact metadata is absent; offline deterministic mode yields conservative capped confidence (`<= 70`).
+- **Adversarial & Auth Scope:** Prompt-injection detection uses regex defense-in-depth alongside schema/tool isolation; single-secret `APPROVAL_API_TOKEN` assumes external reverse-proxy identity for production multi-tenant deployments.

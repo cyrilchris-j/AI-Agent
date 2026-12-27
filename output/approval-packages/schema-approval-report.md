@@ -1,6 +1,6 @@
-# TraceRoot AI — Approval Package (inc-ad271460)
+# TraceRoot AI — Approval Package (inc-d8cd9321)
 
-- **Generated At:** 2026-12-26T18:15:52.789346Z
+- **Generated At:** 2026-12-27T17:39:58.082843Z
 - **Severity:** HIGH | **Outcome:** incident | **Failure Class:** `schema_contract`
 - **Execution Status:** `NOT_EXECUTED` (Read-only advisor — no changes applied)
 - **Approval Status:** `PENDING`
@@ -40,7 +40,7 @@
 ```
 **Proposed State:**
 ```
-Producer and consumer contracts aligned with non-breaking schema evolution.
+{"customer_ref": "integer|string_coercible", "source_region": "string|null"}
 ```
 **Proposed Patch (NOT APPLIED):**
 ```diff

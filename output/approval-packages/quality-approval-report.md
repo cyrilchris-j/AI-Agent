@@ -1,6 +1,6 @@
-# TraceRoot AI — Approval Package (inc-2dbe227c)
+# TraceRoot AI — Approval Package (inc-388112f6)
 
-- **Generated At:** 2026-12-26T18:15:52.877642Z
+- **Generated At:** 2026-12-27T17:39:58.183735Z
 - **Severity:** HIGH | **Outcome:** incident | **Failure Class:** `data_quality`
 - **Execution Status:** `NOT_EXECUTED` (Read-only advisor — no changes applied)
 - **Approval Status:** `PENDING`

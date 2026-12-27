@@ -1,7 +1,7 @@
 {
   "package_version": "2.0.0",
-  "generated_at": "2026-12-26T18:15:52.863564Z",
-  "incident_id": "inc-fbb47ecf",
+  "generated_at": "2026-12-27T17:39:58.168107Z",
+  "incident_id": "inc-d7772b6c",
   "incident_summary": "Upstream API rate limiting causing cascading retry amplification and high client latency. (component: enrichment-client, outcome: incident)",
   "failure_class": "api_dependency",
   "severity": "critical",
@@ -27,7 +27,7 @@
       "type": "configuration_snapshot",
       "resource": "enrichment-client",
       "summary": "HTTP client uses aggressive fixed 100ms retries (max_retries=10) and ignores Retry-After headers.",
-      "evidence_id": "ev-91a0af3bd6"
+      "evidence_id": "ev-65be1d7724"
     },
     {
       "timestamp": "2026-12-19T11:48:00Z",
@@ -35,7 +35,7 @@
       "type": "application_log",
       "resource": "enrichment-client",
       "summary": "Upstream API (upstream-api) returned HTTP 429 Too Many Requests; Retry-After: 30 ignored by tight retry loop.",
-      "evidence_id": "ev-097efdbca5"
+      "evidence_id": "ev-4bd31ea1d9"
     },
     {
       "timestamp": "2026-12-19T11:52:00Z",
@@ -43,7 +43,7 @@
       "type": "metric",
       "resource": "enrichment-client",
       "summary": "Request latency (2150ms vs 140ms) and retry count increased while successful responses dropped to 53.5%.",
-      "evidence_id": "ev-3d2b2708a5"
+      "evidence_id": "ev-b8704a2cc3"
     },
     {
       "timestamp": "2026-12-19T11:56:00Z",
@@ -51,7 +51,7 @@
       "type": "service_map",
       "resource": "upstream-api",
       "summary": "enrichment-client depends on external upstream-api for customer risk scoring.",
-      "evidence_id": "ev-0add2acfb5"
+      "evidence_id": "ev-3afd050b6a"
     },
     {
       "timestamp": "2026-12-19T11:56:00Z",
@@ -59,7 +59,7 @@
       "type": "service_map",
       "resource": "upstream-api",
       "summary": "enrichment-client sends synchronous enrichment requests to upstream-api",
-      "evidence_id": "ev-1b4e87edde"
+      "evidence_id": "ev-be9bb65c04"
     },
     {
       "timestamp": "2026-12-19T11:56:00Z",
@@ -67,7 +67,7 @@
       "type": "service_map",
       "resource": "enrichment-client",
       "summary": "checkout-service awaits synchronous risk score from enrichment-client",
-      "evidence_id": "ev-8675dcf627"
+      "evidence_id": "ev-7a65a13cc0"
     }
   ],
   "dependency_and_blast_radius": {
@@ -83,14 +83,14 @@
         "label": "upstream-api",
         "affected": false,
         "role": "upstream",
-        "relationship_evidence_id": "ev-0add2acfb5"
+        "relationship_evidence_id": "ev-3afd050b6a"
       },
       {
         "id": "checkout-service",
         "label": "checkout-service",
         "affected": false,
         "role": "downstream",
-        "relationship_evidence_id": "ev-8675dcf627"
+        "relationship_evidence_id": "ev-7a65a13cc0"
       }
     ],
     "edges": [
@@ -98,19 +98,19 @@
         "source": "upstream-api",
         "target": "enrichment-client",
         "label": "upstream dependency",
-        "evidence_id": "ev-0add2acfb5"
+        "evidence_id": "ev-3afd050b6a"
       },
       {
         "source": "upstream-api",
         "target": "enrichment-client",
         "label": "external API provider",
-        "evidence_id": "ev-1b4e87edde"
+        "evidence_id": "ev-be9bb65c04"
       },
       {
         "source": "enrichment-client",
         "target": "checkout-service",
         "label": "downstream caller",
-        "evidence_id": "ev-8675dcf627"
+        "evidence_id": "ev-7a65a13cc0"
       }
     ],
     "upstream": [
@@ -123,12 +123,12 @@
   },
   "evidence": [
     {
-      "evidence_id": "ev-097efdbca5",
+      "evidence_id": "ev-4bd31ea1d9",
       "source_name": "logs",
       "source_type": "application_log",
       "resource_ref": "enrichment-client",
       "event_timestamp": "2026-12-19T11:48:00Z",
-      "retrieved_at": "2026-12-26T18:15:52.861476Z",
+      "retrieved_at": "2026-12-27T17:39:58.165713Z",
       "excerpt": "Upstream API (upstream-api) returned HTTP 429 Too Many Requests; Retry-After: 30 ignored by tight retry loop.",
       "content_hash": "7d8058d74c4819a5755fb56e080b7a05d4928ada46f4aa09f9c866f587acdd60",
       "source_reference": null,
@@ -138,12 +138,12 @@
       "stage": "telemetry"
     },
     {
-      "evidence_id": "ev-3d2b2708a5",
+      "evidence_id": "ev-b8704a2cc3",
       "source_name": "metrics",
       "source_type": "metric",
       "resource_ref": "enrichment-client",
       "event_timestamp": "2026-12-19T11:52:00Z",
-      "retrieved_at": "2026-12-26T18:15:52.861525Z",
+      "retrieved_at": "2026-12-27T17:39:58.165767Z",
       "excerpt": {
         "summary": "Request latency (2150ms vs 140ms) and retry count increased while successful responses dropped to 53.5%.",
         "name": "http_429_ratio",
@@ -159,12 +159,12 @@
       "stage": "telemetry"
     },
     {
-      "evidence_id": "ev-0add2acfb5",
+      "evidence_id": "ev-3afd050b6a",
       "source_name": "dependency",
       "source_type": "service_map",
       "resource_ref": "upstream-api",
       "event_timestamp": "2026-12-19T11:56:00Z",
-      "retrieved_at": "2026-12-26T18:15:52.861551Z",
+      "retrieved_at": "2026-12-27T17:39:58.165796Z",
       "excerpt": "enrichment-client depends on external upstream-api for customer risk scoring.",
       "content_hash": "55f2f56775ead74fe68c505da4f91d1f4056e60f88e14bf4cc5139ae082ebaab",
       "source_reference": null,
@@ -174,12 +174,12 @@
       "stage": "telemetry"
     },
     {
-      "evidence_id": "ev-1b4e87edde",
+      "evidence_id": "ev-be9bb65c04",
       "source_name": "dependency",
       "source_type": "service_map",
       "resource_ref": "upstream-api",
       "event_timestamp": "2026-12-19T11:56:00Z",
-      "retrieved_at": "2026-12-26T18:15:52.862196Z",
+      "retrieved_at": "2026-12-27T17:39:58.166493Z",
       "excerpt": {
         "summary": "enrichment-client sends synchronous enrichment requests to upstream-api",
         "source": "upstream-api",
@@ -194,12 +194,12 @@
       "stage": "artifacts"
     },
     {
-      "evidence_id": "ev-8675dcf627",
+      "evidence_id": "ev-7a65a13cc0",
       "source_name": "dependency",
       "source_type": "service_map",
       "resource_ref": "enrichment-client",
       "event_timestamp": "2026-12-19T11:56:00Z",
-      "retrieved_at": "2026-12-26T18:15:52.862243Z",
+      "retrieved_at": "2026-12-27T17:39:58.166545Z",
       "excerpt": {
         "summary": "checkout-service awaits synchronous risk score from enrichment-client",
         "source": "enrichment-client",
@@ -214,12 +214,12 @@
       "stage": "artifacts"
     },
     {
-      "evidence_id": "ev-91a0af3bd6",
+      "evidence_id": "ev-65be1d7724",
       "source_name": "repository_artifact",
       "source_type": "configuration_snapshot",
       "resource_ref": "enrichment-client",
       "event_timestamp": "2026-12-19T11:45:00Z",
-      "retrieved_at": "2026-12-26T18:15:52.862336Z",
+      "retrieved_at": "2026-12-27T17:39:58.166643Z",
       "excerpt": {
         "summary": "HTTP client uses aggressive fixed 100ms retries (max_retries=10) and ignores Retry-After headers.",
         "path": "services/enrichment-client/http_client.yaml",
@@ -243,10 +243,10 @@
       "failure_domain": "api_dependency",
       "status": "supported",
       "supporting_evidence_ids": [
-        "ev-097efdbca5",
-        "ev-0add2acfb5",
-        "ev-1b4e87edde",
-        "ev-91a0af3bd6"
+        "ev-4bd31ea1d9",
+        "ev-3afd050b6a",
+        "ev-be9bb65c04",
+        "ev-65be1d7724"
       ],
       "contradicting_evidence_ids": [],
       "rationale": "Supported by 4 domain-aligned record(s) (domain score 31.5).",
@@ -259,8 +259,8 @@
       "status": "rejected",
       "supporting_evidence_ids": [],
       "contradicting_evidence_ids": [
-        "ev-097efdbca5",
-        "ev-3d2b2708a5"
+        "ev-4bd31ea1d9",
+        "ev-b8704a2cc3"
       ],
       "rationale": "Rejected: 2 corroborated error/anomaly record(s) contradict a transient false alarm.",
       "confidence_impact": "Rejected by error evidence"
@@ -272,8 +272,8 @@
       "status": "rejected",
       "supporting_evidence_ids": [],
       "contradicting_evidence_ids": [
-        "ev-097efdbca5",
-        "ev-3d2b2708a5"
+        "ev-4bd31ea1d9",
+        "ev-b8704a2cc3"
       ],
       "rationale": "Rejected: retrieved logs, metrics, and change artifacts do not implicate this failure domain.",
       "confidence_impact": "Low alignment with retrieved evidence"
@@ -283,7 +283,7 @@
     "Live telemetry (website URL probe or live service logs) was not supplied; only synthetic bundle records were used."
   ],
   "recommended_remediation": {
-    "recommendation_id": "rem-e6693b34",
+    "recommendation_id": "rem-3694979a",
     "action": "Configure client to honor Retry-After headers and bounded exponential backoff in services/enrichment-client/http_client.yaml.",
     "affected_files_or_services": [
       "enrichment-client",

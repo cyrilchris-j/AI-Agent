@@ -1,6 +1,6 @@
-# TraceRoot AI — Approval Package (inc-e30e4c58)
+# TraceRoot AI — Approval Package (inc-1f61a2d5)
 
-- **Generated At:** 2026-12-26T18:15:52.848888Z
+- **Generated At:** 2026-12-27T17:39:58.152715Z
 - **Severity:** HIGH | **Outcome:** incident | **Failure Class:** `infrastructure_config`
 - **Execution Status:** `NOT_EXECUTED` (Read-only advisor — no changes applied)
 - **Approval Status:** `PENDING`
@@ -22,7 +22,7 @@
 - `kafka-events`
 
 ### Hypotheses Evaluated
-- **[SUPPORTED]** Infrastructure or runtime configuration change affecting stream-worker — Supported by 5 domain-aligned record(s) (domain score 37.2).
+- **[SUPPORTED]** Infrastructure or runtime configuration change affecting stream-worker — Supported by 5 domain-aligned record(s) (domain score 29.2).
 - **[REJECTED]** Transient telemetry spike or false alarm without sustained service degradation — Rejected: 1 corroborated error/anomaly record(s) contradict a transient false alarm.
 
 ### Missing Evidence & Limitations

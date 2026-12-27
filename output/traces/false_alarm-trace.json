@@ -1,6 +1,6 @@
 {
-  "incident_id": "inc-ba2fac4a",
-  "generated_at": "2026-12-26T18:15:52.903378Z",
+  "incident_id": "inc-41029a2d",
+  "generated_at": "2026-12-27T17:39:58.212755Z",
   "bundle_checksum": "9aadb0fc56723fd613dda718fb311179daf9556b21f81a8cd6ae84f5246a27c3",
   "execution_status": "NOT_EXECUTED",
   "safety": {
@@ -13,18 +13,21 @@
   "usage": {
     "provider": "mock",
     "model": "deterministic-local-v2",
+    "temperature": 0.0,
+    "seed": null,
+    "prompt_versions": {},
     "model_invocations": 0,
     "prompt_tokens": 0,
     "completion_tokens": 0,
     "token_count_method": "none",
     "provider_runs": [],
     "model_perspectives": [],
-    "tool_call_count": 1,
-    "duration_seconds": 0.002
+    "tool_call_count": 2,
+    "duration_seconds": 0.003
   },
   "trace": [
     {
-      "timestamp": "2026-12-26T18:15:52.901648Z",
+      "timestamp": "2026-12-27T17:39:58.210796Z",
       "event_type": "decision",
       "step": "ingest_signal",
       "summary": "Signal and telemetry bundle validated, redacted, and checksummed (9aadb0fc5672); source content treated as untrusted data.",
@@ -41,12 +44,20 @@
           "total_alerts": 1,
           "unique_alerts": 1,
           "duplicate_count": 0,
-          "duplicate_fingerprints": []
+          "duplicate_fingerprints": [],
+          "correlated_groups": [
+            [
+              "edge-gateway"
+            ]
+          ],
+          "independent_components": [],
+          "correlation_classification": "single_signal",
+          "correlation_summary": "Single unique alert on edge-gateway."
         }
       }
     },
     {
-      "timestamp": "2026-12-26T18:15:52.901773Z",
+      "timestamp": "2026-12-27T17:39:58.210946Z",
       "event_type": "decision",
       "step": "detect_anomaly",
       "summary": "Initial signal intake recorded (1 unique alert(s)); awaiting read-only evidence collection.",
@@ -62,12 +73,20 @@
           "total_alerts": 1,
           "unique_alerts": 1,
           "duplicate_count": 0,
-          "duplicate_fingerprints": []
+          "duplicate_fingerprints": [],
+          "correlated_groups": [
+            [
+              "edge-gateway"
+            ]
+          ],
+          "independent_components": [],
+          "correlation_classification": "single_signal",
+          "correlation_summary": "Single unique alert on edge-gateway."
         }
       }
     },
     {
-      "timestamp": "2026-12-26T18:15:52.901883Z",
+      "timestamp": "2026-12-27T17:39:58.211067Z",
       "event_type": "hypothesis",
       "step": "generate_hypotheses",
       "summary": "3 candidate root-cause hypotheses opened from observed symptoms.",
@@ -85,21 +104,26 @@
       "metadata": {}
     },
     {
-      "timestamp": "2026-12-26T18:15:52.901982Z",
+      "timestamp": "2026-12-27T17:39:58.211177Z",
       "event_type": "decision",
       "step": "plan_investigation",
-      "summary": "Planned bounded read-only retrieval across telemetry and repository/config artifact sources.",
+      "summary": "Planned bounded read-only Pass 1 tools (inspect_logs, query_alerts_and_metrics) for open hypotheses hyp-1, hyp-2, hyp-3.",
       "evidence_ids": [],
       "tool_or_source": "investigation_planner",
-      "operation": "select_readonly_sources",
+      "operation": "select_readonly_tools",
       "confidence_before": null,
       "confidence_after": null,
       "hypotheses_updated": [],
       "missing_evidence": [],
       "metadata": {
-        "planned_sources": [
-          "Local incident bundle",
-          "Live Website Probe"
+        "planned_tools": [
+          "inspect_logs",
+          "query_alerts_and_metrics"
+        ],
+        "open_hypotheses": [
+          "hyp-1",
+          "hyp-2",
+          "hyp-3"
         ],
         "budget": {
           "max_calls": 10,
@@ -109,51 +133,56 @@
       }
     },
     {
-      "timestamp": "2026-12-26T18:15:52.902189Z",
+      "timestamp": "2026-12-27T17:39:58.211409Z",
       "event_type": "tool_call",
       "step": "collect_evidence",
-      "summary": "Local incident bundle read-only (telemetry) retrieval returned 2 evidence record(s).",
-      "evidence_ids": [
-        "ev-4c925cab7e",
-        "ev-f66b641006"
-      ],
-      "tool_or_source": "Local incident bundle",
-      "operation": "read_telemetry",
+      "summary": "Tool inspect_logs (telemetry) returned 0 read-only record(s).",
+      "evidence_ids": [],
+      "tool_or_source": "inspect_logs",
+      "operation": "read_telemetry_logs",
       "confidence_before": null,
       "confidence_after": null,
       "hypotheses_updated": [],
       "missing_evidence": [],
       "metadata": {
-        "source": "Local incident bundle",
+        "adapter": "Local incident bundle",
+        "tool": "inspect_logs",
         "operation": "read",
         "stage": "telemetry",
         "simulated": true
       }
     },
     {
-      "timestamp": "2026-12-26T18:15:52.902196Z",
-      "event_type": "source_unavailable",
+      "timestamp": "2026-12-27T17:39:58.211417Z",
+      "event_type": "tool_call",
       "step": "collect_evidence",
-      "summary": "Live Website Probe unavailable; required configuration/credentials not present.",
-      "evidence_ids": [],
-      "tool_or_source": "Live Website Probe",
-      "operation": "read_telemetry",
+      "summary": "Tool query_alerts_and_metrics (telemetry) returned 2 read-only record(s).",
+      "evidence_ids": [
+        "ev-783cb430c4",
+        "ev-07990ca97f"
+      ],
+      "tool_or_source": "query_alerts_and_metrics",
+      "operation": "read_metrics_and_runs",
       "confidence_before": null,
       "confidence_after": null,
       "hypotheses_updated": [],
       "missing_evidence": [],
       "metadata": {
-        "source": "Live Website Probe"
+        "adapter": "Local incident bundle",
+        "tool": "query_alerts_and_metrics",
+        "operation": "read",
+        "stage": "telemetry",
+        "simulated": true
       }
     },
     {
-      "timestamp": "2026-12-26T18:15:52.902353Z",
+      "timestamp": "2026-12-27T17:39:58.211582Z",
       "event_type": "correlation",
       "step": "correlate_evidence",
       "summary": "Correlated 2 record(s); triage=false_alarm, domain=unknown, severity=low.",
       "evidence_ids": [
-        "ev-4c925cab7e",
-        "ev-f66b641006"
+        "ev-783cb430c4",
+        "ev-07990ca97f"
       ],
       "tool_or_source": "correlation_engine",
       "operation": "correlate_and_score",
@@ -181,7 +210,7 @@
       }
     },
     {
-      "timestamp": "2026-12-26T18:15:52.902451Z",
+      "timestamp": "2026-12-27T17:39:58.211694Z",
       "event_type": "dependency",
       "step": "trace_dependencies",
       "summary": "Dependency blast radius: isolated to primary component (no cross-service edges in evidence).",
@@ -195,7 +224,7 @@
       "metadata": {}
     },
     {
-      "timestamp": "2026-12-26T18:15:52.902548Z",
+      "timestamp": "2026-12-27T17:39:58.211805Z",
       "event_type": "decision",
       "step": "evaluate_hypotheses",
       "summary": "Loop 1 evaluated 3 hypotheses. Sufficient evidence evaluated or investigation budget reached; proceeding to root-cause diagnosis.",
@@ -212,18 +241,19 @@
       "missing_evidence": [],
       "metadata": {
         "loops": 1,
-        "tool_calls": 1,
+        "tool_calls": 2,
+        "next_tools": [],
         "elapsed_seconds": 0.001
       }
     },
     {
-      "timestamp": "2026-12-26T18:15:52.902706Z",
+      "timestamp": "2026-12-27T17:39:58.211994Z",
       "event_type": "diagnosis",
       "step": "diagnose_root_cause",
       "summary": "Transient alert / false alarm on edge-gateway; latency or metric sample briefly crossed threshold and returned to baseline while health checks remained normal.",
       "evidence_ids": [
-        "ev-4c925cab7e",
-        "ev-f66b641006"
+        "ev-783cb430c4",
+        "ev-07990ca97f"
       ],
       "tool_or_source": "diagnostic_synthesizer",
       "operation": "diagnose_and_calibrate",
@@ -240,13 +270,13 @@
       }
     },
     {
-      "timestamp": "2026-12-26T18:15:52.902822Z",
+      "timestamp": "2026-12-27T17:39:58.212137Z",
       "event_type": "recommendation",
       "step": "recommend_remediation",
       "summary": "Generated unexecuted remediation recommendation: No code or infrastructure change recommended; review alert threshold hysteresis on edge-gateway.",
       "evidence_ids": [
-        "ev-4c925cab7e",
-        "ev-f66b641006"
+        "ev-783cb430c4",
+        "ev-07990ca97f"
       ],
       "tool_or_source": "remediation_planner",
       "operation": "draft_proposal_readonly",
@@ -255,12 +285,12 @@
       "hypotheses_updated": [],
       "missing_evidence": [],
       "metadata": {
-        "recommendation_id": "rem-06af9a46",
+        "recommendation_id": "rem-01cd6744",
         "execution_allowed": false
       }
     },
     {
-      "timestamp": "2026-12-26T18:15:52.902947Z",
+      "timestamp": "2026-12-27T17:39:58.212267Z",
       "event_type": "risk_assessment",
       "step": "assess_risk",
       "summary": "Risk assessed as Low; probability: Low (<10% heuristic estimate \u2014 uncalibrated).",
@@ -280,7 +310,7 @@
       }
     },
     {
-      "timestamp": "2026-12-26T18:15:52.903065Z",
+      "timestamp": "2026-12-27T17:39:58.212399Z",
       "event_type": "planning",
       "step": "plan_validation_rollback",
       "summary": "Generated 2 proposed validation check(s) and 1 rollback step(s); none executed.",
@@ -294,7 +324,7 @@
       "metadata": {}
     },
     {
-      "timestamp": "2026-12-26T18:15:52.903245Z",
+      "timestamp": "2026-12-27T17:39:58.212607Z",
       "event_type": "approval_gate",
       "step": "generate_approval_package",
       "summary": "Validated Level 2 JSON & human-readable approval package ready at Human Approval Gate. Execution status: NOT_EXECUTED.",
@@ -311,7 +341,7 @@
       }
     },
     {
-      "timestamp": "2026-12-26T18:15:52.903339Z",
+      "timestamp": "2026-12-27T17:39:58.212712Z",
       "event_type": "decision",
       "step": "provider_selection",
       "summary": "Configured provider: mock; deterministic local inference remains available.",
@@ -328,7 +358,7 @@
       }
     },
     {
-      "timestamp": "2026-12-26T18:15:52.906609Z",
+      "timestamp": "2026-12-27T17:39:58.216732Z",
       "event_type": "approval_decision",
       "step": "human_approval_gate",
       "summary": "Human reviewer \"Cyril Christopher\" (reviewer) recorded REJECTED. Remediation execution remains NOT_EXECUTED.",

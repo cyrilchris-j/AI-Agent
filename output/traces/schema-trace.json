@@ -1,6 +1,6 @@
 {
-  "incident_id": "inc-ad271460",
-  "generated_at": "2026-12-26T18:15:52.789559Z",
+  "incident_id": "inc-d8cd9321",
+  "generated_at": "2026-12-27T17:39:58.083086Z",
   "bundle_checksum": "9ded5afc93970ce6550c8662396513f6fdda6f3feb28e20d42ee93f55ca1b102",
   "execution_status": "NOT_EXECUTED",
   "safety": {
@@ -13,18 +13,21 @@
   "usage": {
     "provider": "mock",
     "model": "deterministic-local-v2",
+    "temperature": 0.0,
+    "seed": null,
+    "prompt_versions": {},
     "model_invocations": 0,
     "prompt_tokens": 0,
     "completion_tokens": 0,
     "token_count_method": "none",
     "provider_runs": [],
     "model_perspectives": [],
-    "tool_call_count": 2,
+    "tool_call_count": 5,
     "duration_seconds": 0.004
   },
   "trace": [
     {
-      "timestamp": "2026-12-26T18:15:52.786868Z",
+      "timestamp": "2026-12-27T17:39:58.080027Z",
       "event_type": "decision",
       "step": "ingest_signal",
       "summary": "Signal and telemetry bundle validated, redacted, and checksummed (9ded5afc9397); source content treated as untrusted data.",
@@ -41,12 +44,20 @@
           "total_alerts": 1,
           "unique_alerts": 1,
           "duplicate_count": 0,
-          "duplicate_fingerprints": []
+          "duplicate_fingerprints": [],
+          "correlated_groups": [
+            [
+              "customer-events"
+            ]
+          ],
+          "independent_components": [],
+          "correlation_classification": "single_signal",
+          "correlation_summary": "Single unique alert on customer-events."
         }
       }
     },
     {
-      "timestamp": "2026-12-26T18:15:52.787003Z",
+      "timestamp": "2026-12-27T17:39:58.080184Z",
       "event_type": "decision",
       "step": "detect_anomaly",
       "summary": "Initial signal intake recorded (1 unique alert(s)); awaiting read-only evidence collection.",
@@ -62,12 +73,20 @@
           "total_alerts": 1,
           "unique_alerts": 1,
           "duplicate_count": 0,
-          "duplicate_fingerprints": []
+          "duplicate_fingerprints": [],
+          "correlated_groups": [
+            [
+              "customer-events"
+            ]
+          ],
+          "independent_components": [],
+          "correlation_classification": "single_signal",
+          "correlation_summary": "Single unique alert on customer-events."
         }
       }
     },
     {
-      "timestamp": "2026-12-26T18:15:52.787114Z",
+      "timestamp": "2026-12-27T17:39:58.080314Z",
       "event_type": "hypothesis",
       "step": "generate_hypotheses",
       "summary": "4 candidate root-cause hypotheses opened from observed symptoms.",
@@ -86,21 +105,27 @@
       "metadata": {}
     },
     {
-      "timestamp": "2026-12-26T18:15:52.787213Z",
+      "timestamp": "2026-12-27T17:39:58.080428Z",
       "event_type": "decision",
       "step": "plan_investigation",
-      "summary": "Planned bounded read-only retrieval across telemetry and repository/config artifact sources.",
+      "summary": "Planned bounded read-only Pass 1 tools (inspect_logs, query_alerts_and_metrics) for open hypotheses hyp-1, hyp-2, hyp-3, hyp-4.",
       "evidence_ids": [],
       "tool_or_source": "investigation_planner",
-      "operation": "select_readonly_sources",
+      "operation": "select_readonly_tools",
       "confidence_before": null,
       "confidence_after": null,
       "hypotheses_updated": [],
       "missing_evidence": [],
       "metadata": {
-        "planned_sources": [
-          "Local incident bundle",
-          "Live Website Probe"
+        "planned_tools": [
+          "inspect_logs",
+          "query_alerts_and_metrics"
+        ],
+        "open_hypotheses": [
+          "hyp-1",
+          "hyp-2",
+          "hyp-3",
+          "hyp-4"
         ],
         "budget": {
           "max_calls": 10,
@@ -110,51 +135,57 @@
       }
     },
     {
-      "timestamp": "2026-12-26T18:15:52.787427Z",
+      "timestamp": "2026-12-27T17:39:58.080665Z",
       "event_type": "tool_call",
       "step": "collect_evidence",
-      "summary": "Local incident bundle read-only (telemetry) retrieval returned 2 evidence record(s).",
+      "summary": "Tool inspect_logs (telemetry) returned 1 read-only record(s).",
       "evidence_ids": [
-        "ev-e1d4082fa8",
-        "ev-3a28b62bf2"
+        "ev-9b5b63c1f1"
       ],
-      "tool_or_source": "Local incident bundle",
-      "operation": "read_telemetry",
+      "tool_or_source": "inspect_logs",
+      "operation": "read_telemetry_logs",
       "confidence_before": null,
       "confidence_after": null,
       "hypotheses_updated": [],
       "missing_evidence": [],
       "metadata": {
-        "source": "Local incident bundle",
+        "adapter": "Local incident bundle",
+        "tool": "inspect_logs",
         "operation": "read",
         "stage": "telemetry",
         "simulated": true
       }
     },
     {
-      "timestamp": "2026-12-26T18:15:52.787434Z",
-      "event_type": "source_unavailable",
+      "timestamp": "2026-12-27T17:39:58.080673Z",
+      "event_type": "tool_call",
       "step": "collect_evidence",
-      "summary": "Live Website Probe unavailable; required configuration/credentials not present.",
-      "evidence_ids": [],
-      "tool_or_source": "Live Website Probe",
-      "operation": "read_telemetry",
+      "summary": "Tool query_alerts_and_metrics (telemetry) returned 1 read-only record(s).",
+      "evidence_ids": [
+        "ev-c0692206f6"
+      ],
+      "tool_or_source": "query_alerts_and_metrics",
+      "operation": "read_metrics_and_runs",
       "confidence_before": null,
       "confidence_after": null,
       "hypotheses_updated": [],
       "missing_evidence": [],
       "metadata": {
-        "source": "Live Website Probe"
+        "adapter": "Local incident bundle",
+        "tool": "query_alerts_and_metrics",
+        "operation": "read",
+        "stage": "telemetry",
+        "simulated": true
       }
     },
     {
-      "timestamp": "2026-12-26T18:15:52.787618Z",
+      "timestamp": "2026-12-27T17:39:58.080858Z",
       "event_type": "correlation",
       "step": "correlate_evidence",
       "summary": "Correlated 2 record(s); triage=incident, domain=schema_contract, severity=high.",
       "evidence_ids": [
-        "ev-e1d4082fa8",
-        "ev-3a28b62bf2"
+        "ev-9b5b63c1f1",
+        "ev-c0692206f6"
       ],
       "tool_or_source": "correlation_engine",
       "operation": "correlate_and_score",
@@ -183,7 +214,7 @@
       }
     },
     {
-      "timestamp": "2026-12-26T18:15:52.787727Z",
+      "timestamp": "2026-12-27T17:39:58.080972Z",
       "event_type": "dependency",
       "step": "trace_dependencies",
       "summary": "Dependency blast radius: isolated to primary component (no cross-service edges in evidence).",
@@ -197,10 +228,10 @@
       "metadata": {}
     },
     {
-      "timestamp": "2026-12-26T18:15:52.787830Z",
+      "timestamp": "2026-12-27T17:39:58.081089Z",
       "event_type": "decision",
       "step": "evaluate_hypotheses",
-      "summary": "Loop 1 evaluated 4 hypotheses. Triggering targeted read-only artifact/code/config retrieval pass.",
+      "summary": "Loop 1 evaluated 4 hypotheses. Hypotheses require deeper artifact verification; queuing adaptive tools: inspect_execution_history, inspect_dependencies, inspect_configs_and_code.",
       "evidence_ids": [],
       "tool_or_source": "hypothesis_evaluator",
       "operation": "evaluate_and_route",
@@ -215,48 +246,96 @@
       "missing_evidence": [],
       "metadata": {
         "loops": 1,
-        "tool_calls": 1,
+        "tool_calls": 2,
+        "next_tools": [
+          "inspect_execution_history",
+          "inspect_dependencies",
+          "inspect_configs_and_code"
+        ],
         "elapsed_seconds": 0.001
       }
     },
     {
-      "timestamp": "2026-12-26T18:15:52.788218Z",
+      "timestamp": "2026-12-27T17:39:58.081527Z",
       "event_type": "tool_call",
       "step": "collect_evidence",
-      "summary": "Local incident bundle read-only (artifacts) retrieval returned 5 evidence record(s).",
+      "summary": "Tool inspect_execution_history (artifacts) returned 1 read-only record(s).",
       "evidence_ids": [
-        "ev-abaf6629cd",
-        "ev-8ba68204d9",
-        "ev-a85e7400bf",
-        "ev-efe51e5b30",
-        "ev-e51bec5537"
+        "ev-c59881065b"
       ],
-      "tool_or_source": "Local incident bundle",
-      "operation": "read_artifacts",
+      "tool_or_source": "inspect_execution_history",
+      "operation": "read_execution_and_change_history",
       "confidence_before": null,
       "confidence_after": null,
       "hypotheses_updated": [],
       "missing_evidence": [],
       "metadata": {
-        "source": "Local incident bundle",
+        "adapter": "Local incident bundle",
+        "tool": "inspect_execution_history",
         "operation": "read",
         "stage": "artifacts",
         "simulated": true
       }
     },
     {
-      "timestamp": "2026-12-26T18:15:52.788467Z",
+      "timestamp": "2026-12-27T17:39:58.081535Z",
+      "event_type": "tool_call",
+      "step": "collect_evidence",
+      "summary": "Tool inspect_dependencies (artifacts) returned 2 read-only record(s).",
+      "evidence_ids": [
+        "ev-e67d90c7ec",
+        "ev-3824c6f81a"
+      ],
+      "tool_or_source": "inspect_dependencies",
+      "operation": "read_dependency_topology",
+      "confidence_before": null,
+      "confidence_after": null,
+      "hypotheses_updated": [],
+      "missing_evidence": [],
+      "metadata": {
+        "adapter": "Local incident bundle",
+        "tool": "inspect_dependencies",
+        "operation": "read",
+        "stage": "artifacts",
+        "simulated": true
+      }
+    },
+    {
+      "timestamp": "2026-12-27T17:39:58.081541Z",
+      "event_type": "tool_call",
+      "step": "collect_evidence",
+      "summary": "Tool inspect_configs_and_code (artifacts) returned 2 read-only record(s).",
+      "evidence_ids": [
+        "ev-1d28c2c1de",
+        "ev-bb39481227"
+      ],
+      "tool_or_source": "inspect_configs_and_code",
+      "operation": "read_config_and_code_artifacts",
+      "confidence_before": null,
+      "confidence_after": null,
+      "hypotheses_updated": [],
+      "missing_evidence": [],
+      "metadata": {
+        "adapter": "Local incident bundle",
+        "tool": "inspect_configs_and_code",
+        "operation": "read",
+        "stage": "artifacts",
+        "simulated": true
+      }
+    },
+    {
+      "timestamp": "2026-12-27T17:39:58.081825Z",
       "event_type": "correlation",
       "step": "correlate_evidence",
       "summary": "Correlated 7 record(s); triage=incident, domain=schema_contract, severity=high.",
       "evidence_ids": [
-        "ev-e1d4082fa8",
-        "ev-3a28b62bf2",
-        "ev-abaf6629cd",
-        "ev-8ba68204d9",
-        "ev-a85e7400bf",
-        "ev-efe51e5b30",
-        "ev-e51bec5537"
+        "ev-9b5b63c1f1",
+        "ev-c0692206f6",
+        "ev-c59881065b",
+        "ev-e67d90c7ec",
+        "ev-3824c6f81a",
+        "ev-1d28c2c1de",
+        "ev-bb39481227"
       ],
       "tool_or_source": "correlation_engine",
       "operation": "correlate_and_score",
@@ -285,13 +364,13 @@
       }
     },
     {
-      "timestamp": "2026-12-26T18:15:52.788574Z",
+      "timestamp": "2026-12-27T17:39:58.081950Z",
       "event_type": "dependency",
       "step": "trace_dependencies",
       "summary": "Dependency blast radius: 1 upstream dependency(ies); 1 downstream consumer(s).",
       "evidence_ids": [
-        "ev-a85e7400bf",
-        "ev-efe51e5b30"
+        "ev-e67d90c7ec",
+        "ev-3824c6f81a"
       ],
       "tool_or_source": "dependency_mapper",
       "operation": "map_blast_radius",
@@ -302,7 +381,7 @@
       "metadata": {}
     },
     {
-      "timestamp": "2026-12-26T18:15:52.788673Z",
+      "timestamp": "2026-12-27T17:39:58.082067Z",
       "event_type": "decision",
       "step": "evaluate_hypotheses",
       "summary": "Loop 2 evaluated 4 hypotheses. Sufficient evidence evaluated or investigation budget reached; proceeding to root-cause diagnosis.",
@@ -320,23 +399,24 @@
       "missing_evidence": [],
       "metadata": {
         "loops": 2,
-        "tool_calls": 2,
+        "tool_calls": 5,
+        "next_tools": [],
         "elapsed_seconds": 0.002
       }
     },
     {
-      "timestamp": "2026-12-26T18:15:52.788847Z",
+      "timestamp": "2026-12-27T17:39:58.082270Z",
       "event_type": "diagnosis",
       "step": "diagnose_root_cause",
       "summary": "Schema or data-contract mismatch on customer-events: Contract validation rejected batch_id=b-9921 at schema compatibility check: field customer_ref type mismatch.",
       "evidence_ids": [
-        "ev-e1d4082fa8",
-        "ev-3a28b62bf2",
-        "ev-abaf6629cd",
-        "ev-8ba68204d9",
-        "ev-a85e7400bf",
-        "ev-efe51e5b30",
-        "ev-e51bec5537"
+        "ev-9b5b63c1f1",
+        "ev-c0692206f6",
+        "ev-c59881065b",
+        "ev-e67d90c7ec",
+        "ev-3824c6f81a",
+        "ev-1d28c2c1de",
+        "ev-bb39481227"
       ],
       "tool_or_source": "diagnostic_synthesizer",
       "operation": "diagnose_and_calibrate",
@@ -352,18 +432,18 @@
       }
     },
     {
-      "timestamp": "2026-12-26T18:15:52.788986Z",
+      "timestamp": "2026-12-27T17:39:58.082441Z",
       "event_type": "recommendation",
       "step": "recommend_remediation",
       "summary": "Generated unexecuted remediation recommendation: Coordinate with upstream producer to restore compatible field types or stage a backward-compatible schema migration in contracts/customer_events_v3.json.",
       "evidence_ids": [
-        "ev-e1d4082fa8",
-        "ev-3a28b62bf2",
-        "ev-abaf6629cd",
-        "ev-8ba68204d9",
-        "ev-a85e7400bf",
-        "ev-efe51e5b30",
-        "ev-e51bec5537"
+        "ev-9b5b63c1f1",
+        "ev-c0692206f6",
+        "ev-c59881065b",
+        "ev-e67d90c7ec",
+        "ev-3824c6f81a",
+        "ev-1d28c2c1de",
+        "ev-bb39481227"
       ],
       "tool_or_source": "remediation_planner",
       "operation": "draft_proposal_readonly",
@@ -372,12 +452,12 @@
       "hypotheses_updated": [],
       "missing_evidence": [],
       "metadata": {
-        "recommendation_id": "rem-18372f98",
+        "recommendation_id": "rem-3dc23857",
         "execution_allowed": false
       }
     },
     {
-      "timestamp": "2026-12-26T18:15:52.789102Z",
+      "timestamp": "2026-12-27T17:39:58.082571Z",
       "event_type": "risk_assessment",
       "step": "assess_risk",
       "summary": "Risk assessed as High; probability: Low-to-Medium (15\u201330% heuristic estimate \u2014 uncalibrated).",
@@ -395,7 +475,7 @@
       }
     },
     {
-      "timestamp": "2026-12-26T18:15:52.789218Z",
+      "timestamp": "2026-12-27T17:39:58.082701Z",
       "event_type": "planning",
       "step": "plan_validation_rollback",
       "summary": "Generated 4 proposed validation check(s) and 3 rollback step(s); none executed.",
@@ -409,7 +489,7 @@
       "metadata": {}
     },
     {
-      "timestamp": "2026-12-26T18:15:52.789425Z",
+      "timestamp": "2026-12-27T17:39:58.082934Z",
       "event_type": "approval_gate",
       "step": "generate_approval_package",
       "summary": "Validated Level 2 JSON & human-readable approval package ready at Human Approval Gate. Execution status: NOT_EXECUTED.",
@@ -426,7 +506,7 @@
       }
     },
     {
-      "timestamp": "2026-12-26T18:15:52.789515Z",
+      "timestamp": "2026-12-27T17:39:58.083034Z",
       "event_type": "decision",
       "step": "provider_selection",
       "summary": "Configured provider: mock; deterministic local inference remains available.",

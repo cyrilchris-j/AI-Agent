@@ -1,6 +1,6 @@
-# TraceRoot AI — Approval Package (inc-8e8f5588)
+# TraceRoot AI — Approval Package (inc-56267c6f)
 
-- **Generated At:** 2026-12-26T18:15:52.771272Z
+- **Generated At:** 2026-12-27T17:39:58.061262Z
 - **Severity:** HIGH | **Outcome:** incident | **Failure Class:** `data_pipeline`
 - **Execution Status:** `NOT_EXECUTED` (Read-only advisor — no changes applied)
 - **Approval Status:** `PENDING`
@@ -44,7 +44,12 @@ extract:
 ```
 **Proposed State:**
 ```
-read_timeout_seconds: 45 with exponential_jitter backoff while investigating upstream source DB latency.
+extract:
+  source: orders-source-db
+  batch_size: 50000
+  read_timeout_seconds: 45
+  max_retries: 3
+  backoff_strategy: exponential_jitter
 ```
 **Proposed Patch (NOT APPLIED):**
 ```diff

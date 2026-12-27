@@ -1,6 +1,7 @@
 """Autonomous read-only investigation, diagnosis, remediation planning, risk, validation, and rollback engine."""
 from datetime import datetime, timezone
 import difflib
+import json
 import re
 from typing import Any, Optional
 from uuid import uuid4
@@ -159,8 +160,9 @@ DOMAIN_RULES: dict[str, dict[str, Any]] = {
             ('crashloopbackoff', 3.0),
             ('runtime configuration', 2.5),
             ('pod', 2.0),
-            ('256mi', 2.0),
-            ('1024mi', 2.0),
+            ('memory:', 1.5),
+            ('exit_code', 3.0),
+            ('working set', 2.0),
             ('dns resolution failed', 3.5),
             ('sslerror', 3.5),
             ('connecterror', 3.0),
@@ -277,23 +279,94 @@ def is_error_record(item: dict[str, Any]) -> bool:
 
 def deduplicate_alerts(signal: dict[str, Any], bundle: dict[str, Any]) -> dict[str, Any]:
     alerts = list(bundle.get('alerts') or [])
+    primary_comp = str(signal.get('component') or 'unknown')
     if not alerts:
+        has_sig = bool(signal.get('title'))
         return {
-            'total_alerts': 1 if signal.get('title') else 0,
-            'unique_alerts': 1 if signal.get('title') else 0,
+            'total_alerts': 1 if has_sig else 0,
+            'unique_alerts': 1 if has_sig else 0,
             'duplicate_count': 0,
             'duplicate_fingerprints': [],
+            'correlated_groups': [[primary_comp]] if has_sig else [],
+            'independent_components': [],
+            'correlation_classification': 'single_signal' if has_sig else 'none',
+            'correlation_summary': (
+                f'Single abnormal signal on {primary_comp}; no duplicate alert storm.'
+                if has_sig
+                else 'No alert objects supplied.'
+            ),
         }
+
+    # Build undirected component adjacency from dependency metadata
+    adj: dict[str, set[str]] = {primary_comp: set()}
+    for dep in list(bundle.get('dependencies') or []):
+        if isinstance(dep, dict):
+            src = str(dep.get('source') or dep.get('resource') or primary_comp)
+            tgt = str(dep.get('target') or primary_comp)
+            adj.setdefault(src, set()).add(tgt)
+            adj.setdefault(tgt, set()).add(src)
+
     seen: dict[str, int] = {}
+    unique_items: list[dict[str, Any]] = []
+    alert_components: set[str] = set()
     for al in alerts:
-        fp = al.get('fingerprint') or f"{al.get('component', signal.get('component'))}:{al.get('name', al.get('metric', 'alert'))}"
+        comp = str(al.get('component') or al.get('resource') or primary_comp)
+        name = str(al.get('name') or al.get('metric') or 'alert')
+        fp = al.get('fingerprint') or f'{comp}:{name}'
         seen[fp] = seen.get(fp, 0) + 1
+        alert_components.add(comp)
+        if seen[fp] == 1:
+            unique_items.append({'fingerprint': fp, 'component': comp, 'metric': name})
+
+    # Find connected component groups across alerted components
+    unvisited = set(alert_components)
+    correlated_groups: list[list[str]] = []
+    while unvisited:
+        start = sorted(unvisited)[0]
+        queue = [start]
+        comp_group: set[str] = set()
+        while queue:
+            cur = queue.pop(0)
+            if cur in comp_group:
+                continue
+            comp_group.add(cur)
+            for nb in adj.get(cur, ()):
+                if nb not in comp_group:
+                    queue.append(nb)
+        alert_group = sorted(c for c in comp_group if c in alert_components)
+        correlated_groups.append(alert_group)
+        unvisited -= set(alert_group)
+
     dups = [fp for fp, cnt in seen.items() if cnt > 1]
+    unique_count = len(seen)
+    if len(alerts) > unique_count and len(correlated_groups) <= 1 and unique_count == 1:
+        classification = 'duplicate_alert_storm'
+        summary = f'{len(alerts) - unique_count} duplicate alert(s) collapsed into 1 unique alert on {", ".join(sorted(alert_components))}.'
+    elif len(correlated_groups) > 1:
+        classification = 'independent_failures_detected'
+        summary = (
+            f'Detected {len(correlated_groups)} disconnected component group(s) across alerts: '
+            + '; '.join(', '.join(g) for g in correlated_groups)
+        )
+    elif unique_count > 1:
+        classification = 'correlated_multi_symptom'
+        summary = (
+            f'Collapsed {len(alerts)} alert(s) into {unique_count} distinct symptom(s) '
+            f'along connected dependency group {", ".join(correlated_groups[0])}.'
+        )
+    else:
+        classification = 'single_signal'
+        summary = f'Single unique alert on {", ".join(sorted(alert_components))}.'
+
     return {
         'total_alerts': len(alerts),
-        'unique_alerts': len(seen),
-        'duplicate_count': max(0, len(alerts) - len(seen)),
+        'unique_alerts': unique_count,
+        'duplicate_count': max(0, len(alerts) - unique_count),
         'duplicate_fingerprints': dups,
+        'correlated_groups': correlated_groups,
+        'independent_components': [g[0] for g in correlated_groups[1:]] if len(correlated_groups) > 1 else [],
+        'correlation_classification': classification,
+        'correlation_summary': summary,
     }
 
 
@@ -742,6 +815,96 @@ def _extract_http_probe(evidence: list[dict[str, Any]]) -> Optional[dict[str, An
     return None
 
 
+def _propose_timeout_backoff_config(snippet: Optional[str]) -> Optional[str]:
+    if not snippet:
+        return None
+    updated = re.sub(
+        r'(\b(?:read_)?timeout_seconds\s*:\s*)(\d+)',
+        lambda m: f'{m.group(1)}{min(120, max(30, int(m.group(2)) * 3))}',
+        snippet,
+    )
+    updated = re.sub(
+        r'(backoff_strategy\s*:\s*)none\b',
+        r'\1exponential_jitter',
+        updated,
+    )
+    updated = re.sub(
+        r'(acquire_timeout_ms\s*:\s*)(\d+)',
+        lambda m: f'{m.group(1)}{min(10000, max(2000, int(m.group(2)) * 4))}',
+        updated,
+    )
+    updated = re.sub(
+        r'(circuit_breaker_enabled\s*:\s*)false\b',
+        r'\1true',
+        updated,
+    )
+    return updated if updated != snippet else None
+
+
+def _propose_schema_contract_fix(current_snippet: Optional[str], previous_snippet: Optional[str]) -> Optional[str]:
+    try:
+        curr = json.loads(current_snippet) if current_snippet else None
+        prev = json.loads(previous_snippet) if previous_snippet else None
+    except (TypeError, ValueError):
+        return previous_snippet
+    if isinstance(curr, dict) and isinstance(prev, dict):
+        merged: dict[str, Any] = {}
+        for key in list(prev.keys()) + [k for k in curr.keys() if k not in prev]:
+            p_val = prev.get(key)
+            c_val = curr.get(key)
+            if key in prev and key in curr and p_val != c_val:
+                merged[key] = f'{p_val}|{c_val}_coercible'
+            else:
+                merged[key] = curr[key] if key in curr else prev[key]
+        return json.dumps(merged)
+    return previous_snippet
+
+
+def _propose_sql_group_by_fix(sql: Optional[str], previous_sql: Optional[str]) -> Optional[str]:
+    if not sql:
+        return previous_sql
+    sel_match = re.search(r'\bSELECT\s+(.*?)\s+FROM\b', sql, flags=re.IGNORECASE | re.DOTALL)
+    grp_match = re.search(r'(\bGROUP\s+BY\s+)([^;\n]+)(;?)', sql, flags=re.IGNORECASE)
+    if not sel_match or not grp_match:
+        return previous_sql
+    raw_cols = [c.strip() for c in sel_match.group(1).split(',') if c.strip()]
+    existing = [g.strip() for g in grp_match.group(2).split(',') if g.strip()]
+    existing_norm = {e.lower() for e in existing}
+    agg_re = re.compile(r'\b(count|sum|avg|min|max|array_agg|string_agg|coalesce)\s*\(', re.IGNORECASE)
+    missing: list[str] = []
+    for col in raw_cols:
+        base_col = re.sub(r'\s+AS\s+\w+\s*$', '', col, flags=re.IGNORECASE).strip()
+        if agg_re.search(base_col) or '(' in base_col or base_col == '*':
+            continue
+        if base_col.lower() not in existing_norm and base_col.split('.')[-1].lower() not in existing_norm:
+            missing.append(base_col)
+    if not missing:
+        return previous_sql
+    new_group = ', '.join(existing + missing)
+    return sql[:grp_match.start()] + f'{grp_match.group(1)}{new_group}{grp_match.group(3)}' + sql[grp_match.end():]
+
+
+def _propose_rate_limit_config(snippet: Optional[str]) -> Optional[str]:
+    if not snippet:
+        return None
+    updated = re.sub(
+        r'(max_retries\s*:\s*)(\d+)',
+        lambda m: f'{m.group(1)}{min(3, max(1, int(m.group(2)) // 3)) if int(m.group(2)) > 3 else m.group(2)}',
+        snippet,
+    )
+    updated = re.sub(
+        r'(backoff_ms\s*:\s*)(\d+)',
+        lambda m: f'{m.group(1)}{max(1000, int(m.group(2)) * 10) if int(m.group(2)) < 1000 else m.group(2)}',
+        updated,
+    )
+    updated = re.sub(
+        r'(respect_retry_after\s*:\s*)false\b',
+        r'\1true',
+        updated,
+    )
+    return updated if updated != snippet else None
+
+
 def build_remediation_recommendation(
     signal: dict[str, Any],
     detection: dict[str, Any],
@@ -943,20 +1106,16 @@ def build_remediation_recommendation(
                 ],
             )
 
-    # Domain-specific recommendations: ONLY cite specific artifact details when actually present in retrieved evidence
-    if domain == 'data_pipeline' and ('read_timeout_seconds' in evidence_blob or 'backoff_strategy' in evidence_blob or 'extract stage' in evidence_blob):
-        proposed_cfg = (
-            current_snippet.replace('read_timeout_seconds: 15', 'read_timeout_seconds: 45').replace('backoff_strategy: none', 'backoff_strategy: exponential_jitter')
-            if current_snippet
-            else None
-        )
+    # Domain-specific recommendations: driven dynamically from retrieved artifacts and evidence (no scenario-hardcoded literals)
+    if domain == 'data_pipeline' and ('timeout' in evidence_blob or 'backoff' in evidence_blob or 'extract' in evidence_blob or current_snippet):
+        proposed_cfg = _propose_timeout_backoff_config(current_snippet)
         patch = _unified_diff(target_path or 'pipeline-config.yaml', current_snippet, proposed_cfg)
         return RemediationRecommendation(
             recommendation_id='rem-' + uuid4().hex[:8],
             action=f'Increase upstream extract read timeout and enable bounded exponential backoff in {target_path or comp}, after verifying upstream DB query health.',
             affected_files_or_services=affected_targets,
             current_observed_state=current_state,
-            proposed_state='read_timeout_seconds: 45 with exponential_jitter backoff while investigating upstream source DB latency.',
+            proposed_state=proposed_cfg or 'Higher read timeout with exponential_jitter backoff while investigating upstream source DB latency.',
             proposed_changes=[
                 ProposedChange(
                     target=target_path or comp,
@@ -975,15 +1134,19 @@ def build_remediation_recommendation(
             ],
         )
 
-    if domain == 'schema_contract' and ('customer_ref' in evidence_blob or 'schema_snapshot' in evidence_blob or 'type mismatch' in evidence_blob):
-        proposed_contract = '{"customer_ref": "integer|string_coercible", "source_region": "string|null"}' if 'customer_ref' in evidence_blob else None
+    if domain == 'schema_contract' and (
+        any(e.get('source_type') == 'schema_snapshot' for e in evidence)
+        or 'type mismatch' in evidence_blob
+        or 'schema' in evidence_blob
+    ):
+        proposed_contract = _propose_schema_contract_fix(current_snippet, previous_snippet)
         patch = _unified_diff(target_path or 'schema_contract.json', current_snippet or previous_snippet, proposed_contract)
         return RemediationRecommendation(
             recommendation_id='rem-' + uuid4().hex[:8],
             action=f'Coordinate with upstream producer to restore compatible field types or stage a backward-compatible schema migration in {target_path or comp}.',
             affected_files_or_services=affected_targets,
             current_observed_state=current_state,
-            proposed_state='Producer and consumer contracts aligned with non-breaking schema evolution.',
+            proposed_state=proposed_contract or 'Producer and consumer contracts aligned with non-breaking schema evolution.',
             proposed_changes=[
                 ProposedChange(
                     target=target_path or comp,
@@ -1002,12 +1165,8 @@ def build_remediation_recommendation(
             ],
         )
 
-    if domain == 'sql_transformation' and ('group by' in evidence_blob or 'compilation error' in evidence_blob):
-        fixed_sql = (
-            current_snippet.replace('GROUP BY order_date;', 'GROUP BY order_date, o.region_code;')
-            if current_snippet and 'GROUP BY order_date;' in current_snippet
-            else None
-        )
+    if domain == 'sql_transformation' and ('group by' in evidence_blob or 'compilation error' in evidence_blob or 'not grouped' in evidence_blob or current_snippet):
+        fixed_sql = _propose_sql_group_by_fix(current_snippet, previous_snippet)
         patch = _unified_diff(target_path or 'transform.sql', current_snippet, fixed_sql)
         return RemediationRecommendation(
             recommendation_id='rem-' + uuid4().hex[:8],
@@ -1033,12 +1192,8 @@ def build_remediation_recommendation(
             ],
         )
 
-    if domain in ('gcp_service', 'service_degradation') and ('pool' in evidence_blob or 'circuit_breaker' in evidence_blob or '503' in evidence_blob):
-        proposed_pool = (
-            current_snippet.replace('acquire_timeout_ms: 500', 'acquire_timeout_ms: 2000').replace('circuit_breaker_enabled: false', 'circuit_breaker_enabled: true')
-            if current_snippet
-            else None
-        )
+    if domain in ('gcp_service', 'service_degradation') and ('pool' in evidence_blob or 'circuit_breaker' in evidence_blob or '503' in evidence_blob or 'timeout' in evidence_blob):
+        proposed_pool = _propose_timeout_backoff_config(current_snippet)
         patch = _unified_diff(target_path or 'pool.yaml', current_snippet, proposed_pool)
         return RemediationRecommendation(
             recommendation_id='rem-' + uuid4().hex[:8],
@@ -1090,11 +1245,11 @@ def build_remediation_recommendation(
             ],
         )
 
-    if domain == 'infrastructure_config' and ('256mi' in evidence_blob or 'oomkilled' in evidence_blob or 'memory limit' in evidence_blob):
+    if domain == 'infrastructure_config' and ('oomkilled' in evidence_blob or 'memory limit' in evidence_blob or 'exit code 137' in evidence_blob or current_snippet):
         patch = _unified_diff(target_path or 'values.yaml', current_snippet, previous_snippet)
         action_msg = (
             f'Restore memory limit above observed working set in {target_path or comp}.'
-            if (previous_snippet or '256mi' in evidence_blob or 'reduced' in evidence_blob)
+            if (previous_snippet or 'reduced' in evidence_blob or re.search(r'limits:\s*\n\s*memory:', current_snippet or ''))
             else f'Inspect container memory limits and OOMKilled pressure in {target_path or comp}.'
         )
         return RemediationRecommendation(
@@ -1122,13 +1277,7 @@ def build_remediation_recommendation(
         )
 
     if domain == 'api_dependency' and ('429' in evidence_blob or 'retry-after' in evidence_blob or 'rate limit' in evidence_blob):
-        proposed_client = (
-            current_snippet.replace('max_retries: 10', 'max_retries: 3')
-            .replace('backoff_ms: 100', 'backoff_ms: 1000')
-            .replace('respect_retry_after: false', 'respect_retry_after: true')
-            if current_snippet
-            else None
-        )
+        proposed_client = _propose_rate_limit_config(current_snippet)
         patch = _unified_diff(target_path or 'http_client.yaml', current_snippet, proposed_client)
         return RemediationRecommendation(
             recommendation_id='rem-' + uuid4().hex[:8],
@@ -1179,7 +1328,7 @@ def build_remediation_recommendation(
             ],
         )
 
-    if domain == 'application_code' and ('retry_limit' in evidence_blob or 'typeerror' in evidence_blob or current_snippet):
+    if domain == 'application_code' and ('typeerror' in evidence_blob or 'valueerror' in evidence_blob or 'keyerror' in evidence_blob or 'unhandled' in evidence_blob or current_snippet):
         patch = _unified_diff(target_path or 'handler.py', current_snippet, previous_snippet)
         return RemediationRecommendation(
             recommendation_id='rem-' + uuid4().hex[:8],

@@ -11,6 +11,7 @@ WORKDIR /app
 COPY backend/requirements.txt ./requirements.txt
 RUN pip install --no-cache-dir -r requirements.txt
 COPY backend/app ./app
+COPY prompts ./prompts
 COPY schemas ./schemas
 COPY incident-bundles ./incident-bundles
 COPY --from=frontend-build /web/dist ./static

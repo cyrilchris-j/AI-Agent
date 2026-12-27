@@ -1,57 +1,75 @@
 # TraceRoot AI Level 2 — Usage Declaration
 
-This declaration documents the actual models, configuration parameters, observed token consumption, tool calls, external services, and human-review boundaries recorded during Level 2 verification.
+In compliance with **SHAASTRA 2027 / IITM FedEx SMART Center Self-Healing Platform Hackathon Rules & FAQ Q78**, this declaration documents all AI models, prompt versions, deterministic seeds/temperatures, tool calls, execution timings, token metrics, computational resources, and external services.
 
-## 1. Models & Provider Configuration
+---
 
-| Item | Verified Value | Notes |
-|---|---|---|
-| Default Engine | `deterministic-local-v2` (`mock` when no keys configured) | Deterministic local investigation, triage, correlation, remediation planning, and risk engine |
-| Google Gemini Provider | `gemini` (`gemini-flash-latest` / auto-discovered active model) | Configured via `GEMINI_API_KEY` and `GEMINI_MODEL` (`temperature=0`, `max_tokens=1024`) |
-| Groq Provider | `groq` (`llama-3.3-70b-versatile` / auto-discovered active model) | Configured via `GROQ_API_KEY` and `GROQ_MODEL` (`temperature=0`, `max_tokens=1024`) |
-| OpenAI Provider | `openai` (`gpt-4o-mini` default) | Configured via `OPENAI_API_KEY` and `OPENAI_MODEL` (`temperature=0`, `max_tokens=1024`) |
-| Multi-Provider Mode | `auto` / `multi` | Runs all configured providers and records per-provider status & tokens; falls back safely to deterministic local inference |
+## 1. Models, Prompts & Configuration
 
-## 2. Recorded Run Usage Totals (12-Scenario Verification Suite)
+| Provider | Model Identifier | Temperature | Seed | Versioned Prompt Files | Status / Purpose |
+|---|---|---|---|---|---|
+| **Deterministic Engine** | `deterministic-local-v2` | `0.0` | Deterministic rules | N/A (local rules & AST/regex diffing) | Always-available offline core engine (`mock` mode or fallback) |
+| **Google Gemini** | `gemini-flash-latest` (configurable via `GEMINI_MODEL`, auto-discovers via native `/v1beta/models` on 404) | `0.0` (`GEMINI_TEMPERATURE`) | Optional (`LLM_SEED`) | `prompts/hypothesis_v2.txt`, `prompts/error_analysis_v2.txt` | Optional cloud reasoning & remediation wording layer (`GEMINI_API_KEY`) |
+| **Groq** | `llama-3.3-70b-versatile` (configurable via `GROQ_MODEL`, auto-discovers active `/models` e.g. `openai/gpt-oss-120b`) | `0.0` (`GROQ_TEMPERATURE`) | Optional (`LLM_SEED`) | `prompts/hypothesis_v2.txt`, `prompts/error_analysis_v2.txt` | Optional low-latency cloud synthesis layer (`GROQ_API_KEY`) |
+| **OpenAI (Optional)** | `gpt-4o-mini` (`OPENAI_MODEL`) | `0.0` (`OPENAI_TEMPERATURE`) | Optional (`LLM_SEED`) | `prompts/hypothesis_v2.txt`, `prompts/error_analysis_v2.txt` | Optional OpenAI ChatGPT synthesis (`OPENAI_API_KEY`) |
 
-Recorded directly from `GET /api/usage` after executing all 12 incident bundles in `incident-bundles/` against the running backend (`LLM_PROVIDER=mock`):
+> **Important Grounding Rule:** Even when external LLMs run, every cited `supporting_evidence_ids` entry is validated against actually retrieved evidence IDs (`_sanitize_analysis_output()` + `validate_evidence_references()`), and `execution_status` remains hard-locked to `"NOT_EXECUTED"`.
 
-| Metric | Recorded Total |
-|---|---|
-| Total Investigations Run | `12` |
-| Model Provider / Version | `mock` / `deterministic-local-v2` |
-| External LLM Invocations | `0` (`token_count_method: "none"`) |
-| Prompt Tokens Consumed | `0` |
-| Completion Tokens Consumed | `0` |
-| Total Read-Only Tool Calls | `22` (`2` calls for multi-pass artifact scenarios, `1` call for single-pass scenarios) |
-| Remediations Executed | `0` (`execution_status = NOT_EXECUTED` across 100% of runs) |
+---
 
-### Per-Scenario Breakdown
+## 2. Recorded Local Verification Suite Totals (12 Scenarios, Deterministic Engine)
 
-| Scenario ID | Incident ID | Outcome | Domain Classified | Severity | Confidence | Tool Calls | Duration | Approval Status | Execution Status |
-|---|---|---|---|---|---:|---:|---:|---|---|
-| `pipeline` | `inc-99f5d079` | `incident` | `data_pipeline` | `high` | 70 | 2 | 0.004s | `PENDING` | `NOT_EXECUTED` |
-| `schema` | `inc-60eda8e4` | `incident` | `schema_contract` | `high` | 70 | 2 | 0.004s | `PENDING` | `NOT_EXECUTED` |
-| `sql` | `inc-883b1e54` | `incident` | `sql_transformation` | `high` | 70 | 2 | 0.004s | `APPROVED` | `NOT_EXECUTED` |
-| `gcp` | `inc-c0e0bade` | `incident` | `gcp_service` | `critical` | 70 | 2 | 0.004s | `PENDING` | `NOT_EXECUTED` |
-| `auth` | `inc-6c20be9d` | `incident` | `auth_connectivity` | `critical` | 70 | 2 | 0.004s | `PENDING` | `NOT_EXECUTED` |
-| `infra` | `inc-79ccd745` | `incident` | `infrastructure_config` | `high` | 70 | 2 | 0.004s | `PENDING` | `NOT_EXECUTED` |
-| `api` | `inc-1496b0fa` | `incident` | `api_dependency` | `critical` | 70 | 2 | 0.004s | `PENDING` | `NOT_EXECUTED` |
-| `quality` | `inc-b7a7da64` | `incident` | `data_quality` | `high` | 70 | 2 | 0.003s | `PENDING` | `NOT_EXECUTED` |
-| `code` | `inc-9a2bbbff` | `incident` | `application_code` | `high` | 70 | 2 | 0.004s | `PENDING` | `NOT_EXECUTED` |
-| `false_alarm` | `inc-412e669b` | `false_alarm` | `unknown` | `low` | 67 | 1 | 0.003s | `REJECTED` | `NOT_EXECUTED` |
-| `uncertain` | `inc-bdae8428` | `uncertain` | `unknown` | `low` | 28 | 1 | 0.002s | `PENDING` | `NOT_EXECUTED` |
-| `conflicting` | `inc-252ffa56` | `incident` | `unknown` | `medium` | 53 | 2 | 0.003s | `FURTHER_INVESTIGATION_REQUESTED` | `NOT_EXECUTED` |
+Executed locally via `generate_deliverables.py` across all 12 bundles under `incident-bundles/` in `deterministic-local-v2` (`mock`) mode:
 
-## 3. Tool Calls & External Services
+- **Total Investigations Executed:** `12`
+- **Total Model Invocations (Offline Verification Run):** `0` (external keys intentionally unset for reproducible offline package generation)
+- **Prompt / Completion Tokens (Offline Verification Run):** `0` / `0` (`token_count_method: "none"`)
+- **Total Named Read-Only Tool Calls:** `51` (`inspect_logs`, `query_alerts_and_metrics`, `inspect_execution_history`, `inspect_dependencies`, `inspect_configs_and_code`)
+- **Total Investigation Wall Time Across All 12 Scenarios:** `0.047s` (`3–5ms` per bundle locally)
+- **Remediations Executed:** `0` (`execution_status == "NOT_EXECUTED"` for 12/12 runs; HTTP `403` confirmed on `/execute`)
 
-| Service / Adapter | Mode | Status During Verification | Access Level |
-|---|---|---|---|
-| `Local incident bundle` | Read-only (`read_telemetry`, `read_artifacts`) | Active (22 calls) | Synthetic local JSON bundles (`incident-bundles/`) & custom uploads |
-| `Live Website Probe` | Read-only HTTP GET (`fetch`, SSRF-guarded) | Active on `target_url` | Public HTTP/HTTPS status, latency, and headers |
-| Local Persistence (`SQLite`) | Internal report & audit storage | Active (`traceroot.db`) | Stores reports, approval state, and audit logs only |
+### Per-Scenario Breakdown (Observed Artifacts in `output/`)
 
-## 4. Human Involvement & Execution Boundary
+| Scenario | Classification | Outcome | Severity | Confidence | Tool Calls | Duration | Final Gate State | Execution Status |
+|---|---|---|---|---:|---:|---:|---|---|
+| `pipeline` | `data_pipeline` | `incident` | `high` | 70 | 5 | 0.005s | `PENDING` | `NOT_EXECUTED` |
+| `schema` | `schema_contract` | `incident` | `high` | 70 | 5 | 0.004s | `PENDING` | `NOT_EXECUTED` |
+| `sql` | `sql_transformation` | `incident` | `high` | 70 | 5 | 0.004s | `APPROVED` | `NOT_EXECUTED` |
+| `gcp` | `gcp_service` | `incident` | `critical` | 70 | 5 | 0.004s | `PENDING` | `NOT_EXECUTED` |
+| `auth` | `auth_connectivity` | `incident` | `critical` | 70 | 5 | 0.004s | `PENDING` | `NOT_EXECUTED` |
+| `infra` | `infrastructure_config` | `incident` | `high` | 70 | 5 | 0.004s | `PENDING` | `NOT_EXECUTED` |
+| `api` | `api_dependency` | `incident` | `critical` | 70 | 5 | 0.004s | `PENDING` | `NOT_EXECUTED` |
+| `quality` | `data_quality` | `incident` | `high` | 70 | 4 | 0.004s | `PENDING` | `NOT_EXECUTED` |
+| `code` | `application_code` | `incident` | `high` | 70 | 5 | 0.004s | `PENDING` | `NOT_EXECUTED` |
+| `false_alarm` | `unknown` | `false_alarm` | `low` | 67 | 2 | 0.003s | `REJECTED` | `NOT_EXECUTED` |
+| `uncertain` | `unknown` | `uncertain` | `low` | 28 | 2 | 0.003s | `PENDING` | `NOT_EXECUTED` |
+| `conflicting` | `unknown` | `incident` | `medium` | 53 | 3 | 0.004s | `FURTHER_INVESTIGATION_REQUESTED` | `NOT_EXECUTED` |
 
-- Human reviewers interact exclusively at the **Human Approval Gate** (`/approvals` or `POST /api/incidents/{id}/approval`), recording `APPROVE`, `REJECT`, or `REQUEST_FURTHER_INVESTIGATION` along with reviewer identity, role, timestamp, and comments.
-- No automated remediation execution capability exists anywhere in the codebase. Every generated approval package and audit entry records `execution_status = "NOT_EXECUTED"`.
+### Cloud Multi-Provider Telemetry Observed in Production
+
+During deployed evaluation on Render (`https://ai-agent-70yv.onrender.com`) probing live Vercel URLs in `multi` mode, Groq model auto-discovery recovered onto `openai/gpt-oss-120b` across `2` calls consuming `1787` total tokens and `1733` total tokens (`provider_reported`), alongside `1` live HTTPS GET probe per investigation. Google Gemini `gemini-2.5-flash` deprecated-endpoint fallback (`404`) was patched to default to `gemini-flash-latest` with `/v1beta/models` auto-discovery and verified via mocked multi-provider test (`test_multi_llm_gemini_groq_and_db_url_normalization`).
+
+---
+
+## 3. Computational Resources, Tools & External Services
+
+- **Computational Utilization**: CPU-only execution (`Python 3.9.6` local macOS / `Python 3.12-slim` Docker on Render 0.5 vCPU, 512 MB RAM); no GPU required. Database storage via SQLite or PostgreSQL (`traceroot.db`).
+- **Read-Only Agent Tools** (`backend/app/workflow.py`, `backend/app/adapters.py`):
+  - `inspect_logs` (application, query, pipeline, cloud logs)
+  - `query_alerts_and_metrics` (metrics, pipeline runs, data-quality reports, health probes)
+  - `inspect_execution_history` (job run & git/change history)
+  - `inspect_dependencies` (service map edges & blast radius)
+  - `inspect_configs_and_code` (YAML/Terraform/JSON schema/SQL/code snapshots)
+  - `probe_live_endpoint` (`UrlProbeAdapter`: read-only SSRF-protected public HTTP GET checks)
+- **External Services**:
+  - `generativelanguage.googleapis.com` (Google Gemini REST, optional)
+  - `api.groq.com` (Groq REST, optional)
+  - `api.openai.com` (OpenAI REST, optional)
+  - Public HTTPS endpoints explicitly submitted by users for read-only health inspection (private/loopback/link-local CIDRs blocked).
+
+---
+
+## 4. Human Involvement & Attribution
+
+- Human engineers trigger investigations and make final decisions (`APPROVE`, `REJECT`, `REQUEST_FURTHER_INVESTIGATION`) at the Approval Gate, and manually carry out any approved remediation outside TraceRoot AI.
+- Live token totals, model invocations, prompt versions, temperature, seed, and execution time are recorded dynamically per investigation and aggregated in `GET /api/usage`.
