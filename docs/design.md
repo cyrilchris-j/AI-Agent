@@ -43,12 +43,12 @@ Adding a new failure class requires changes in three modular locations without m
 ## 5. Read-Only Tools, Guardrails & Human Approval Gate
 
 - **Tool & Adapter Guardrails:** Every adapter inherits `SourceAdapter`, enforces `assert_read_only()` (`read`, `list`, `query_readonly`, `fetch`, `search`, `inspect`), uses bounded read-only operations (local bundle parsing and SSRF-blocked HTTP GET `UrlProbeAdapter`), and never exposes shell, write-SQL, git-push, or restart primitives.
-- **Untrusted Evidence & Redaction:** Retrieved text is scrubbed via regex/key redaction (`redact()`) before persistence and wrapped in `<UNTRUSTED_*>` XML delimiters when sent to OpenAI / Groq inference; detected prompt injections set `prompt_injection_detected=true` without altering workflow execution.
+- **Untrusted Evidence & Redaction:** Retrieved text is scrubbed via regex/key redaction (`redact()`) before persistence and wrapped in `<UNTRUSTED_*>` XML delimiters when sent to Gemini / Groq / OpenAI inference; detected prompt injections set `prompt_injection_detected=true` without altering workflow execution.
 - **Approval Gate Authorization & Non-Execution:** `POST /api/incidents/{id}/approval` validates `ApprovalActionRequest` (`APPROVE`, `REJECT`, `REQUEST_FURTHER_INVESTIGATION`), blocks `observer`/`viewer`/`agent` roles via `authorize_approval_action()`, enforces `APPROVAL_API_TOKEN` when configured, rejects any truthy `execute`/`apply` flag via `assert_no_execution_allowed()` (HTTP `403`), and records `execution_status="NOT_EXECUTED"` in both `ApprovalPackage` and `audit_logs`. Calling `POST /api/incidents/{id}/execute` always returns HTTP `403` and writes an `EXECUTION_BLOCKED` audit entry.
 
 ## 6. Known Limitations
 
 - **Telemetry completeness:** Diagnosis precision depends on supplied logs, metrics, and artifact snapshots; missing live connectors yield conservative confidence capped at `70` and explicit missing-information lists.
 - **Uncalibrated scores:** Confidence scores and qualitative failure probability bands are deterministic heuristics and require empirical calibration against labeled production incident histories before automated SLA gating.
-- **Optional external integrations:** OpenAI and Groq adapters degrade safely to deterministic local mode when environment credentials are absent or quota-limited.
+- **Optional external integrations:** Gemini, Groq, and OpenAI adapters degrade safely to deterministic local mode when environment credentials are absent or quota-limited.
 - **Single-tenant demo authorization:** Local role checking demonstrates reviewer vs. read-only observer enforcement; production deployments should enable `APPROVAL_API_TOKEN` or integrate upstream SSO/OIDC authentication behind TLS.

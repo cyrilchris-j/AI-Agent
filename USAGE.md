@@ -7,8 +7,9 @@ This declaration documents the actual models, configuration parameters, observed
 | Item | Verified Value | Notes |
 |---|---|---|
 | Default Engine | `deterministic-local-v2` (`mock` when no keys configured) | Deterministic local investigation, triage, correlation, remediation planning, and risk engine |
-| OpenAI Provider | `openai` (`gpt-4o-mini` default) | Configured via `OPENAI_API_KEY` and `OPENAI_MODEL` (`temperature=0`, `max_tokens=450`) |
-| Groq Provider | `groq` (`llama-3.3-70b-versatile` / auto-discovered active model) | Configured via `GROQ_API_KEY` and `GROQ_MODEL` (`temperature=0`, `max_tokens=450`) |
+| Google Gemini Provider | `gemini` (`gemini-2.5-flash` default) | Configured via `GEMINI_API_KEY` and `GEMINI_MODEL` (`temperature=0`, `max_tokens=1024`) |
+| Groq Provider | `groq` (`llama-3.3-70b-versatile` / auto-discovered active model) | Configured via `GROQ_API_KEY` and `GROQ_MODEL` (`temperature=0`, `max_tokens=1024`) |
+| OpenAI Provider | `openai` (`gpt-4o-mini` default) | Configured via `OPENAI_API_KEY` and `OPENAI_MODEL` (`temperature=0`, `max_tokens=1024`) |
 | Multi-Provider Mode | `auto` / `multi` | Runs all configured providers and records per-provider status & tokens; falls back safely to deterministic local inference |
 
 ## 2. Recorded Run Usage Totals (12-Scenario Verification Suite)

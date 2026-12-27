@@ -15,7 +15,7 @@ TraceRoot AI is a read-only, evidence-driven incident intelligence, root-cause d
 | Frontend | React 19, Vite, TypeScript, Tailwind CSS, Recharts, React Flow | 10-page interactive dashboard, dependency graph, custom bundle runner, and Human Approval Gate |
 | Backend | Python 3.9+ / 3.12, FastAPI, Pydantic v2, LangGraph | Stateful 13-node investigation & planning workflow, schema validation, read-only authorization, and reporting |
 | Persistence | SQLAlchemy (SQLite locally / PostgreSQL in Docker Compose) | Incident reports, approval packages, human decision history, and immutable audit logs |
-| AI Reasoning | Deterministic local inference engine + OpenAI (ChatGPT) & Groq REST APIs | Post-evidence error synthesis behind strict JSON validation and evidence grounding |
+| AI Reasoning | Deterministic local inference engine + Google Gemini, Groq & OpenAI REST APIs | Post-evidence error synthesis behind strict JSON validation and evidence grounding |
 | Read-Only Connectors | Local Incident Bundles, Raw Error Logs, Live Website Probe | Bounded read-only telemetry & HTTP GET inspection (SSRF-guarded) |
 
 ```mermaid
@@ -25,7 +25,7 @@ flowchart LR
   API --> LG[LangGraph 13-Stage Workflow]
   LG --> SAFE[Redaction + Injection Guard + Read-Only Gate]
   LG --> ENG[Autonomous Telemetry & Artifact Investigator]
-  LG --> AI[OpenAI / Groq / Deterministic Local Engine]
+  LG --> AI[Google Gemini / Groq / OpenAI / Deterministic Local Engine]
   LG --> SRC[Read-Only Adapters: Local Bundles & Live Website Probe]
   LG --> PKG[Validated JSON, Markdown & HTML Approval Packages]
   PKG --> GATE[Human Approval Gate: Approve / Reject / Further Investigation]
@@ -68,9 +68,10 @@ Copy `.env.example` to `.env`. Never commit `.env` or place credentials in front
 
 | Variable | Purpose | Default |
 |---|---|---|
-| `LLM_PROVIDER` | `auto` (uses configured OpenAI/Groq, else deterministic), `multi`, `openai`, `groq`, or `mock` | `auto` |
-| `OPENAI_API_KEY`, `OPENAI_MODEL` | Optional OpenAI (ChatGPT) API key and model ID | unset (`gpt-4o-mini`) |
+| `LLM_PROVIDER` | `auto` (uses configured Gemini/Groq/OpenAI, else deterministic), `multi`, `gemini`, `groq`, `openai`, or `mock` | `auto` |
+| `GEMINI_API_KEY`, `GEMINI_MODEL` | Optional Google Gemini API key and model ID | unset (`gemini-2.5-flash`) |
 | `GROQ_API_KEY`, `GROQ_MODEL` | Optional Groq API key and model ID (auto-discovers active model if needed) | unset (`llama-3.3-70b-versatile`) |
+| `OPENAI_API_KEY`, `OPENAI_MODEL` | Optional OpenAI (ChatGPT) API key and model ID | unset (`gpt-4o-mini`) |
 | `APPROVAL_API_TOKEN` | Optional bearer/header token required for `/approval` & `/reinvestigate` | unset (role check active) |
 | `DATABASE_URL` | SQLAlchemy store (`sqlite:///./traceroot.db` or Postgres URI) | `sqlite:///./traceroot.db` |
 | `CORS_ORIGINS` | Allowed frontend origins (comma-separated, e.g., Vercel URL) | `http://localhost:5173` |

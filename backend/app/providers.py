@@ -93,7 +93,7 @@ class MockProvider(ModelProvider):
 
 
 class _OpenAICompatibleProvider(ModelProvider):
-    """Shared REST client for OpenAI-compatible Chat Completions APIs (OpenAI ChatGPT & Groq)."""
+    """Shared REST client for OpenAI-compatible Chat Completions APIs (OpenAI ChatGPT, Google Gemini & Groq)."""
 
     def __init__(
         self,
@@ -119,10 +119,10 @@ class _OpenAICompatibleProvider(ModelProvider):
             if r.status_code != 200:
                 return None
             models = r.json().get('data') or []
-            ids = [str(m.get('id', '')) for m in models if isinstance(m, dict) and m.get('id')]
-            skip = ('whisper', 'tts', 'guard', 'safeguard', 'orpheus', 'embed', 'dall-e', 'moderation', 'audio', 'realtime', 'transcribe')
+            ids = [str(m.get('id', '')).removeprefix('models/') for m in models if isinstance(m, dict) and m.get('id')]
+            skip = ('whisper', 'tts', 'guard', 'safeguard', 'orpheus', 'embed', 'dall-e', 'moderation', 'audio', 'realtime', 'transcribe', 'imagen', 'veo')
             chat_ids = [mid for mid in ids if not any(tok in mid.lower() for tok in skip)]
-            for preferred in ('gpt-4o-mini', 'openai/gpt-oss-120b', 'openai/gpt-oss-20b', 'llama-3.3', 'llama-4', 'llama-3.1', 'qwen'):
+            for preferred in ('gemini-2.5-flash', 'gemini-2.5-pro', 'gemini-2.0-flash', 'gpt-4o-mini', 'openai/gpt-oss-120b', 'openai/gpt-oss-20b', 'llama-3.3', 'llama-4', 'llama-3.1', 'qwen'):
                 for mid in chat_ids:
                     if preferred in mid.lower():
                         return mid
@@ -228,7 +228,7 @@ class _OpenAICompatibleProvider(ModelProvider):
             f'EVIDENCE={json.dumps(evidence, default=str)[:8000]}'
             f'</UNTRUSTED_TELEMETRY>'
         )
-        raw = self._chat(system, user, max_tokens=450)
+        raw = self._chat(system, user, max_tokens=1024)
         parsed = _parse_json_payload(raw)
         clean = _sanitize_analysis_output(parsed, valid_ids)
         if clean:
@@ -247,6 +247,21 @@ class OpenAIProvider(_OpenAICompatibleProvider):
             base_url=os.getenv('OPENAI_BASE_URL', 'https://api.openai.com/v1'),
             model_id=os.getenv('OPENAI_MODEL', 'gpt-4o-mini'),
             temperature=float(os.getenv('OPENAI_TEMPERATURE', '0')),
+            use_json_response_format=True,
+        )
+
+
+class GeminiProvider(_OpenAICompatibleProvider):
+    def __init__(self) -> None:
+        api_key = (os.getenv('GEMINI_API_KEY') or os.getenv('GOOGLE_API_KEY') or '').strip()
+        if not api_key:
+            raise RuntimeError('GEMINI_API_KEY is not configured')
+        super().__init__(
+            name='gemini',
+            api_key=api_key,
+            base_url=os.getenv('GEMINI_BASE_URL', 'https://generativelanguage.googleapis.com/v1beta/openai'),
+            model_id=os.getenv('GEMINI_MODEL', 'gemini-2.5-flash'),
+            temperature=float(os.getenv('GEMINI_TEMPERATURE', '0')),
             use_json_response_format=True,
         )
 
@@ -362,10 +377,10 @@ class MultiLLMProvider(ModelProvider):
 def configured_ai_providers_status() -> list[dict[str, Any]]:
     return [
         {
-            'name': 'OpenAI (ChatGPT)',
-            'key': 'openai',
-            'configured': bool(os.getenv('OPENAI_API_KEY', '').strip()),
-            'model': os.getenv('OPENAI_MODEL', 'gpt-4o-mini'),
+            'name': 'Google Gemini',
+            'key': 'gemini',
+            'configured': bool((os.getenv('GEMINI_API_KEY') or os.getenv('GOOGLE_API_KEY') or '').strip()),
+            'model': os.getenv('GEMINI_MODEL', 'gemini-2.5-flash'),
         },
         {
             'name': 'Groq',
@@ -373,12 +388,18 @@ def configured_ai_providers_status() -> list[dict[str, Any]]:
             'configured': bool(os.getenv('GROQ_API_KEY', '').strip()),
             'model': os.getenv('GROQ_MODEL', 'llama-3.3-70b-versatile'),
         },
+        {
+            'name': 'OpenAI (ChatGPT)',
+            'key': 'openai',
+            'configured': bool(os.getenv('OPENAI_API_KEY', '').strip()),
+            'model': os.getenv('OPENAI_MODEL', 'gpt-4o-mini'),
+        },
     ]
 
 
 def _build_available_providers() -> list[ModelProvider]:
     active: list[ModelProvider] = []
-    for cls in (OpenAIProvider, GroqProvider):
+    for cls in (GeminiProvider, GroqProvider, OpenAIProvider):
         try:
             active.append(cls())
         except Exception:
@@ -391,6 +412,11 @@ def get_provider() -> ModelProvider:
     mode = os.getenv('LLM_PROVIDER', 'auto').strip().lower()
     if mode == 'mock':
         return MockProvider()
+    if mode == 'gemini':
+        try:
+            return GeminiProvider()
+        except Exception:
+            return MockProvider()
     if mode == 'openai':
         try:
             return OpenAIProvider()

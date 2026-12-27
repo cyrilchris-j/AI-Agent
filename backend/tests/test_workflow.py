@@ -413,7 +413,7 @@ def test_end_to_end_api_approval_gate_and_persistence(monkeypatch, tmp_path):
         assert rerun['diagnosis']['confidence_score'] == reloaded['diagnosis']['confidence_score']
 
 
-def test_multi_llm_openai_groq_and_db_url_normalization(monkeypatch):
+def test_multi_llm_gemini_groq_and_db_url_normalization(monkeypatch):
     import httpx
     from app.db import _normalize_db_url
 
@@ -439,8 +439,8 @@ def test_multi_llm_openai_groq_and_db_url_normalization(monkeypatch):
         return FakeResp({'data': []})
 
     def fake_post(url, headers=None, json=None, data=None, timeout=20.0):
-        if 'openai.com' in url:
-            content = '{"root_cause_explanation": "OpenAI observed read timeout at 15s.", "supporting_evidence_ids": ["ev-fabricated-ignore"], "recommended_action": "Increase read timeout", "remediation_justification": "Matches timeout log", "risk_notes": "Low config risk", "validation_checks": ["Monitor throughput"]}'
+        if 'generativelanguage.googleapis.com' in url:
+            content = '{"root_cause_explanation": "Gemini observed read timeout at 15s.", "supporting_evidence_ids": ["ev-fabricated-ignore"], "recommended_action": "Increase read timeout", "remediation_justification": "Matches timeout log", "risk_notes": "Low config risk", "validation_checks": ["Monitor throughput"]}'
             return FakeResp({'choices': [{'message': {'content': content}}], 'usage': {'prompt_tokens': 110, 'completion_tokens': 25}})
         if 'api.groq.com' in url:
             if (json or {}).get('model') != 'openai/gpt-oss-120b':
@@ -451,8 +451,9 @@ def test_multi_llm_openai_groq_and_db_url_normalization(monkeypatch):
 
     monkeypatch.setattr(httpx, 'get', fake_get)
     monkeypatch.setattr(httpx, 'post', fake_post)
-    monkeypatch.setenv('LLM_PROVIDER', 'multi')
-    monkeypatch.setenv('OPENAI_API_KEY', 'sk-test-openai')
+    monkeypatch.delenv('OPENAI_API_KEY', raising=False)
+    monkeypatch.setenv('LLM_PROVIDER', 'auto')
+    monkeypatch.setenv('GEMINI_API_KEY', 'AIzaTestGeminiKey1234567890123456789012345')
     monkeypatch.setenv('GROQ_API_KEY', 'gsk_test_groq')
     get_provider.cache_clear()
     try:
@@ -462,7 +463,7 @@ def test_multi_llm_openai_groq_and_db_url_normalization(monkeypatch):
         assert r.usage['prompt_tokens'] == 205
         assert r.usage['completion_tokens'] == 45
         assert r.usage['token_count_method'] == 'provider_reported'
-        assert any('OpenAI observed read timeout' in step for step in r.diagnosis.causal_chain)
+        assert any('Gemini observed read timeout' in step for step in r.diagnosis.causal_chain)
         assert len(r.usage.get('model_perspectives', [])) == 2
         assert r.execution_status == 'NOT_EXECUTED'
 
@@ -473,7 +474,7 @@ def test_multi_llm_openai_groq_and_db_url_normalization(monkeypatch):
         )
 
         # Missing keys fall back cleanly to deterministic mock provider
-        monkeypatch.delenv('OPENAI_API_KEY')
+        monkeypatch.delenv('GEMINI_API_KEY')
         monkeypatch.delenv('GROQ_API_KEY')
         monkeypatch.delenv('LLM_PROVIDER')
         get_provider.cache_clear()

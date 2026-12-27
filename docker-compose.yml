@@ -19,10 +19,12 @@ services:
       DATABASE_URL: postgresql+psycopg://traceroot_ro:${POSTGRES_PASSWORD:-local_demo_only}@postgres:5432/traceroot
       CORS_ORIGINS: http://localhost:8000
       LLM_PROVIDER: ${LLM_PROVIDER:-auto}
-      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
-      OPENAI_MODEL: ${OPENAI_MODEL:-gpt-4o-mini}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-2.5-flash}
       GROQ_API_KEY: ${GROQ_API_KEY:-}
       GROQ_MODEL: ${GROQ_MODEL:-llama-3.3-70b-versatile}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      OPENAI_MODEL: ${OPENAI_MODEL:-gpt-4o-mini}
       APPROVAL_API_TOKEN: ${APPROVAL_API_TOKEN:-}
       MAX_TOOL_CALLS: ${MAX_TOOL_CALLS:-10}
       MAX_INVESTIGATION_LOOPS: ${MAX_INVESTIGATION_LOOPS:-2}
