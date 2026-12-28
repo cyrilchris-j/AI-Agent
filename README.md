@@ -213,4 +213,4 @@ npm test && npm run build
 2. When no `GEMINI_API_KEY`, `GROQ_API_KEY`, or `OPENAI_API_KEY` is supplied, the local deterministic engine handles classification, diff synthesis, and confidence calibration, capping synthetic bundle confidence at `70/100`.
 3. `probability` in risk assessments is an uncalibrated qualitative heuristic derived from confidence, contradiction count, and dependency fan-out.
 4. Prompt injection detection relies on pattern heuristics combined with `<UNTRUSTED_*>` isolation and Pydantic/evidence-ID output validation.
-5. Approval UI authentication uses an optional shared `APPROVAL_API_TOKEN` plus explicit role checks rather than enterprise OIDC SSO.
+5. Approval UI authentication uses an optional shared `APPROVAL_API_TOKEN` plus explicit role checks rather than enterprise OIDC SSO
