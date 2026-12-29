@@ -14,15 +14,15 @@ TraceRoot AI **never** mutates infrastructure, executes shell commands, applies 
 
 - **13-node LangGraph cyclic agent** (`ingest_signal → detect_anomaly → generate_hypotheses → plan_investigation → collect_evidence → correlate_evidence → trace_dependencies → evaluate_hypotheses ⇄ collect_evidence → diagnose_root_cause → recommend_remediation → assess_risk → plan_validation_rollback → generate_approval_package`).
 - **Named adaptive read-only tools**: `inspect_logs`, `query_alerts_and_metrics`, `inspect_execution_history`, `inspect_dependencies`, `inspect_configs_and_code`, and SSRF-safe `probe_live_endpoint` (`Live Website Probe`).
-- **Generic, zero-hardcoding diagnosis & patch synthesis**: Dynamic JSON schema merging, SQL `SELECT`/`GROUP BY` AST-like regex reconciliation, YAML timeout/backoff scaling, and rate-limit tuning without hardcoded scenario strings or answer keys (`strip_answer_keys()`).
+- **Generic, zero-hardcoding diagnosis & patch synthesis**: Dynamic JSON schema merging, SQL `SELECT`/`GROUP BY` pattern matching, YAML timeout/backoff scaling, and rate-limit tuning without hardcoded scenario strings or answer keys (`strip_answer_keys()`).
 - **Honest uncertainty & alert correlation**: Classifies `duplicate_alert_storm`, `correlated_multi_symptom` (across dependency edges), and `independent_failures_detected`; lowers confidence under conflicting probes; reports missing evidence explicitly.
-- **Full 10-page React + TypeScript Dashboard** and **JSON Schema-validated Approval Packages** (`schemas/approval-package.schema.json`) with RBAC-protected **Approve / Reject / Request Further Investigation** human gate actions.
+- **Full 10-page React + TypeScript Dashboard** and **JSON Schema-validated Approval Packages** (`schemas/approval-package.schema.json`) with role checks and optional token protection for **Approve / Reject / Request Further Investigation** human gate actions.
 
 ---
 
 ## 2. System Requirements & Software Dependencies
 
-- **Runtime**: Python `3.9+` (local) or Python `3.12` (Docker container), Node.js `18+` (local) or `22` (Docker build), SQLite (default local) or PostgreSQL (`DATABASE_URL`).
+- **Runtime**: Python `3.9+` (local) or Python `3.12` (Docker container), Node.js `22.12+` (local) or `22` (Docker build), SQLite (default local) or PostgreSQL (`DATABASE_URL`).
 - **Compute**: CPU-only; >= 512 MB RAM and ~500 MB free disk.
 - **Python Dependencies** (`backend/requirements.txt`):
   - `fastapi==0.115.12`, `uvicorn[standard]==0.34.2`
@@ -34,6 +34,10 @@ TraceRoot AI **never** mutates infrastructure, executes shell commands, applies 
 ---
 
 ## 3. Installation & Setup
+
+### Local one-command setup
+
+On macOS or Linux with Python and Node installed, run `./start.sh` from the repository root. It installs dependencies, builds the dashboard and starts FastAPI at `http://127.0.0.1:8000`. The default database is local SQLite. Use `LLM_PROVIDER=mock ./start.sh` for a credential-free demo. The first installation needs network access.
 
 ### Option A — One-Command Docker Setup (Full Stack + PostgreSQL)
 
@@ -52,7 +56,7 @@ docker compose up --build
 pip install -r backend/requirements.txt
 
 # 2. Install frontend dependencies & build/run
-npm install
+npm ci
 
 # Terminal 1 — Start FastAPI backend (SQLite default)
 PYTHONPATH=backend uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
@@ -76,7 +80,7 @@ Configure via `.env` (locally) or hosting platform secrets (Render / Vercel). **
 | `GROQ_API_KEY` | Backend | Groq inference key | Optional (auto-discovers active model) |
 | `GROQ_MODEL` | Backend | Groq model ID | `llama-3.3-70b-versatile` |
 | `OPENAI_API_KEY` | Backend | Optional OpenAI ChatGPT key | Optional (`gpt-4o-mini`) |
-| `LLM_PROVIDER` | Backend | `auto`, `multi`, `gemini`, `groq`, `openai`, or `mock` | `auto` |
+| `LLM_PROVIDER` | Backend | `auto`, `multi`, `groq_gemini`, `gemini`, `groq`, `openai`, or `mock` | `auto` |
 | `LLM_SEED` | Backend | Optional deterministic seed integer | Unset (`temperature=0`) |
 | `DATABASE_URL` | Backend | SQLite or PostgreSQL URL | `sqlite:///./traceroot.db` |
 | `CORS_ORIGINS` | Backend | Comma-separated allowed frontend origins | `http://localhost:5173` |
@@ -87,6 +91,15 @@ Configure via `.env` (locally) or hosting platform secrets (Render / Vercel). **
 When no cloud LLM key is configured (`mock` or unset keys), `MockProvider` (`deterministic-local-v2`) executes the full workflow offline. Versioned system prompts reside in `prompts/hypothesis_v2.txt` and `prompts/error_analysis_v2.txt`.
 
 ---
+
+### Render API and Vercel dashboard
+
+- On Render, use the repository Dockerfile and set the health check path to `/api/health`. Configure `LLM_PROVIDER=auto`, `GROQ_API_KEY` and `GEMINI_API_KEY` as server variables. Omit model overrides to use the defaults above. Restart after changing variables.
+- With both keys, `auto` selects the `multi` engine and requests suggestions from both providers concurrently in each phase. An OpenAI key enables a third provider in this mode. Use `groq_gemini` to restrict the selection to those two providers. One configured key selects one provider. The local diagnosis survives unavailable models and rejected citations.
+- For this project's split deployment, set Render's `CORS_ORIGINS=https://ai-agentiitm.vercel.app` and Vercel's `VITE_API_URL=https://ai-agent-70yv.onrender.com`. Rebuild the frontend after changing the URL. Keep provider and reviewer secrets out of Vercel's public build variables. The dashboard served directly at the Render root uses same-origin requests with no Vite URL.
+- `GET /api/health` and `GET /api/incidents` require no model calls. If history is slow to load, the dashboard shows connection progress and retries transient reads once. A failed submission is never replayed automatically. Check incident history before resubmitting.
+- In **Integrations & Settings**, check selection mode and provider configuration. Run **Investigate signal**, then inspect **AI provider telemetry** on the incident for model attempts and accepted analyses. See [usage reporting](USAGE.md).
+- For a shared demo, set a private `APPROVAL_API_TOKEN` on the backend and enter it only in the review form. Without it, reviewer roles are self-declared. Restrict public access to the demo and use sanitized input. Use persistent database storage if history needs to survive container replacement.
 
 ## 5. Incident Input Format
 
@@ -125,6 +138,14 @@ TraceRoot AI accepts JSON incident bundles validated against `schemas/incident-b
 
 ## 6. Execution Instructions (UI, API & Unseen-Bundle CLI)
 
+### Start from one signal
+
+Click **Investigate signal** or run the command below. Only the initial symptom is submitted. Read-only tools query five snapshots in `platform/` and the trace identifies which records informed the conclusion.
+
+```bash
+PYTHONPATH=backend .venv/bin/python -m app.cli --signal platform/signal.json --out output/cli-eval
+```
+
 ### A. Evaluate Any Unseen Bundle via CLI (Recommended for Judges)
 
 ```bash
@@ -135,7 +156,7 @@ Also supports built-in scenarios (`--scenario pipeline`) or live read-only URL c
 
 ### B. REST API Execution
 
-- `GET /api/health` — backend status, active DB dialect, read-only enforcement flags
+- `GET /api/health` — backend status, provider configuration, read-only enforcement flags
 - `POST /api/investigations` — run a scenario (`{"scenario_id": "pipeline"}`), unseen JSON bundle (`{"bundle": {...}}`), live URL (`{"target_url": "https://..."}`), or raw logs (`{"raw_logs": "..."}`)
 - `GET /api/incidents/{id}/approval-package` (`?download=1`) & `/markdown` & `/trace` & `/report`
 - `POST /api/incidents/{id}/approval` — record `APPROVE`, `REJECT`, or `REQUEST_FURTHER_INVESTIGATION`
@@ -149,7 +170,7 @@ Every investigation produces a schema-validated JSON package (`schemas/approval-
 
 ```json
 {
-  "package_version": "2.0.0",
+  "package_version": "2.1.0",
   "incident_id": "inc-56267c6f",
   "failure_class": "data_pipeline",
   "severity": "high",
@@ -195,7 +216,10 @@ npm test && npm run build
 
 ## 10. Deliverables Index
 
-- **Technical Design Document (<= 4 pages)**: `docs/design.md`
+- [Requirements and verification checklist](docs/READINESS.md)
+- [Technical design document, four pages](output/pdf/TraceRoot-design.pdf) and [source](docs/design.md)
+- [Presentation](output/TraceRoot.pptx) and [recorded demonstration](output/TraceRoot-demo.mp4)
+- [Offline measurements](output/results.md) and [usage records](output/usage.json)
 - **Presentation Outline (12 slides)**: `docs/PRESENTATION_OUTLINE.md`
 - **Live Demo Script & Scenarios**: `docs/DEMO.md`
 - **AI / Tool / Compute Usage Declaration**: `USAGE.md`

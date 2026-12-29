@@ -116,7 +116,10 @@ def test_multi_provider_cited_and_concurrent(monkeypatch):
         else:
             refs = re.findall(r'ev-[0-9a-f]{10}',prompt)
             assert refs
-            content = '{"root_cause_explanation":"Check the failed grouping.","supporting_evidence_ids":["' + refs[0] + '"]}'
+            source = 'groq' if 'groq.com' in url else 'gemini'
+            ref = refs[-1] if source == 'groq' else refs[0]
+            content = ('{"root_cause_explanation":"Check the failed grouping.","supporting_evidence_ids":["'
+                       + ref + '"],"additional_hypotheses":["Suggestion from ' + source + '"]}')
         return httpx.Response(200, json={'choices':[{'message':{'content':content}}],
                                 'usage':{'prompt_tokens':18,'completion_tokens':6}})
     monkeypatch.setattr(httpx, 'post', fake)
@@ -125,6 +128,12 @@ def test_multi_provider_cited_and_concurrent(monkeypatch):
             results = list(tasks.map(lambda _: run_investigation({**signal(),'description':'token=privatedata'},platform=True),range(2)))
         for r in results:
             assert len(r.usage['model_perspectives']) == 2
+            perspectives = r.usage['model_perspectives']
+            assert perspectives[0]['supporting_evidence_ids'] != perspectives[1]['supporting_evidence_ids']
+            for item in perspectives:
+                statement = 'Suggestion from ' + item['provider']
+                hyp = next(h for h in r.approval_package.hypotheses if h['statement'] == statement)
+                assert hyp['supporting_evidence_ids'] == item['supporting_evidence_ids']
             assert r.usage['prompt_tokens'] == 72
             assert r.usage['completion_tokens'] == 24
             assert r.usage['model_invocations'] == len(r.usage['model_attempts']) == 4
@@ -159,3 +168,81 @@ def test_approval_cannot_be_overwritten_and_followup_retains_evidence(tmp_path,m
         assert pkg['investigation_trace'][-1]['event_type'] == 'approval_decision'
         assert pkg['execution_status'] == 'NOT_EXECUTED'
         assert client.post(base+'/execute').status_code == 403
+
+
+def test_auto_parallel_fallback_and_dashboard_reads(tmp_path, monkeypatch):
+    """Dashboard reads are independent of LLM availability. One model can fail alone."""
+    from threading import Barrier
+
+    engine = create_engine(f"sqlite:///{tmp_path/'auto.db'}", connect_args={'check_same_thread': False})
+    monkeypatch.setattr(db, 'engine', engine)
+    monkeypatch.setattr(db, 'Session', sessionmaker(bind=engine, expire_on_commit=False))
+    monkeypatch.setenv('LLM_PROVIDER', 'auto')
+    monkeypatch.setenv('GROQ_API_KEY', 'fake-groq')
+    monkeypatch.setenv('GEMINI_API_KEY', 'fake-gemini')
+    monkeypatch.delenv('OPENAI_API_KEY', raising=False)
+    get_provider.cache_clear()
+    calls = []
+    both_started = Barrier(2, timeout=2)
+
+    def fake(url, headers, json, timeout):
+        prompt = json['messages'][1]['content']
+        calls.append(url)
+        both_started.wait()
+        if 'googleapis.com' in url:
+            return httpx.Response(429, json={'error': 'untrusted diagnostic text'})
+        if 'UNTRUSTED_SIGNAL' in prompt:
+            content = '{"hypotheses":["Inspect SQL grouping"]}'
+        else:
+            ref = re.search(r'ev-[0-9a-f]{10}', prompt).group()
+            content = '{"root_cause_explanation":"Check grouping","supporting_evidence_ids":["' + ref + '"]}'
+        return httpx.Response(200, json={'choices': [{'message': {'content': content}}],
+                                         'usage': {'prompt_tokens': 20, 'completion_tokens': 10}})
+
+    monkeypatch.setattr(httpx, 'post', fake)
+    try:
+        with TestClient(app) as client:
+            assert client.get('/api/health').json()['provider_mode'] == 'auto'
+            assert client.get('/api/integrations').json()['provider'] == 'multi'
+            assert client.get('/api/incidents').json() == []
+            assert not calls
+            response = client.post('/api/investigations', json={'platform': True, 'signal': signal()})
+            assert response.status_code == 201
+            result = response.json()
+            usage = result['usage']
+            assert usage['model_invocations'] == len(calls) == 4
+            assert [x['status'] for x in usage['provider_runs']] == ['error', 'ok']
+            assert [x['provider'] for x in usage['model_perspectives']] == ['groq']
+            assert [x['status'] for x in usage['model_attempts']] == [429, 429, 200, 200]
+            assert usage['prompt_tokens'] == 40
+            assert 'untrusted diagnostic text' not in response.text
+            assert result['execution_status'] == 'NOT_EXECUTED'
+            assert result['approval']['status'] == 'PENDING'
+            assert client.get('/api/incidents').json()[0]['incident_id'] == result['incident_id']
+            assert len(calls) == 4
+    finally:
+        get_provider.cache_clear()
+
+
+def test_all_providers_unavailable_preserves_local_diagnosis(monkeypatch):
+    monkeypatch.setenv('LLM_PROVIDER', 'auto')
+    monkeypatch.setenv('GROQ_API_KEY', 'stub-groq')
+    monkeypatch.setenv('GEMINI_API_KEY', 'stub-gemini')
+    monkeypatch.delenv('OPENAI_API_KEY', raising=False)
+    get_provider.cache_clear()
+
+    def timeout(*args, **kwargs):
+        raise httpx.ReadTimeout('untrusted transport text')
+
+    monkeypatch.setattr(httpx, 'post', timeout)
+    try:
+        result = run_investigation(signal(), platform=True)
+        assert result.detection['classification'] == 'sql_transformation'
+        assert result.diagnosis.supporting_evidence_ids
+        assert result.usage['model_invocations'] == 4
+        assert result.usage['model_perspectives'] == []
+        assert len(result.usage['provider_errors']) == 4
+        assert 'untrusted transport text' not in result.model_dump_json()
+        assert result.approval_package.execution_status == 'NOT_EXECUTED'
+    finally:
+        get_provider.cache_clear()

@@ -1,12 +1,13 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import App from './App';
 
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+  vi.useRealTimers();
 });
 
 const MOCK_INCIDENT_SUMMARY = {
@@ -138,15 +139,37 @@ const MOCK_RESULT = {
 };
 
 describe('TraceRoot dashboard', () => {
-  it('renders the overview and communicates an unavailable API', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('offline')));
-    render(
-      <MemoryRouter>
-        <App />
-      </MemoryRouter>
-    );
-    expect(await screen.findByRole('heading', { name: 'Overview' })).toBeTruthy();
-    expect(await screen.findByText(/Start backend with the documented command/)).toBeTruthy();
+  it('shows connection progress during cold starts and recovers after a manual retry', async () => {
+    vi.useFakeTimers();
+    let available = false;
+    const fetchMock = vi.fn(async () => {
+      if (!available) throw new TypeError('offline');
+      return { ok: true, json: async () => [] };
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    render(<MemoryRouter><App /></MemoryRouter>);
+    expect(screen.getByText(/API connecting/)).toBeTruthy();
+    await act(async () => { await vi.advanceTimersByTimeAsync(2000); });
+    expect(screen.getByText(/Could not load incident history/)).toBeTruthy();
+    available = true;
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Retry' })); });
+    expect(screen.getByText('API connected')).toBeTruthy();
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('keeps waiting for a slow server past the old 20 second cutoff', async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal('fetch', vi.fn((_url, init) => new Promise((resolve, reject) => {
+      init.signal.addEventListener('abort', () => reject(new DOMException('timeout', 'AbortError')));
+      setTimeout(() => resolve({ ok: true, json: async () => [] }), 32000);
+    })));
+    render(<MemoryRouter><App /></MemoryRouter>);
+    await act(async () => { await vi.advanceTimersByTimeAsync(25000); });
+    expect(screen.getByText(/server may be waking up/)).toBeTruthy();
+    expect(screen.queryByRole('alert')).toBeNull();
+    await act(async () => { await vi.advanceTimersByTimeAsync(7000); });
+    expect(screen.getByText('API connected')).toBeTruthy();
+    expect(screen.queryByText(/server may be waking up/)).toBeNull();
   });
 
   it('renders the scenario lab and live website analyzer when API data is available', async () => {

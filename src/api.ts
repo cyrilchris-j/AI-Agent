@@ -1,52 +1,67 @@
-export const API = (import.meta.env.VITE_API_URL || '').replace(/\/+$/, '');
+// All callers pass paths beginning with /api, including download links.
+export const API = (import.meta.env.VITE_API_URL || '').trim().replace(/\/+$/, '').replace(/\/api$/, '');
 
-async function fetchWithTimeout(input: string, init: RequestInit | undefined, timeoutMs: number): Promise<Response> {
+const TRANSIENT = new Set([408, 502, 503, 504]);
+const RETRY_DELAY_MS = 1500;
+
+class ApiError extends Error {
+  constructor(message: string, readonly retryable = false) {
+    super(message);
+  }
+}
+
+async function requestJson<T>(path: string, init?: RequestInit): Promise<T> {
+  const isRead = !init;
+  // Allow for a sleeping backend plus the investigation budget. A dropped POST
+  // may already have created an incident or recorded a human decision.
+  const timeoutMs = isRead ? 45000 : 135000;
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
-    return await fetch(input, { ...init, signal: controller.signal });
-  } catch (err: any) {
-    if (err?.name === 'AbortError') {
-      throw new Error('Request timed out waiting for backend/LLM response. Render free tier cold-starts can take ~25s; retry once.');
+    const response = await fetch(API + path, { ...init, signal: controller.signal });
+    if (!response.ok) {
+      let message = `HTTP ${response.status} ${response.statusText}`.trim();
+      if (!TRANSIENT.has(response.status)) {
+        const payload = await response.json().catch(() => null);
+        if (typeof payload?.detail === 'string') message = payload.detail;
+      }
+      throw new ApiError(message, TRANSIENT.has(response.status));
     }
-    throw err;
+    // Keep the deadline active while the response body is downloading.
+    return await response.json();
+  } catch (err) {
+    if (err instanceof ApiError) throw err;
+    if (controller.signal.aborted || (err instanceof Error && err.name === 'AbortError')) {
+      throw new ApiError(isRead
+        ? 'The API did not respond in time. Check backend availability and retry.'
+        : 'The request timed out. Check incident history and approval status before submitting again.', true);
+    }
+    if (err instanceof SyntaxError) {
+      throw new ApiError('Expected JSON from the API. Check VITE_API_URL and the /api route.');
+    }
+    const guidance = API
+      ? 'Check the backend, VITE_API_URL and CORS_ORIGINS.'
+      : 'Start the local backend or check the /api proxy.';
+    throw new ApiError(`Could not reach the API. ${guidance}${isRead ? '' : ' Check incident history before resubmitting.'}`, true);
   } finally {
     clearTimeout(timer);
   }
 }
 
 export async function getJson<T>(path: string): Promise<T> {
-  const r = await fetchWithTimeout(`${API}${path}`, undefined, 20000);
-  if (!r.ok) throw new Error(`${r.status} ${r.statusText}`);
-  return r.json();
+  try {
+    return await requestJson<T>(path);
+  } catch (error) {
+    if (!(error instanceof ApiError && error.retryable)) throw error;
+    await new Promise(resolve => setTimeout(resolve, RETRY_DELAY_MS));
+    return requestJson<T>(path);
+  }
 }
 
-export async function postJson<T>(
-  path: string,
-  body: any,
-  extraHeaders?: Record<string, string>
-): Promise<T> {
-  const r = await fetchWithTimeout(
-    `${API}${path}`,
-    {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        ...(extraHeaders || {}),
-      },
-      body: JSON.stringify(body),
-    },
-    75000
-  );
-  if (!r.ok) {
-    let detail = `${r.status} ${r.statusText}`;
-    try {
-      const payload = await r.json();
-      detail = payload.detail || detail;
-    } catch {
-      // ignore json parse failure
-    }
-    throw new Error(detail);
-  }
-  return r.json();
+export function postJson<T>(path: string, body: unknown, extraHeaders?: Record<string, string>): Promise<T> {
+  return requestJson<T>(path, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', ...extraHeaders },
+    body: JSON.stringify(body),
+  });
 }

@@ -23,7 +23,11 @@ Open `http://localhost:5173`.
 
 ---
 
-## 2. Complete Judge Walkthrough (10-Step Demo Scenario)
+### Start from a single abnormal signal
+
+On Overview choose **Investigate signal**. The dispatch board alert contains no diagnosis. Open the trace and follow the topology, logs, metrics, SQL snapshot and revision history. Check the grouping error on `lane-rollup`, the blocked mart and the stale dashboard. The capacity report is at risk. Its failure is unconfirmed. Show the proposed SQL diff and explain why the reviewer must verify the intended aggregation grain. Check the model telemetry and export the trace before moving on.
+
+## 2. Complete Judge Walkthrough (8-Step Demo Scenario)
 
 ### Step 1: Overview & Level 2 Governance KPIs (`/`)
 1. Open the **Overview** page.
@@ -42,9 +46,9 @@ Open `http://localhost:5173`.
    - **Hypotheses evaluated:** Primary hypothesis marked `supported`; competing `Transient telemetry spike` marked `rejected` with contradicting evidence IDs!
 
 ### Step 3: Multi-Step Timeline, Evidence, Dependency Map & Trace
-1. Click **Investigation Timeline** and select the incident: show Pass 1 (`read_telemetry`) followed by Pass 2 (`read_artifacts`) and confidence progression `0% → 70%`.
+1. Click **Investigation Timeline** and select the incident: show the first telemetry pass followed by artifact reads and confidence progression `0% → 70%`.
 2. Open **Evidence Explorer**: show redacted, SHA-256 hashed evidence records tagged `telemetry` vs `artifacts`.
-3. Open **Dependency Map**: switch to the **Warehouse export (`gcp`)** incident to show the multi-hop blast radius (`storage-service (upstream)` → `warehouse-export (affected)` → `bi-sync (downstream)`).
+3. Open **Dependency Map**: run and select the **Warehouse export (`gcp`)** incident to show the multi-hop blast radius (`storage-service (upstream)` → `warehouse-export (affected)` → `bi-sync (downstream)`).
 4. Open **Investigation Trace**: show tool names, operations, and click **Export Trace JSON**.
 
 ### Step 4: Remediation Recommendation, Risk, Validation & Rollback (`/remediations`)
@@ -68,8 +72,8 @@ Open `http://localhost:5173`.
 
 ### Step 6: False Alarm, Insufficient Evidence & Conflicting Evidence
 1. Run **Transient edge gateway latency threshold alert** (`false_alarm`) → confirms `false_alarm` outcome, `Low` risk, recommends alert hysteresis review rather than code/infra changes.
-2. Run **Isolated CPU spike on unknown service** (`uncertain`) → confirms `uncertain` outcome, `28%` low confidence, recommends read-only log/metric gathering.
-3. Run **Checkout worker error spike with conflicting downstream health status** (`conflicting`) → shows 2 contradicting evidence IDs, lowered `53%` confidence, and explicit reconciliation recommendation.
+2. Run **Isolated CPU spike on unknown service** (`uncertain`) → confirms `uncertain` outcome, `25/100` low confidence, recommends read-only log/metric gathering.
+3. Run **Checkout worker error spike with conflicting downstream health status** (`conflicting`) → shows 2 contradicting evidence IDs, lowered `37/100` confidence, and explicit reconciliation recommendation.
 
 ### Step 7: Unseen / Custom Bundle Generalization (`/scenarios`)
 1. On **Scenario Lab**, scroll to **Submit Unseen / Custom Incident Bundle (JSON)**.
@@ -77,7 +81,7 @@ Open `http://localhost:5173`.
 3. Verify the agent classifies `api_dependency`, deduplicates its alerts, builds the dependency map, and produces a complete Approval Package without any hardcoded scenario ID!
 
 ### Step 8: Security Audit Log & Execution Endpoint Block (`/settings`)
-1. Open **Integrations & Settings** to inspect live usage totals (`Remediations executed: 0`) and the immutable **Security & governance audit log**.
+1. Open **Integrations & Settings** to inspect live usage totals (`Remediations executed: 0`) and the **Security & governance audit log**.
 2. Optionally run in terminal to prove backend execution blocking:
    ```bash
    curl -i -X POST http://127.0.0.1:8000/api/incidents/inc-99f5d079/execute

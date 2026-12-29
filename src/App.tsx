@@ -1,5 +1,5 @@
 import dispatchSignal from '../platform/signal.json';
-import { useEffect, useState } from 'react';
+import { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { NavLink, Route, Routes, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
   Activity,
@@ -62,6 +62,8 @@ const links = [
   ['Integrations & Settings', Settings, '/settings'],
 ] as const;
 
+const RetryContext = createContext(0);
+
 function App() {
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -69,43 +71,56 @@ function App() {
   const [incidents, setIncidents] = useState<Incident[]>([]);
   const [selected, setSelected] = useState<Result | null>(null);
   const [apiError, setApiError] = useState('');
-  const [apiOnline, setApiOnline] = useState(false);
+  const [actionError, setActionError] = useState('');
+  const [connecting, setConnecting] = useState(true);
+  const [slow, setSlow] = useState(false);
+  const [retry, setRetry] = useState(0);
+  const latestRefresh = useRef(0);
   const nav = useNavigate();
 
   const refresh = async () => {
+    const request = ++latestRefresh.current;
     try {
       const list = await getJson<Incident[]>('/api/incidents');
+      if (request !== latestRefresh.current) return;
+      if (!Array.isArray(list)) throw new Error('Unexpected incident list. Check VITE_API_URL.');
       setIncidents(list);
-      setApiOnline(true);
       setApiError('');
     } catch (e: any) {
-      setApiOnline(false);
-      setApiError(e.message);
+      if (request === latestRefresh.current) setApiError(e.message);
+    } finally {
+      if (request === latestRefresh.current) setConnecting(false);
     }
   };
 
   useEffect(() => {
     refresh();
-  }, []);
+  }, [retry]);
+
+  useEffect(() => {
+    if (!connecting) return;
+    const timer = setTimeout(() => setSlow(true), 4000);
+    return () => clearTimeout(timer);
+  }, [connecting]);
 
   async function runScenario(id: string) {
     try {
-      setApiError('');
+      setActionError('');
       const r = await postJson<Result>('/api/investigations', id === 'platform' ? { platform: true, signal: dispatchSignal } : { scenario_id: id });
       setSelected(r);
-      await refresh();
       nav(`/incidents/${r.incident_id}`);
+      void refresh();
     } catch (e: any) {
-      setApiError(e.message);
+      setActionError(e.message);
     }
   }
 
   async function runCustomBundle(bundle: Record<string, any>) {
-    setApiError('');
+    setActionError('');
     const r = await postJson<Result>('/api/investigations', { bundle });
     setSelected(r);
-    await refresh();
     nav(`/incidents/${r.incident_id}`);
+    void refresh();
   }
 
   async function runLiveTarget(payload: {
@@ -113,15 +128,16 @@ function App() {
     raw_logs?: string;
     signal?: { component?: string; title?: string; description?: string };
   }) {
-    setApiError('');
+    setActionError('');
     const r = await postJson<Result>('/api/investigations', payload);
     setSelected(r);
-    await refresh();
     nav(`/incidents/${r.incident_id}`);
+    void refresh();
   }
 
   async function openIncident(id: string, targetPath?: string) {
     try {
+      setActionError('');
       const r = await getJson<Result>(`/api/incidents/${id}`);
       setSelected(r);
       if (targetPath) {
@@ -130,7 +146,7 @@ function App() {
         nav(`/incidents/${id}`);
       }
     } catch (e: any) {
-      setApiError(e.message);
+      setActionError(e.message);
     }
   }
 
@@ -227,10 +243,10 @@ function App() {
                   height: 7,
                   width: 7,
                   borderRadius: 8,
-                  background: apiOnline ? '#35a36c' : '#d89131',
+                  background: !connecting && !apiError ? '#35a36c' : '#d89131',
                 }}
               />
-              API {apiOnline ? 'connected' : 'unavailable'}
+              API {connecting ? 'connecting…' : apiError ? 'unavailable' : 'connected'}
             </span>
             <button
               type="button"
@@ -249,57 +265,71 @@ function App() {
         {mobileOpen && <nav className="mobile-nav">{renderNavItems(true)}</nav>}
 
         <div className="content">
+          {connecting && slow && (
+            <div role="status" className="callout api-banner">
+              Connecting to the API. The server may be waking up. This page will update automatically.
+            </div>
+          )}
           {apiError && (
-            <div className="callout warn api-banner">
-              <span className="api-banner-text">
-                API unavailable: {apiError}. Start backend with the documented command, then refresh.
-              </span>
-              <button type="button" className="btn" onClick={refresh}>
-                Retry
-              </button>
+            <div role="alert" className="callout warn api-banner">
+              <span className="api-banner-text">Could not load incident history. {apiError}</span>
+              <button type="button" className="btn" onClick={() => {
+                setApiError('');
+                setSlow(false);
+                setConnecting(true);
+                setRetry(value => value + 1);
+              }}>Retry</button>
+            </div>
+          )}
+          {actionError && (
+            <div role="alert" className="callout warn api-banner">
+              <span className="api-banner-text">Request failed. {actionError}</span>
+              <button type="button" className="btn" onClick={() => setActionError('')}>Dismiss</button>
             </div>
           )}
 
-          <Routes>
-            <Route path="/" element={<Overview incidents={incidents} run={runScenario} open={openIncident} />} />
-            <Route
-              path="/incidents"
-              element={<Explorer incidents={incidents} query={query} open={openIncident} />}
-            />
-            <Route path="/incidents/:id" element={<Detail result={selected} open={openIncident} />} />
-            <Route
-              path="/timeline"
-              element={<Timeline result={selected} incidents={incidents} open={openIncident} />}
-            />
-            <Route
-              path="/evidence"
-              element={<EvidencePage result={selected} incidents={incidents} open={openIncident} />}
-            />
-            <Route
-              path="/dependencies"
-              element={<Dependencies result={selected} incidents={incidents} open={openIncident} />}
-            />
-            <Route
-              path="/trace"
-              element={<TracePage result={selected} incidents={incidents} open={openIncident} />}
-            />
-            <Route
-              path="/scenarios"
-              element={<ScenarioLab run={runScenario} onRunBundle={runCustomBundle} onRunLive={runLiveTarget} />}
-            />
-            <Route
-              path="/remediations"
-              element={<RecommendationsPage result={selected} incidents={incidents} open={openIncident} />}
-            />
-            <Route
-              path="/approvals"
-              element={
-                <ApprovalsPage result={selected} incidents={incidents} open={openIncident} refresh={refresh} />
-              }
-            />
-            <Route path="/settings" element={<SettingsPage />} />
-            <Route path="*" element={<Overview incidents={incidents} run={runScenario} open={openIncident} />} />
-          </Routes>
+          <RetryContext.Provider value={retry}>
+            <Routes>
+              <Route path="/" element={<Overview incidents={incidents} run={runScenario} open={openIncident} />} />
+              <Route
+                path="/incidents"
+                element={<Explorer incidents={incidents} query={query} open={openIncident} />}
+              />
+              <Route path="/incidents/:id" element={<Detail result={selected} open={openIncident} />} />
+              <Route
+                path="/timeline"
+                element={<Timeline result={selected} incidents={incidents} open={openIncident} />}
+              />
+              <Route
+                path="/evidence"
+                element={<EvidencePage result={selected} incidents={incidents} open={openIncident} />}
+              />
+              <Route
+                path="/dependencies"
+                element={<Dependencies result={selected} incidents={incidents} open={openIncident} />}
+              />
+              <Route
+                path="/trace"
+                element={<TracePage result={selected} incidents={incidents} open={openIncident} />}
+              />
+              <Route
+                path="/scenarios"
+                element={<ScenarioLab run={runScenario} onRunBundle={runCustomBundle} onRunLive={runLiveTarget} />}
+              />
+              <Route
+                path="/remediations"
+                element={<RecommendationsPage result={selected} incidents={incidents} open={openIncident} />}
+              />
+              <Route
+                path="/approvals"
+                element={
+                  <ApprovalsPage result={selected} incidents={incidents} open={openIncident} refresh={refresh} />
+                }
+              />
+              <Route path="/settings" element={<SettingsPage />} />
+              <Route path="*" element={<Overview incidents={incidents} run={runScenario} open={openIncident} />} />
+            </Routes>
+          </RetryContext.Provider>
         </div>
       </main>
     </div>
@@ -370,11 +400,12 @@ function Overview({
 }) {
   const nav = useNavigate();
   const [sources, setSources] = useState<any[]>([]);
+  const retry = useContext(RetryContext);
   useEffect(() => {
     getJson<any>('/api/integrations')
       .then((x) => setSources(x.sources || []))
       .catch(() => {});
-  }, []);
+  }, [retry]);
 
   const domain = Object.entries(
     incidents.reduce((a: any, x: any) => ((a[x.failure_domain] = (a[x.failure_domain] || 0) + 1), a), {})
@@ -696,9 +727,10 @@ function Explorer({
 
 function useCurrentResult(result: Result | null, open: (x: string) => void) {
   const { id } = useParams();
+  const retry = useContext(RetryContext);
   useEffect(() => {
     if (id && (!result || result.incident_id !== id)) open(id);
-  }, [id]);
+  }, [id, retry]);
   return result?.incident_id === id ? result : null;
 }
 
@@ -944,8 +976,14 @@ function Detail({ result, open }: { result: Result | null; open: (x: string) => 
                 </span>
               </div>
             ))}
+            {(r.usage.model_attempts || []).map((attempt: any, i: number) => (
+              <div key={i} className="settings-row">
+                <span>{attempt.provider} · {attempt.phase} · {attempt.reported_model || attempt.model}</span>
+                <b>{typeof attempt.status === 'number' ? `HTTP ${attempt.status}` : attempt.status}</b>
+              </div>
+            ))}
             {(r.usage.provider_runs || [])
-              .filter((pr: any) => pr.error)
+              .filter((pr: any) => pr.error && !r.usage.provider_errors?.includes(pr.error))
               .map((pr: any, i: number) => (
                 <p key={i} className="muted" style={{ marginTop: 6 }}>
                   • {pr.error}
@@ -1309,11 +1347,12 @@ function TracePage({
 
 function QuickScenarios({ run }: { run: (x: string) => void }) {
   const [items, setItems] = useState<any[]>([]);
+  const retry = useContext(RetryContext);
   useEffect(() => {
     getJson<any[]>('/api/scenarios')
       .then(setItems)
       .catch(() => {});
-  }, []);
+  }, [retry]);
 
   return (
     <div className="row" style={{ flexWrap: 'wrap' }}>
@@ -1340,11 +1379,12 @@ function ScenarioLab({
   }) => Promise<void>;
 }) {
   const [items, setItems] = useState<any[]>([]);
+  const retry = useContext(RetryContext);
   useEffect(() => {
     getJson<any[]>('/api/scenarios')
       .then(setItems)
       .catch(() => {});
-  }, []);
+  }, [retry]);
 
   return (
     <>
@@ -1391,11 +1431,12 @@ function SettingsPage() {
   const [usage, setUsage] = useState<UsageSummary | null>(null);
   const [auditLogs, setAuditLogs] = useState<AuditLogEntry[]>([]);
 
+  const retry = useContext(RetryContext);
   useEffect(() => {
     getJson('/api/integrations').then(setInfo).catch(() => {});
     getJson<UsageSummary>('/api/usage').then(setUsage).catch(() => {});
     getJson<AuditLogEntry[]>('/api/audit-logs?limit=20').then(setAuditLogs).catch(() => {});
-  }, []);
+  }, [retry]);
 
   return (
     <>
@@ -1406,6 +1447,10 @@ function SettingsPage() {
       <div className="grid detail-grid" style={{ marginBottom: 16 }}>
         <div className="card">
           <div className="section-title">Model provider & policy</div>
+          <div className="settings-row">
+            <span>Selection mode</span>
+            <b>{info?.provider_mode || '—'}</b>
+          </div>
           <div className="settings-row">
             <span>Active provider</span>
             <b>{info?.provider || 'Loading…'}</b>
@@ -1430,6 +1475,7 @@ function SettingsPage() {
               <div className="section-title" style={{ marginTop: 20 }}>
                 AI analysis providers
               </div>
+              <p className="muted">Configured means a key is present. Check AI provider telemetry in an incident for actual responses and fallback status.</p>
               {info.ai_providers.map((p: any) => (
                 <div key={p.key} className="settings-row">
                   <div>

@@ -8,8 +8,8 @@ In compliance with **SHAASTRA 2027 / IITM FedEx SMART Center Self-Healing Platfo
 
 | Provider | Model Identifier | Temperature | Seed | Versioned Prompt Files | Status / Purpose |
 |---|---|---|---|---|---|
-| **Deterministic Engine** | `deterministic-local-v2` | `0.0` | Deterministic rules | N/A (local rules & AST/regex diffing) | Always-available offline core engine (`mock` mode or fallback) |
-| **Google Gemini** | `gemini-flash-latest` (configurable via `GEMINI_MODEL`, auto-discovers via native `/v1beta/models` on 404) | `0.0` (`GEMINI_TEMPERATURE`) | Optional (`LLM_SEED`) | `prompts/hypothesis_v2.txt`, `prompts/error_analysis_v2.txt` | Optional cloud reasoning & remediation wording layer (`GEMINI_API_KEY`) |
+| **Deterministic Engine** | `deterministic-local-v2` | `0.0` | Deterministic rules | N/A (local rules and text-based diffs) | Always-available offline core engine (`mock` mode or fallback) |
+| **Google Gemini** | `gemini-flash-latest` (configurable via `GEMINI_MODEL`, auto-discovers via native `/v1beta/models` on 404) | `0.0` (`GEMINI_TEMPERATURE`) | Not sent | `prompts/hypothesis_v2.txt`, `prompts/error_analysis_v2.txt` | Optional cloud reasoning & remediation wording layer (`GEMINI_API_KEY`) |
 | **Groq** | `llama-3.3-70b-versatile` (configurable via `GROQ_MODEL`, auto-discovers active `/models` e.g. `openai/gpt-oss-120b`) | `0.0` (`GROQ_TEMPERATURE`) | Optional (`LLM_SEED`) | `prompts/hypothesis_v2.txt`, `prompts/error_analysis_v2.txt` | Optional low-latency cloud synthesis layer (`GROQ_API_KEY`) |
 | **OpenAI (Optional)** | `gpt-4o-mini` (`OPENAI_MODEL`) | `0.0` (`OPENAI_TEMPERATURE`) | Optional (`LLM_SEED`) | `prompts/hypothesis_v2.txt`, `prompts/error_analysis_v2.txt` | Optional OpenAI ChatGPT synthesis (`OPENAI_API_KEY`) |
 
@@ -17,37 +17,27 @@ In compliance with **SHAASTRA 2027 / IITM FedEx SMART Center Self-Healing Platfo
 
 ---
 
-## 2. Recorded Local Verification Suite Totals (12 Scenarios, Deterministic Engine)
+## 2. Recorded offline evaluation
 
-Executed locally via `generate_deliverables.py` across all 12 bundles under `incident-bundles/` in `deterministic-local-v2` (`mock`) mode:
+[Measured results](output/results.md) and [machine-readable usage](output/usage.json) cover the 12 synthetic bundles and one dispatch platform investigation. The exported run used the local engine. All 13 packages were pending and recorded `NOT_EXECUTED`.
 
-- **Total Investigations Executed:** `12`
-- **Total Model Invocations (Offline Verification Run):** `0` (external keys intentionally unset for reproducible offline package generation)
-- **Prompt / Completion Tokens (Offline Verification Run):** `0` / `0` (`token_count_method: "none"`)
-- **Total Named Read-Only Tool Calls:** `51` (`inspect_logs`, `query_alerts_and_metrics`, `inspect_execution_history`, `inspect_dependencies`, `inspect_configs_and_code`)
-- **Total Investigation Wall Time Across All 12 Scenarios:** `0.045s` (`2–5ms` per bundle locally)
-- **Remediations Executed:** `0` (`execution_status == "NOT_EXECUTED"` for 12/12 runs; HTTP `403` confirmed on `/execute`)
+| Measurement | Total |
+|---|---:|
+| Investigations | 13 |
+| Read-only tool calls | 54 |
+| Model calls, tokens and external requests | 0 |
+| Wall time | 0.10283 s |
+| Process CPU time | 0.09594 s |
+| Peak process memory | 84.55 MiB |
+| Changes applied | 0 |
 
-### Per-Scenario Breakdown (Observed Artifacts in `output/`)
+Run `python3 scripts/generate_deliverables.py` from the project root to regenerate the offline reports. Timing, record identifiers and memory use will vary.
 
-| Scenario | Classification | Outcome | Severity | Confidence | Tool Calls | Duration | Final Gate State | Execution Status |
-|---|---|---|---|---:|---:|---:|---|---|
-| `pipeline` | `data_pipeline` | `incident` | `high` | 70 | 5 | 0.005s | `PENDING` | `NOT_EXECUTED` |
-| `schema` | `schema_contract` | `incident` | `high` | 70 | 5 | 0.004s | `PENDING` | `NOT_EXECUTED` |
-| `sql` | `sql_transformation` | `incident` | `high` | 70 | 5 | 0.004s | `APPROVED` | `NOT_EXECUTED` |
-| `gcp` | `gcp_service` | `incident` | `critical` | 70 | 5 | 0.004s | `PENDING` | `NOT_EXECUTED` |
-| `auth` | `auth_connectivity` | `incident` | `critical` | 70 | 5 | 0.004s | `PENDING` | `NOT_EXECUTED` |
-| `infra` | `infrastructure_config` | `incident` | `high` | 70 | 5 | 0.004s | `PENDING` | `NOT_EXECUTED` |
-| `api` | `api_dependency` | `incident` | `critical` | 70 | 5 | 0.004s | `PENDING` | `NOT_EXECUTED` |
-| `quality` | `data_quality` | `incident` | `high` | 70 | 4 | 0.004s | `PENDING` | `NOT_EXECUTED` |
-| `code` | `application_code` | `incident` | `high` | 70 | 5 | 0.004s | `PENDING` | `NOT_EXECUTED` |
-| `false_alarm` | `unknown` | `false_alarm` | `low` | 60 | 2 | 0.002s | `REJECTED` | `NOT_EXECUTED` |
-| `uncertain` | `unknown` | `uncertain` | `low` | 25 | 2 | 0.002s | `PENDING` | `NOT_EXECUTED` |
-| `conflicting` | `unknown` | `incident` | `medium` | 43 | 3 | 0.004s | `FURTHER_INVESTIGATION_REQUESTED` | `NOT_EXECUTED` |
+### Cloud usage
 
-### Cloud Multi-Provider Telemetry Observed in Production
+The offline figures exclude hosted runs. For a live demonstration, save the individual package and trace for every run. The `usage.model_attempts` array records each attempted model, phase, temperature, seed, HTTP status or transport failure, and any returned model ID and token counts. Failed attempts count as calls. Discovery requests count toward external requests. An HTTP success can still produce unusable advice if the model omits valid evidence references. Check `usage.provider_runs` and `usage.provider_errors` alongside the attempts.
 
-During deployed evaluation on Render (`https://ai-agent-70yv.onrender.com`) probing live Vercel URLs in `multi` mode, Groq model auto-discovery recovered onto `openai/gpt-oss-120b` across `2` calls consuming `1787` total tokens and `1733` total tokens (`provider_reported`), alongside `1` live HTTPS GET probe per investigation. Google Gemini `gemini-2.5-flash` deprecated-endpoint fallback (`404`) was patched to default to `gemini-flash-latest` with `/v1beta/models` auto-discovery and verified via mocked multi-provider test (`test_multi_llm_gemini_groq_and_db_url_normalization`).
+`GET /api/usage` aggregates the current database, including earlier runs. Capture the totals before and after a controlled demonstration, or sum the exported packages for the selected incident IDs. Keep this separate from the offline evaluation. A configured key alone does not establish a successful model call.
 
 ---
 
@@ -72,4 +62,4 @@ During deployed evaluation on Render (`https://ai-agent-70yv.onrender.com`) prob
 ## 4. Human Involvement & Attribution
 
 - Human engineers trigger investigations and make final decisions (`APPROVE`, `REJECT`, `REQUEST_FURTHER_INVESTIGATION`) at the Approval Gate, and manually carry out any approved remediation outside TraceRoot AI.
-- Live token totals, model invocations, prompt versions, temperature, seed, and execution time are recorded dynamically per investigation and aggregated in `GET /api/usage`.
+- TraceRoot implements the investigation graph, source adapters, evidence scoring, proposal generation and approval workflow. LangGraph provides orchestration. FastAPI, Pydantic, JSON Schema, SQLAlchemy and HTTPX support the backend. React, React Router, React Flow, Recharts, Lucide, Tailwind and Vite support the dashboard. Dependency versions are in `backend/requirements.txt` and `package-lock.json`.

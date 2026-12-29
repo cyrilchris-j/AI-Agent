@@ -19,7 +19,7 @@ from .db import (
     save_result,
 )
 from .models import ApprovalActionRequest, ReinvestigateRequest, RunRequest
-from .providers import configured_ai_providers_status, get_provider
+from .providers import configured_ai_providers_status, get_provider, provider_mode
 from .safety import assert_no_execution_allowed, authorize_approval_action, validate_approval_package_schema
 from .scenarios import list_scenarios
 from .workflow import run_investigation
@@ -39,7 +39,7 @@ app = FastAPI(
 )
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[o.strip() for o in os.getenv('CORS_ORIGINS', 'http://localhost:5173').split(',') if o.strip()],
+    allow_origins=[o.strip().rstrip('/') for o in os.getenv('CORS_ORIGINS', 'http://localhost:5173').split(',') if o.strip()],
     allow_methods=['GET', 'POST', 'OPTIONS'],
     allow_headers=['*'],
 )
@@ -78,6 +78,7 @@ def health():
         'version': '2.1.0',
         'read_only': True,
         'execution_enabled': False,
+        'provider_mode': provider_mode(),
         'provider': prov.name,
         'model': getattr(prov, 'model_id', 'deterministic-local-v2'),
     }
@@ -456,6 +457,7 @@ def integrations():
 
     prov = get_provider()
     return {
+        'provider_mode': provider_mode(),
         'provider': prov.name,
         'model': getattr(prov, 'model_id', 'deterministic-local-v2'),
         'ai_providers': configured_ai_providers_status(),

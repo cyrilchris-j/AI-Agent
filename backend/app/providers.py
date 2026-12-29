@@ -1,4 +1,4 @@
-from concurrent.futures import ThreadPoolExecutor, wait
+from concurrent.futures import ThreadPoolExecutor
 import json
 import os
 from pathlib import Path
@@ -247,7 +247,19 @@ class _OpenAICompatibleProvider(ModelProvider):
             raise TimeoutError('Investigation time budget reached')
         return min(seconds, remaining)
 
-    def _chat(self, system_prompt: str, user_prompt: str, max_tokens: int) -> str:
+    def _chat(self, system_prompt: str, user_prompt: str, phase: str) -> str:
+        # Each investigation owns its clients. Limit retries and model discovery
+        # as a group, reserving time for evidence collection after proposals.
+        deadline = self.deadline
+        now = time.monotonic()
+        budget = min(10.0, (deadline - now) / 3) if phase == 'hypotheses' else 18.0
+        self.deadline = min(deadline, now + budget)
+        try:
+            return self._request_chat(system_prompt, user_prompt, phase)
+        finally:
+            self.deadline = deadline
+
+    def _request_chat(self, system_prompt: str, user_prompt: str, phase: str) -> str:
         headers = {
             'Authorization': f'Bearer {self.api_key}',
             'Content-Type': 'application/json',
@@ -259,7 +271,7 @@ class _OpenAICompatibleProvider(ModelProvider):
                 {'role': 'user', 'content': user_prompt},
             ],
             'temperature': self.temperature,
-            'max_tokens': max_tokens,
+            'max_tokens': 240 if phase == 'hypotheses' else 1024,
         }
         if self.use_json_response_format:
             payload['response_format'] = {'type': 'json_object'}
@@ -268,12 +280,12 @@ class _OpenAICompatibleProvider(ModelProvider):
             payload['seed'] = self.seed
 
         def send():
-            timeout = self._timeout(7.0)
+            timeout = self._timeout(7.0 if phase == 'hypotheses' else 14.0)
             self.model_invocations += 1
             self.api_requests += 1
             attempt = {'provider': self.name, 'model': payload['model'], 'temperature': self.temperature,
                        'seed': payload.get('seed'), 'status': 'transport_error',
-                       'phase': 'hypotheses' if max_tokens == 240 else 'analysis'}
+                       'phase': phase}
             self.attempts.append(attempt)
             response = httpx.post(f'{self.base_url}/chat/completions', headers=headers, json=dict(payload), timeout=timeout)
             attempt['status'] = response.status_code
@@ -318,7 +330,7 @@ class _OpenAICompatibleProvider(ModelProvider):
             f'<UNTRUSTED_SIGNAL>{prompt_data(signal)[:3500]}</UNTRUSTED_SIGNAL>\n'
             f'<UNTRUSTED_EVIDENCE>{prompt_data(evidence)[:6000]}</UNTRUSTED_EVIDENCE>'
         )
-        raw = self._chat(system, user, max_tokens=240)
+        raw = self._chat(system, user, phase='hypotheses')
         parsed = _parse_json_payload(raw)
         if isinstance(parsed, dict) and isinstance(parsed.get('hypotheses'), list):
             return [str(redact(x))[:400] for x in parsed['hypotheses'] if isinstance(x, str) and not injection_detected(x)][:3]
@@ -352,7 +364,7 @@ class _OpenAICompatibleProvider(ModelProvider):
             f'EVIDENCE={prompt_data(evidence)[:8000]}'
             f'</UNTRUSTED_TELEMETRY>'
         )
-        raw = self._chat(system, user, max_tokens=1024)
+        raw = self._chat(system, user, phase='analysis')
         parsed = _parse_json_payload(raw)
         clean = _sanitize_analysis_output(parsed, valid_ids)
         if not clean:
@@ -446,13 +458,15 @@ class MultiLLMProvider(ModelProvider):
 
     def propose(self, signal: dict[str, Any], evidence: list[dict[str, Any]]) -> list[str]:
         collected: list[str] = []
-        for p in self.providers:
-            try:
-                for h in p.propose(signal, evidence):
-                    if h not in collected:
-                        collected.append(h)
-            except Exception as exc:
-                self.provider_errors.append(f'{p.name} hypothesis generation failed ({type(exc).__name__})')
+        with ThreadPoolExecutor(max_workers=len(self.providers)) as pool:
+            jobs = [(p, pool.submit(p.propose, signal, evidence)) for p in self.providers]
+            for p, job in jobs:
+                try:
+                    for h in job.result():
+                        if h not in collected:
+                            collected.append(h)
+                except Exception as exc:
+                    self.provider_errors.append(f'{p.name} hypothesis generation failed ({type(exc).__name__})')
         self._sync_metrics()
         return collected[:5]
 
@@ -466,35 +480,20 @@ class MultiLLMProvider(ModelProvider):
         analyses: list[dict[str, Any]] = []
         self.provider_runs = []
 
-        def _invoke(p: ModelProvider) -> dict[str, Any]:
-            return p.analyze_incident(signal, evidence, detection, dependencies)
-
-        with ThreadPoolExecutor(max_workers=max(1, len(self.providers))) as pool:
-            future_map = {pool.submit(_invoke, p): idx for idx, p in enumerate(self.providers)}
-            done, not_done = wait(future_map.keys(), timeout=9.5)
-            ordered_results: list[Optional[dict[str, Any]]] = [None] * len(self.providers)
-            ordered_errors: list[Optional[str]] = [None] * len(self.providers)
-            for fut in done:
-                idx = future_map[fut]
-                p = self.providers[idx]
+        # Keep configured priority regardless of completion order. Each client
+        # bounds HTTP requests itself, including fallback model discovery.
+        with ThreadPoolExecutor(max_workers=len(self.providers)) as pool:
+            jobs = [(p, pool.submit(p.analyze_incident, signal, evidence, detection, dependencies))
+                    for p in self.providers]
+            for p, job in jobs:
                 try:
-                    res = fut.result()
-                    if res:
-                        ordered_results[idx] = {'provider': p.name, 'model': p.model_id, **res}
-                except Exception as exc:
-                    ordered_errors[idx] = f'{p.name}: analysis unavailable or rejected ({type(exc).__name__})'
-            for fut in not_done:
-                idx = future_map[fut]
-                p = self.providers[idx]
-                ordered_errors[idx] = f'{p.name}: timed out after 9.5s; skipped to keep response fast.'
-                fut.cancel()
-
-            for idx, p in enumerate(self.providers):
-                if ordered_results[idx] is not None:
-                    analyses.append(ordered_results[idx])
+                    res = job.result()
+                    if not res:
+                        raise ValueError('Empty analysis')
+                    analyses.append({'provider': p.name, 'model': p.model_id, **res})
                     self.provider_runs.append({'provider': p.name, 'model': p.model_id, 'status': 'ok'})
-                elif ordered_errors[idx] is not None:
-                    err = ordered_errors[idx]
+                except Exception as exc:
+                    err = f'{p.name}: analysis unavailable or rejected ({type(exc).__name__})'
                     self.provider_errors.append(err)
                     self.provider_runs.append({'provider': p.name, 'model': p.model_id, 'status': 'error', 'error': err})
 
@@ -503,38 +502,9 @@ class MultiLLMProvider(ModelProvider):
             return {}
 
         primary = analyses[0]
-        merged_hyps: list[str] = []
-        merged_checks: list[str] = []
-        merged_ids: list[str] = []
-        perspectives: list[dict[str, str]] = []
-        for item in analyses:
-            perspectives.append({
-                'provider': item['provider'],
-                'model': item['model'],
-                'root_cause_explanation': item.get('root_cause_explanation', ''),
-                'recommended_action': item.get('recommended_action', ''),
-                'supporting_evidence_ids': item.get('supporting_evidence_ids', []),
-            })
-            for h in item.get('additional_hypotheses', []):
-                if h not in merged_hyps:
-                    merged_hyps.append(h)
-            for c in item.get('validation_checks', []):
-                if c not in merged_checks:
-                    merged_checks.append(c)
-            for eid in item.get('supporting_evidence_ids', []):
-                if eid not in merged_ids:
-                    merged_ids.append(eid)
-
-        return {
-            'root_cause_explanation': primary.get('root_cause_explanation', ''),
-            'recommended_action': primary.get('recommended_action', ''),
-            'remediation_justification': primary.get('remediation_justification', ''),
-            'risk_notes': primary.get('risk_notes', ''),
-            'additional_hypotheses': merged_hyps[:4],
-            'validation_checks': merged_checks[:4],
-            'supporting_evidence_ids': primary.get('supporting_evidence_ids', []),
-            'model_perspectives': perspectives,
-        }
+        # A provider's follow-up hypotheses and checks share that provider's
+        # citations. Flattening the lists would attribute them to the first model.
+        return {**primary, 'model_perspectives': analyses}
 
 
 def configured_ai_providers_status() -> list[dict[str, Any]]:
@@ -573,9 +543,14 @@ def _build_available_providers(include_openai: bool = True) -> list[ModelProvide
     return active
 
 
+def provider_mode() -> str:
+    mode = os.getenv('LLM_PROVIDER', 'auto').strip().lower() or 'auto'
+    return mode if mode in ('auto', 'multi', 'groq_gemini', 'groq', 'gemini', 'openai', 'mock') else 'invalid'
+
+
 @lru_cache(maxsize=4)
 def get_provider() -> ModelProvider:
-    mode = os.getenv('LLM_PROVIDER', 'auto').strip().lower()
+    mode = provider_mode()
     if mode == 'mock':
         return MockProvider()
     if mode == 'gemini':
