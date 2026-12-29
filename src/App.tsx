@@ -1921,7 +1921,9 @@ function SettingsPage() {
               <p className="muted" style={{ marginTop: 0 }}>
                 Configured means a key is present. Check AI provider telemetry inside an incident for actual responses and fallback status.
               </p>
-              {info.ai_providers.map((p: any) => (
+              {info.ai_providers
+                .filter((p: any) => p.key !== 'openai')
+                .map((p: any) => (
                 <div key={p.key} className="settings-row">
                   <div>
                     <b>{p.name}</b>

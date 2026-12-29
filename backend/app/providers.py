@@ -534,12 +534,6 @@ def configured_ai_providers_status() -> list[dict[str, Any]]:
             'configured': bool(os.getenv('GROQ_API_KEY', '').strip()),
             'model': os.getenv('GROQ_MODEL', 'llama-3.3-70b-versatile'),
         },
-        {
-            'name': 'OpenAI (ChatGPT)',
-            'key': 'openai',
-            'configured': bool(os.getenv('OPENAI_API_KEY', '').strip()),
-            'model': os.getenv('OPENAI_MODEL', 'gpt-4o-mini'),
-        },
     ]
 
 

@@ -301,4 +301,42 @@ describe('TraceRoot dashboard', () => {
     fireEvent.click(screen.getByRole('button', { name: 'supporting' }));
     expect(await screen.findByText(/Worker exited after upstream read timeout/i)).toBeTruthy();
   });
+
+  it('does not render OpenAI (ChatGPT) in Integrations & Settings', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: any) => {
+        const url = String(input);
+        if (url.includes('/api/integrations')) {
+          return {
+            ok: true,
+            json: async () => ({
+              provider_mode: 'auto',
+              provider: 'multi',
+              model: 'gemini-flash-latest',
+              ai_providers: [
+                { name: 'Google Gemini', key: 'gemini', configured: true, model: 'gemini-flash-latest' },
+                { name: 'Groq', key: 'groq', configured: true, model: 'llama-3.3-70b-versatile' },
+                { name: 'OpenAI (ChatGPT)', key: 'openai', configured: false, model: 'gpt-4o-mini' },
+              ],
+              sources: [],
+            }),
+          };
+        }
+        if (url.includes('/api/usage')) return { ok: true, json: async () => ({ breakdown: [] }) };
+        if (url.includes('/api/audit-logs')) return { ok: true, json: async () => [] };
+        return { ok: true, json: async () => [] };
+      })
+    );
+
+    render(
+      <MemoryRouter initialEntries={['/settings']}>
+        <App />
+      </MemoryRouter>
+    );
+    expect(await screen.findByText('Google Gemini')).toBeTruthy();
+    expect(screen.getByText('Groq')).toBeTruthy();
+    expect(screen.queryByText(/OpenAI \(ChatGPT\)/i)).toBeNull();
+    expect(screen.queryByText('gpt-4o-mini')).toBeNull();
+  });
 });
