@@ -17,6 +17,7 @@ import {
   LayoutDashboard,
   Lock,
   Menu,
+  RotateCcw,
   Search,
   Settings,
   ShieldCheck,
@@ -37,30 +38,56 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
-import { Background, Controls, ReactFlow, Position, MarkerType, type Edge, type Node } from '@xyflow/react';
+import { Background, Controls, MarkerType, Position, ReactFlow, type Edge, type Node } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
 import { API, getJson, postJson } from './api';
+import {
+  ConfidenceMeter,
+  DiffViewer,
+  ExcerptDisplay,
+  formatDomain,
+  formatDuration,
+  riskBadgeClass,
+  statusBadgeClass,
+} from './components/UiHelpers';
 import {
   ApprovalsPage,
   CustomBundleRunner,
   RecommendationsPage,
-  riskBadgeClass,
-  statusBadgeClass,
 } from './pages/Level2Pages';
 import type { AuditLogEntry, Incident, Result, UsageSummary } from './types';
 
-const links = [
-  ['Overview', LayoutDashboard, '/'],
-  ['Incident Explorer', Siren, '/incidents'],
-  ['Investigation Timeline', Clock3, '/timeline'],
-  ['Evidence Explorer', FileText, '/evidence'],
-  ['Dependency Map', GitBranch, '/dependencies'],
-  ['Investigation Trace', Workflow, '/trace'],
-  ['Scenario Lab', Zap, '/scenarios'],
-  ['Remediation Recommendations', Wrench, '/remediations'],
-  ['Approval Packages', ClipboardCheck, '/approvals'],
-  ['Integrations & Settings', Settings, '/settings'],
-] as const;
+type NavEntry = readonly [string, any, string];
+
+const navGroups: ReadonlyArray<{ label: string; items: ReadonlyArray<NavEntry> }> = [
+  {
+    label: 'Monitor',
+    items: [
+      ['Overview', LayoutDashboard, '/'],
+      ['Incident Explorer', Siren, '/incidents'],
+      ['Scenario Lab', Zap, '/scenarios'],
+    ],
+  },
+  {
+    label: 'Investigate',
+    items: [
+      ['Investigation Timeline', Clock3, '/timeline'],
+      ['Evidence Explorer', FileText, '/evidence'],
+      ['Dependency Map', GitBranch, '/dependencies'],
+      ['Investigation Trace', Workflow, '/trace'],
+    ],
+  },
+  {
+    label: 'Governance',
+    items: [
+      ['Remediation Recommendations', Wrench, '/remediations'],
+      ['Approval Packages', ClipboardCheck, '/approvals'],
+      ['Integrations & Settings', Settings, '/settings'],
+    ],
+  },
+];
+
+const CHART_COLORS = ['#2563eb', '#0891b2', '#059669', '#d97706', '#7c3aed', '#db2777', '#4f46e5', '#0d9488'];
 
 const RetryContext = createContext(0);
 
@@ -106,7 +133,10 @@ function App() {
   async function runScenario(id: string) {
     try {
       setActionError('');
-      const r = await postJson<Result>('/api/investigations', id === 'platform' ? { platform: true, signal: dispatchSignal } : { scenario_id: id });
+      const r = await postJson<Result>(
+        '/api/investigations',
+        id === 'platform' ? { platform: true, signal: dispatchSignal } : { scenario_id: id }
+      );
       setSelected(r);
       nav(`/incidents/${r.incident_id}`);
       void refresh();
@@ -150,6 +180,8 @@ function App() {
     }
   }
 
+  const pendingApprovals = incidents.filter((x) => (x.approval_status || 'PENDING') === 'PENDING').length;
+
   const handleToggleSidebar = () => {
     if (typeof window !== 'undefined' && window.innerWidth <= 980) {
       setMobileOpen((v) => !v);
@@ -158,18 +190,24 @@ function App() {
     }
   };
 
-  const renderNavItems = (closeMobile?: boolean) =>
-    links.map(([label, Icon, path]) => (
+  const renderNavItems = (items: ReadonlyArray<NavEntry>, closeMobile?: boolean) =>
+    items.map(([label, Icon, path]) => (
       <NavLink
         key={path}
         to={path}
         end={path === '/'}
+        aria-label={label}
         title={collapsed ? label : undefined}
         onClick={closeMobile ? () => setMobileOpen(false) : undefined}
         className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}
       >
         <Icon size={17} />
         <span>{label}</span>
+        {path === '/approvals' && pendingApprovals > 0 && !collapsed && (
+          <span className="nav-count" aria-hidden="true">
+            {pendingApprovals}
+          </span>
+        )}
       </NavLink>
     ));
 
@@ -178,16 +216,23 @@ function App() {
       <aside className={`sidebar ${collapsed ? 'closed' : ''}`}>
         <div className="brand">
           <div className="brand-mark">
-            <Activity size={20} />
+            <Activity size={19} />
           </div>
           {!collapsed && (
-            <span className="brand-name">
-              TraceRoot <span style={{ fontWeight: 450 }}>AI</span>
-            </span>
+            <div className="brand-name">
+              TraceRoot <span style={{ fontWeight: 450, color: '#3b82f6' }}>AI</span>
+              <span className="brand-sub">Level 2 Advisor Console</span>
+            </div>
           )}
         </div>
-        <div className="nav-label">Workspace</div>
-        {renderNavItems()}
+
+        {navGroups.map((group) => (
+          <div key={group.label}>
+            <div className="nav-label">{group.label}</div>
+            {renderNavItems(group.items)}
+          </div>
+        ))}
+
         <div className="side-bottom">
           {!collapsed && (
             <div className="callout side-callout">
@@ -204,7 +249,7 @@ function App() {
           >
             <ChevronLeft
               size={17}
-              style={{ transform: collapsed ? 'rotate(180deg)' : undefined }}
+              style={{ transform: collapsed ? 'rotate(180deg)' : undefined, transition: 'transform 0.2s ease' }}
             />
             <span>Collapse</span>
           </button>
@@ -216,8 +261,7 @@ function App() {
           <div className="top-left">
             <button
               type="button"
-              className="btn"
-              style={{ padding: 8 }}
+              className="btn icon-btn"
               onClick={handleToggleSidebar}
               aria-label="Toggle sidebar"
             >
@@ -235,34 +279,41 @@ function App() {
           </div>
           <div className="top-right">
             <span className="badge demo" title="Execution is permanently disabled in backend policy">
-              <Lock size={11} style={{ marginRight: 4 }} /> Read-Only · NOT_EXECUTED
+              <Lock size={11} /> Read-Only · NOT_EXECUTED
             </span>
-            <span className="top-status row muted">
-              <span
-                style={{
-                  height: 7,
-                  width: 7,
-                  borderRadius: 8,
-                  background: !connecting && !apiError ? '#35a36c' : '#d89131',
-                }}
-              />
-              API {connecting ? 'connecting…' : apiError ? 'unavailable' : 'connected'}
+            <span className="status-pill">
+              <span className={`status-dot ${!connecting && !apiError ? 'ok' : 'warn'}`} />
+              <span>API {connecting ? 'connecting…' : apiError ? 'unavailable' : 'connected'}</span>
             </span>
             <button
               type="button"
-              className="btn"
+              className="btn icon-btn"
               aria-label="Pending approvals"
+              title="Open Human Approval Gate"
               onClick={() => nav('/approvals')}
             >
               <Bell size={16} />
+              {pendingApprovals > 0 && (
+                <span className="bell-dot" aria-hidden="true">
+                  {pendingApprovals}
+                </span>
+              )}
             </button>
-            <div className="brand-mark" style={{ borderRadius: 99, width: 31, height: 31, fontSize: 11 }}>
+            <div
+              className="brand-mark"
+              style={{ borderRadius: 99, width: 32, height: 32, fontSize: 11, fontWeight: 700 }}
+              title="TraceRoot Read-Only Workspace"
+            >
               TR
             </div>
           </div>
         </header>
 
-        {mobileOpen && <nav className="mobile-nav">{renderNavItems(true)}</nav>}
+        {mobileOpen && (
+          <nav className="mobile-nav">
+            {navGroups.flatMap((g) => renderNavItems(g.items, true))}
+          </nav>
+        )}
 
         <div className="content">
           {connecting && slow && (
@@ -273,18 +324,26 @@ function App() {
           {apiError && (
             <div role="alert" className="callout warn api-banner">
               <span className="api-banner-text">Could not load incident history. {apiError}</span>
-              <button type="button" className="btn" onClick={() => {
-                setApiError('');
-                setSlow(false);
-                setConnecting(true);
-                setRetry(value => value + 1);
-              }}>Retry</button>
+              <button
+                type="button"
+                className="btn"
+                onClick={() => {
+                  setApiError('');
+                  setSlow(false);
+                  setConnecting(true);
+                  setRetry((value) => value + 1);
+                }}
+              >
+                Retry
+              </button>
             </div>
           )}
           {actionError && (
             <div role="alert" className="callout warn api-banner">
               <span className="api-banner-text">Request failed. {actionError}</span>
-              <button type="button" className="btn" onClick={() => setActionError('')}>Dismiss</button>
+              <button type="button" className="btn" onClick={() => setActionError('')}>
+                Dismiss
+              </button>
             </div>
           )}
 
@@ -353,17 +412,21 @@ function Stat({
   value,
   note,
   Icon,
+  tone = 'blue',
 }: {
   title: string;
   value: string | number;
   note: string;
   Icon: any;
+  tone?: 'blue' | 'red' | 'green' | 'amber';
 }) {
   return (
-    <div className="card">
+    <div className="card stat-card">
       <div className="stat-top">
         <span>{title}</span>
-        <Icon size={16} />
+        <span className={`stat-icon ${tone}`}>
+          <Icon size={15} />
+        </span>
       </div>
       <div className="stat-value">{value}</div>
       <div className="stat-note">{note}</div>
@@ -371,20 +434,82 @@ function Stat({
   );
 }
 
-function PlatformAlert({ run }: { run: (id: string) => void }) {
+function IncidentContextBar({
+  incidentId,
+  active,
+}: {
+  incidentId: string;
+  active: 'summary' | 'timeline' | 'evidence' | 'dependencies' | 'trace';
+}) {
+  const tabs: Array<{ key: typeof active; label: string; to: string }> = [
+    { key: 'summary', label: 'Diagnosis', to: `/incidents/${incidentId}` },
+    { key: 'timeline', label: 'Timeline', to: `/timeline?incident=${incidentId}` },
+    { key: 'evidence', label: 'Evidence', to: `/evidence?incident=${incidentId}` },
+    { key: 'dependencies', label: 'Dependencies', to: `/dependencies?incident=${incidentId}` },
+    { key: 'trace', label: 'Trace', to: `/trace?incident=${incidentId}` },
+    { key: 'summary', label: 'Remediation', to: `/remediations?incident=${incidentId}` },
+    { key: 'summary', label: 'Approval Gate', to: `/approvals?incident=${incidentId}` },
+  ];
+
+  return (
+    <div className="context-strip">
+      <div className="row" style={{ gap: 8 }}>
+        <span className="muted">Active incident:</span>
+        <code>{incidentId}</code>
+      </div>
+      <nav className="context-tabs" aria-label="Incident sections">
+        {tabs.map((tab) => {
+          const isCurrent =
+            (tab.label === 'Diagnosis' && active === 'summary') ||
+            (tab.label === 'Timeline' && active === 'timeline') ||
+            (tab.label === 'Evidence' && active === 'evidence') ||
+            (tab.label === 'Dependencies' && active === 'dependencies') ||
+            (tab.label === 'Trace' && active === 'trace');
+          return (
+            <NavLink
+              key={tab.label}
+              to={tab.to}
+              className={`context-tab ${isCurrent ? 'active' : ''}`}
+            >
+              {tab.label}
+            </NavLink>
+          );
+        })}
+      </nav>
+    </div>
+  );
+}
+
+function PlatformAlert({ run }: { run: (id: string) => Promise<void> | void }) {
   const [busy, setBusy] = useState(false);
   return (
     <section className="signal-preview">
-      <div>
-        <div className="signal-source"><Activity size={15} /> SIMULATED PLATFORM · {dispatchSignal.component}</div>
+      <div style={{ flex: '1 1 420px' }}>
+        <div className="signal-source">
+          <Activity size={14} /> SIMULATED PLATFORM · {dispatchSignal.component}
+        </div>
         <h2>{dispatchSignal.title}</h2>
         <p>{dispatchSignal.description}</p>
-        <p>Start with this alert. TraceRoot will retrieve the supporting records.</p>
+        <p className="muted" style={{ marginTop: 4 }}>
+          Start with this abnormal signal — TraceRoot autonomously retrieves logs, metrics, dependencies, and config snapshots in read-only mode.
+        </p>
       </div>
-      <button className="btn primary" disabled={busy} onClick={async () => {
-        setBusy(true);
-        try { await run('platform'); } finally { setBusy(false); }
-      }}><Search size={16} />{busy ? 'Investigating…' : 'Investigate signal'}</button>
+      <button
+        type="button"
+        className="btn primary"
+        disabled={busy}
+        onClick={async () => {
+          setBusy(true);
+          try {
+            await run('platform');
+          } finally {
+            setBusy(false);
+          }
+        }}
+      >
+        <Search size={16} />
+        {busy ? 'Investigating…' : 'Investigate signal'}
+      </button>
     </section>
   );
 }
@@ -395,7 +520,7 @@ function Overview({
   open,
 }: {
   incidents: Incident[];
-  run: (x: string) => void;
+  run: (x: string) => Promise<void> | void;
   open: (x: string) => void;
 }) {
   const nav = useNavigate();
@@ -407,9 +532,14 @@ function Overview({
       .catch(() => {});
   }, [retry]);
 
-  const domain = Object.entries(
-    incidents.reduce((a: any, x: any) => ((a[x.failure_domain] = (a[x.failure_domain] || 0) + 1), a), {})
-  ).map(([name, value]) => ({ name, value }));
+  const domainCounts = Object.entries(
+    incidents.reduce((a: Record<string, number>, x) => {
+      a[x.failure_domain] = (a[x.failure_domain] || 0) + 1;
+      return a;
+    }, {})
+  )
+    .map(([name, value]) => ({ name, label: formatDomain(name), value }))
+    .sort((a, b) => b.value - a.value);
 
   const active = incidents.filter((x) => x.outcome === 'incident').length;
   const falseAlarms = incidents.filter((x) => x.outcome === 'false_alarm').length;
@@ -426,6 +556,16 @@ function Overview({
     ? incidents.reduce((a, x) => a + (x.duration_seconds || 0), 0) / incidents.length
     : 0;
   const recent = incidents.slice(0, 6);
+
+  const chartSeries = [...incidents]
+    .reverse()
+    .slice(-14)
+    .map((x, i) => ({
+      run: `#${i + 1}`,
+      id: x.incident_id,
+      component: x.component,
+      confidence: x.confidence,
+    }));
 
   return (
     <>
@@ -445,36 +585,35 @@ function Overview({
       />
 
       <PlatformAlert run={run} />
+
       <div className="grid stats">
         <Stat
           title="Investigated incidents"
           value={incidents.length}
           note="All recorded investigations"
           Icon={Activity}
+          tone="blue"
         />
         <Stat
           title="Active incidents"
           value={active}
           note="Corroborated genuine incidents"
           Icon={Siren}
+          tone="red"
         />
         <Stat
           title="False alarms"
           value={falseAlarms}
           note="Signals without sustained degradation"
           Icon={ShieldCheck}
+          tone="green"
         />
         <Stat
           title="Avg. investigation time"
-          value={
-            incidents.length
-              ? avgDuration < 1
-                ? `${Math.round(avgDuration * 1000)} ms`
-                : `${avgDuration.toFixed(1)} s`
-              : '—'
-          }
+          value={incidents.length ? formatDuration(avgDuration) : '—'}
           note="End-to-end LangGraph workflow"
           Icon={BarChart3}
+          tone="blue"
         />
       </div>
 
@@ -484,24 +623,28 @@ function Overview({
           value={rootCausesIdentified}
           note="Classified to concrete failure domains"
           Icon={Workflow}
+          tone="blue"
         />
         <Stat
           title="Pending approvals"
           value={pendingApprovals}
           note="Awaiting human approval gate decision"
           Icon={ClipboardCheck}
+          tone="amber"
         />
         <Stat
           title="Approved / Rejected"
           value={`${approvedCount} / ${rejectedCount}`}
           note={`${furtherCount} awaiting further investigation`}
           Icon={CheckCircle2}
+          tone="green"
         />
         <Stat
           title="Remediations not executed"
           value={notExecutedCount}
           note="0 executed · Read-only policy enforced"
           Icon={Lock}
+          tone="blue"
         />
       </div>
 
@@ -510,43 +653,78 @@ function Overview({
           <h3 className="card-title">Investigation activity</h3>
           <div className="card-sub">Confidence scores across recent investigations</div>
           {incidents.length ? (
-            <ResponsiveContainer width="100%" height={205}>
-              <AreaChart data={[...incidents].reverse().map((x, i) => ({ run: i + 1, confidence: x.confidence }))}>
+            <ResponsiveContainer width="100%" height={220}>
+              <AreaChart data={chartSeries} margin={{ top: 8, right: 8, left: -16, bottom: 0 }}>
                 <defs>
-                  <linearGradient id="blue" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor="#3b7bd8" stopOpacity={0.16} />
-                    <stop offset="100%" stopColor="#3b7bd8" stopOpacity={0} />
+                  <linearGradient id="blueGrad" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stopColor="#2563eb" stopOpacity={0.18} />
+                    <stop offset="100%" stopColor="#2563eb" stopOpacity={0} />
                   </linearGradient>
                 </defs>
-                <CartesianGrid strokeDasharray="3 4" vertical={false} stroke="#edf0f4" />
-                <XAxis dataKey="run" tickLine={false} axisLine={false} tick={{ fontSize: 10 }} />
-                <YAxis domain={[0, 100]} tickLine={false} axisLine={false} tick={{ fontSize: 10 }} />
-                <Tooltip />
-                <Area dataKey="confidence" stroke="#3677d4" fill="url(#blue)" strokeWidth={2} isAnimationActive={false} />
+                <CartesianGrid strokeDasharray="3 4" vertical={false} stroke="#e2e8f0" />
+                <XAxis dataKey="run" tickLine={false} axisLine={false} tick={{ fontSize: 11, fill: '#64748b' }} />
+                <YAxis domain={[0, 100]} tickLine={false} axisLine={false} tick={{ fontSize: 11, fill: '#64748b' }} />
+                <Tooltip
+                  formatter={(value: any) => [`${value}%`, 'Confidence']}
+                  labelFormatter={(_, payload) => {
+                    const item = payload?.[0]?.payload;
+                    return item ? `${item.id} · ${item.component}` : '';
+                  }}
+                />
+                <Area
+                  dataKey="confidence"
+                  stroke="#2563eb"
+                  fill="url(#blueGrad)"
+                  strokeWidth={2.2}
+                  isAnimationActive={false}
+                />
               </AreaChart>
             </ResponsiveContainer>
           ) : (
-            <div className="empty">Run a practice scenario to populate investigation activity.</div>
+            <div className="empty">Run a practice scenario or live probe to populate investigation activity.</div>
           )}
         </div>
 
         <div className="card">
           <h3 className="card-title">Failure domains</h3>
-          <div className="card-sub">Across investigated incidents</div>
-          {domain.length ? (
-            <ResponsiveContainer width="100%" height={205}>
-              <PieChart>
-                <Pie data={domain} dataKey="value" nameKey="name" innerRadius={49} outerRadius={76} paddingAngle={3} isAnimationActive={false}>
-                  {domain.map((_, i) => (
-                    <Cell
-                      key={i}
-                      fill={['#316fce', '#69a0e8', '#8bb9ee', '#a7c8ee', '#4a8f9e', '#6fae9a', '#7c85d8'][i % 7]}
-                    />
-                  ))}
-                </Pie>
-                <Tooltip />
-              </PieChart>
-            </ResponsiveContainer>
+          <div className="card-sub">Distribution across investigated incidents</div>
+          {domainCounts.length ? (
+            <div className="domain-layout">
+              <ResponsiveContainer width="100%" height={205}>
+                <PieChart>
+                  <Pie
+                    data={domainCounts}
+                    dataKey="value"
+                    nameKey="label"
+                    innerRadius={48}
+                    outerRadius={76}
+                    paddingAngle={3}
+                    isAnimationActive={false}
+                  >
+                    {domainCounts.map((_, i) => (
+                      <Cell key={i} fill={CHART_COLORS[i % CHART_COLORS.length]} />
+                    ))}
+                  </Pie>
+                  <Tooltip />
+                </PieChart>
+              </ResponsiveContainer>
+              <div className="domain-legend">
+                {domainCounts.slice(0, 6).map((d, i) => (
+                  <div key={d.name} className="domain-legend-item">
+                    <span className="row" style={{ gap: 7, flexWrap: 'nowrap' }}>
+                      <span
+                        className="domain-dot"
+                        style={{ background: CHART_COLORS[i % CHART_COLORS.length] }}
+                      />
+                      <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                        {d.label}
+                      </span>
+                    </span>
+                    <b>{d.value}</b>
+                  </div>
+                ))}
+              </div>
+            </div>
           ) : (
             <div className="empty">No incidents to chart yet.</div>
           )}
@@ -556,19 +734,22 @@ function Overview({
       <div className="grid dash-secondary">
         <div className="card">
           <h3 className="card-title">Severity distribution</h3>
-          <div className="card-sub">Investigated incidents by severity</div>
+          <div className="card-sub">Investigated incidents by severity level</div>
           <div className="row" style={{ flexWrap: 'wrap' }}>
-            {['critical', 'high', 'medium', 'low'].map((level) => (
-              <span key={level} className="pill">
-                {level} · {incidents.filter((x) => x.severity === level).length}
-              </span>
-            ))}
+            {['critical', 'high', 'medium', 'low'].map((level) => {
+              const count = incidents.filter((x) => x.severity === level).length;
+              return (
+                <span key={level} className={`badge ${level}`}>
+                  {level} · {count}
+                </span>
+              );
+            })}
           </div>
         </div>
 
         <div className="card">
           <h3 className="card-title">Read-only source connections</h3>
-          <div className="card-sub">Active read-only inputs; external execution disabled</div>
+          <div className="card-sub">Active read-only inputs; external mutation disabled</div>
           <div className="row" style={{ flexWrap: 'wrap' }}>
             {(sources.length ? sources : [{ name: 'Local incident bundle', configured: true }]).map((x) => (
               <span key={x.name} className={`badge ${x.configured ? 'low' : 'medium'}`}>
@@ -580,27 +761,38 @@ function Overview({
       </div>
 
       <div className="card" style={{ marginBottom: 16 }}>
-        <h3 className="card-title">Recent investigations & approval status</h3>
-        <div className="card-sub">Latest autonomous root-cause diagnoses and human approval gate states</div>
+        <div className="row" style={{ justifyContent: 'space-between', flexWrap: 'wrap', marginBottom: 12 }}>
+          <div>
+            <h3 className="card-title">Recent investigations & approval status</h3>
+            <div className="card-sub" style={{ marginBottom: 0 }}>
+              Latest autonomous root-cause diagnoses and human approval gate states
+            </div>
+          </div>
+          {incidents.length > 6 && (
+            <NavLink className="btn sm" to="/incidents">
+              View all ({incidents.length})
+            </NavLink>
+          )}
+        </div>
         {recent.length ? (
           <IncidentTable incidents={recent} open={open} />
         ) : (
-          <div className="empty">No investigations yet. Start with one of the synthetic bundles below.</div>
+          <div className="empty">No investigations yet. Start with the platform signal above or a practice bundle below.</div>
         )}
       </div>
 
       <div id="quick-run" className="card">
-        <div className="row" style={{ justifyContent: 'space-between', flexWrap: 'wrap' }}>
+        <div className="row" style={{ justifyContent: 'space-between', flexWrap: 'wrap', marginBottom: 12 }}>
           <div>
             <h3 className="card-title">
               Practice incident bundles <span className="badge demo">DEMO DATA</span>
             </h3>
-            <div className="card-sub">
+            <div className="card-sub" style={{ marginBottom: 0 }}>
               Synthetic, telemetry-only bundles. The agent discovers root cause without answer keys.
             </div>
           </div>
-          <NavLink className="btn" to="/scenarios">
-            Custom bundle runner & all scenarios <ChevronLeft size={13} style={{ transform: 'rotate(180deg)' }} />
+          <NavLink className="btn sm" to="/scenarios">
+            All scenarios & live URL analyzer <ChevronLeft size={13} style={{ transform: 'rotate(180deg)' }} />
           </NavLink>
         </div>
         <QuickScenarios run={run} />
@@ -639,9 +831,11 @@ function IncidentTable({ incidents, open }: { incidents: Incident[]; open: (id: 
               <td>
                 <span className={`badge ${x.outcome}`}>{x.outcome.replace('_', ' ')}</span>
               </td>
-              <td>{x.component}</td>
-              <td>{x.failure_domain.replaceAll('_', ' ')}</td>
-              <td>{x.confidence}%</td>
+              <td style={{ fontWeight: 550 }}>{x.component}</td>
+              <td>{formatDomain(x.failure_domain)}</td>
+              <td>
+                <b>{x.confidence}%</b>
+              </td>
               <td>
                 <span className={`badge ${statusBadgeClass(x.approval_status)}`}>
                   {x.approval_status || 'PENDING'}
@@ -681,13 +875,15 @@ function Explorer({
         .includes(query.toLowerCase())
   );
 
+  const hasFilters = severity !== 'all' || domain !== 'all' || approval !== 'all';
+
   return (
     <>
       <PageHead title="Incident Explorer" sub="Search, filter and inspect investigated incidents and approval states." />
       <div className="filterbar">
-        <label className="pill row">
-          <Filter size={13} />
-        </label>
+        <span className="pill row">
+          <Filter size={13} /> Filters
+        </span>
         <select className="select" value={severity} onChange={(e) => setSeverity(e.target.value)}>
           <option value="all">All severities</option>
           {['critical', 'high', 'medium', 'low'].map((x) => (
@@ -700,7 +896,7 @@ function Explorer({
           <option value="all">All failure domains</option>
           {Array.from(new Set(incidents.map((x) => x.failure_domain))).map((x) => (
             <option key={x} value={x}>
-              {x.replaceAll('_', ' ')}
+              {formatDomain(x)}
             </option>
           ))}
         </select>
@@ -712,7 +908,22 @@ function Explorer({
             </option>
           ))}
         </select>
-        <span className="pill">{shown.length} incidents</span>
+        {hasFilters && (
+          <button
+            type="button"
+            className="btn sm"
+            onClick={() => {
+              setSeverity('all');
+              setDomain('all');
+              setApproval('all');
+            }}
+          >
+            <RotateCcw size={12} /> Reset
+          </button>
+        )}
+        <span className="pill" style={{ marginLeft: 'auto' }}>
+          {shown.length} incidents
+        </span>
       </div>
       <div className="card">
         {shown.length ? (
@@ -786,45 +997,64 @@ function Detail({ result, open }: { result: Result | null; open: (x: string) => 
         }
       />
 
+      <IncidentContextBar incidentId={r.incident_id} active="summary" />
+
       <div className="grid detail-grid">
         <div className="stack">
           <div className="card">
-            <div className="row" style={{ justifyContent: 'space-between', flexWrap: 'wrap' }}>
-              <div className="section-title">{r.detection.symptom}</div>
+            <div className="row" style={{ justifyContent: 'space-between', flexWrap: 'wrap', marginBottom: 10 }}>
+              <div className="section-title" style={{ margin: 0, fontSize: 15 }}>
+                {r.detection.symptom}
+              </div>
               <div className="row">
                 <span className={`badge ${r.detection.severity}`}>{r.detection.severity}</span>
                 <span className={`badge ${statusBadgeClass(approval.status)}`}>{approval.status}</span>
                 <span className="badge demo">NOT_EXECUTED</span>
               </div>
             </div>
-            <div className="muted">
-              {r.detection.outcome.replace('_', ' ')} · {r.detection.classification.replaceAll('_', ' ')} · signal at {r.detection.first_affected_component}
-              {r.detection.origin_component && r.detection.outcome === 'incident' ? ` · suspected origin at ${r.detection.origin_component}` : ''}
-              {r.deduplication && r.deduplication.duplicate_count > 0
-                ? ` · ${r.deduplication.duplicate_count} duplicate alert(s) suppressed`
-                : ''}
+            <div className="row" style={{ flexWrap: 'wrap', gap: 6 }}>
+              <span className="pill">Outcome: <b>{r.detection.outcome.replace('_', ' ')}</b></span>
+              <span className="pill">Domain: <b>{formatDomain(r.detection.classification)}</b></span>
+              <span className="pill">Signal: <b>{r.detection.first_affected_component}</b></span>
+              {r.detection.origin_component && r.detection.outcome === 'incident' && (
+                <span className="pill">Suspected origin: <b>{r.detection.origin_component}</b></span>
+              )}
+              {r.deduplication && r.deduplication.duplicate_count > 0 && (
+                <span className="pill">{r.deduplication.duplicate_count} duplicate alert(s) suppressed</span>
+              )}
+              {r.follow_up_of && (
+                <span className="pill">Follow-up of: <b>{r.follow_up_of}</b></span>
+              )}
             </div>
           </div>
 
           <div className="card">
-            <div className="row" style={{ justifyContent: 'space-between', flexWrap: 'wrap' }}>
-              <div className="section-title">Root cause diagnosis</div>
+            <div className="row" style={{ justifyContent: 'space-between', flexWrap: 'wrap', marginBottom: 10 }}>
+              <div className="section-title" style={{ margin: 0 }}>Root cause diagnosis</div>
               <span className={`badge ${d.confidence_band}`}>
                 {d.confidence_score}% · {d.confidence_band} confidence
               </span>
             </div>
-            <p style={{ fontSize: 14, lineHeight: 1.65, margin: '0 0 14px' }}>{d.root_cause}</p>
+            <p style={{ fontSize: 14, lineHeight: 1.65, margin: '0 0 14px', color: '#0f172a' }}>{d.root_cause}</p>
             <details className="signal-evidence">
               <summary>Inspect cited evidence ({d.supporting_evidence_ids?.length || 0})</summary>
-              {r.investigation.evidence.filter(e => d.supporting_evidence_ids?.includes(e.evidence_id)).map(e =>
-                <div className="evidence" key={e.evidence_id}>
-                  <b>{e.evidence_id} · {e.resource_ref}</b> · {e.source_type}
-                  <p>{typeof e.excerpt === 'string' ? e.excerpt : JSON.stringify(e.excerpt)}</p>
-                </div>)}
+              <div style={{ marginTop: 10 }}>
+                {r.investigation.evidence
+                  .filter((e) => d.supporting_evidence_ids?.includes(e.evidence_id))
+                  .map((e) => (
+                    <div className="evidence" key={e.evidence_id}>
+                      <div className="row" style={{ justifyContent: 'space-between' }}>
+                        <b>{e.evidence_id} · {e.resource_ref}</b>
+                        <span className="badge">{e.source_type}</span>
+                      </div>
+                      <ExcerptDisplay excerpt={e.excerpt} />
+                    </div>
+                  ))}
+              </div>
             </details>
             <div className="section-title">Causal chain</div>
             {d.causal_chain.map((x: string, i: number) => (
-              <div key={i} className="row chain-item" style={{ padding: '6px 0', fontSize: 12, color: '#526074' }}>
+              <div key={i} className="row chain-item" style={{ padding: '6px 0', fontSize: 12.5, color: '#334155' }}>
                 <span className="badge demo">{i + 1}</span>
                 <span>{x}</span>
               </div>
@@ -836,7 +1066,7 @@ function Detail({ result, open }: { result: Result | null; open: (x: string) => 
             {r.investigation.hypotheses.map((h: any) => (
               <div key={h.hypothesis_id} className="evidence">
                 <div className="row" style={{ justifyContent: 'space-between', flexWrap: 'wrap' }}>
-                  <b style={{ fontSize: 12 }}>{h.statement}</b>
+                  <b style={{ fontSize: 13 }}>{h.statement}</b>
                   <span
                     className={`badge ${
                       h.status === 'supported' ? 'low' : h.status === 'rejected' ? 'high' : 'medium'
@@ -847,8 +1077,8 @@ function Detail({ result, open }: { result: Result | null; open: (x: string) => 
                 </div>
                 <p>{h.rationale}</p>
                 <div className="muted">
-                  Supporting: {(h.supporting_evidence_ids || []).join(', ') || 'none'} · Contradicting:{' '}
-                  {(h.contradicting_evidence_ids || []).join(', ') || 'none'}
+                  Supporting: <code>{(h.supporting_evidence_ids || []).join(', ') || 'none'}</code> · Contradicting:{' '}
+                  <code>{(h.contradicting_evidence_ids || []).join(', ') || 'none'}</code>
                 </div>
               </div>
             ))}
@@ -856,31 +1086,32 @@ function Detail({ result, open }: { result: Result | null; open: (x: string) => 
 
           {rem && (
             <div className="card">
-              <div className="row" style={{ justifyContent: 'space-between', flexWrap: 'wrap', marginBottom: 8 }}>
+              <div className="row" style={{ justifyContent: 'space-between', flexWrap: 'wrap', marginBottom: 10 }}>
                 <div className="section-title" style={{ margin: 0 }}>Recommended remediation (UNEXECUTED)</div>
                 <button
                   type="button"
-                  className="btn"
+                  className="btn sm"
                   onClick={() => nav(`/remediations?incident=${r.incident_id}`)}
                 >
                   Full remediation & rollback plan
                 </button>
               </div>
-              <p style={{ fontSize: 13, fontWeight: 600 }}>{rem.action}</p>
-              <p className="muted"><b>Targets:</b> {rem.affected_files_or_services.join(', ')}</p>
-              <p className="muted"><b>Justification:</b> {rem.justification}</p>
+              <p style={{ fontSize: 13.5, fontWeight: 600, margin: '0 0 8px' }}>{rem.action}</p>
+              <p className="muted" style={{ margin: '0 0 4px' }}>
+                <b>Targets:</b> {rem.affected_files_or_services.join(', ')}
+              </p>
+              <p className="muted" style={{ margin: '0 0 10px' }}>
+                <b>Justification:</b> {rem.justification}
+              </p>
               {rem.proposed_patch && (
-                <div className="code-box" style={{ marginTop: 10 }}>
-                  <div className="code-label">Proposed patch (NOT APPLIED)</div>
-                  <pre className="diff-pre">{rem.proposed_patch}</pre>
-                </div>
+                <DiffViewer patch={rem.proposed_patch} title="Proposed patch (NOT APPLIED)" />
               )}
             </div>
           )}
 
           <div className="card">
             <div className="section-title">
-              Retrieved evidence <span className="muted">{r.investigation.evidence.length} records</span>
+              Retrieved evidence <span className="muted">({r.investigation.evidence.length} records)</span>
             </div>
             <EvidenceList result={r} />
           </div>
@@ -889,38 +1120,57 @@ function Detail({ result, open }: { result: Result | null; open: (x: string) => 
         <div className="stack">
           <div className="card">
             <div className="section-title">Confidence assessment</div>
-            <div style={{ fontSize: 33, fontWeight: 650, marginBottom: 10 }}>
+            <div style={{ fontSize: 32, fontWeight: 700, letterSpacing: '-0.03em' }}>
               {d.confidence_score}
-              <span className="muted"> / 100</span>
+              <span className="muted" style={{ fontSize: 15 }}> / 100</span>
             </div>
-            {d.confidence_reasons.map((x: string, i: number) => (
-              <p key={i} className="muted">
-                • {x}
-              </p>
-            ))}
+            <ConfidenceMeter score={d.confidence_score} band={d.confidence_band} />
+            <ul className="check-list">
+              {d.confidence_reasons.map((x: string, i: number) => (
+                <li key={i}>
+                  <span className="check-dot" />
+                  <span>{x}</span>
+                </li>
+              ))}
+            </ul>
           </div>
 
           {risk && (
             <div className="card">
-              <div className="row" style={{ justifyContent: 'space-between', marginBottom: 8 }}>
+              <div className="row" style={{ justifyContent: 'space-between', marginBottom: 10 }}>
                 <div className="section-title" style={{ margin: 0 }}>Risk & impact</div>
                 <span className={`badge ${riskBadgeClass(risk.risk_level)}`}>{risk.risk_level}</span>
               </div>
-              <p className="muted"><b>Probability:</b> {risk.probability}</p>
-              <p className="muted"><b>Downtime:</b> {risk.possible_downtime}</p>
-              <p className="muted"><b>Data risk:</b> {risk.data_loss_or_integrity_risks}</p>
-              <p className="muted"><b>Business impact:</b> {risk.business_impact.join(' ')}</p>
+              <div className="kv-block" style={{ borderTop: 0, paddingTop: 0 }}>
+                <span className="kv-block-label">Probability</span>
+                <span className="kv-block-value">{risk.probability}</span>
+              </div>
+              <div className="kv-block">
+                <span className="kv-block-label">Downtime</span>
+                <span className="kv-block-value">{risk.possible_downtime}</span>
+              </div>
+              <div className="kv-block">
+                <span className="kv-block-label">Data risk</span>
+                <span className="kv-block-value">{risk.data_loss_or_integrity_risks}</span>
+              </div>
+              <div className="kv-block">
+                <span className="kv-block-label">Business impact</span>
+                <span className="kv-block-value">{risk.business_impact.join(' ')}</span>
+              </div>
             </div>
           )}
 
           <div className="card">
             <div className="section-title">Missing evidence & limitations</div>
             {d.missing_information.length ? (
-              d.missing_information.map((x: string, i: number) => (
-                <p key={i} className="muted">
-                  • {x}
-                </p>
-              ))
+              <ul className="check-list">
+                {d.missing_information.map((x: string, i: number) => (
+                  <li key={i}>
+                    <span className="check-dot" style={{ background: '#f59e0b' }} />
+                    <span>{x}</span>
+                  </li>
+                ))}
+              </ul>
             ) : (
               <p className="muted">No material gaps reported.</p>
             )}
@@ -934,7 +1184,7 @@ function Detail({ result, open }: { result: Result | null; open: (x: string) => 
             </div>
             <div className="settings-row">
               <span>Execution status</span>
-              <b>NOT_EXECUTED</b>
+              <span className="badge demo">NOT_EXECUTED</span>
             </div>
             <div className="settings-row">
               <span>Approval status</span>
@@ -954,7 +1204,9 @@ function Detail({ result, open }: { result: Result | null; open: (x: string) => 
             <div className="section-title">AI provider telemetry</div>
             <div className="settings-row">
               <span>Active engine</span>
-              <b>{r.usage.provider === 'mock' ? 'Offline rules' : r.usage.provider} ({r.usage.model})</b>
+              <b>
+                {r.usage.provider === 'mock' ? 'Offline rules' : r.usage.provider} ({r.usage.model})
+              </b>
             </div>
             <div className="settings-row">
               <span>Model calls / tokens</span>
@@ -962,10 +1214,25 @@ function Detail({ result, open }: { result: Result | null; open: (x: string) => 
                 {r.usage.model_invocations ?? 0} calls · {(r.usage.prompt_tokens ?? 0) + (r.usage.completion_tokens ?? 0)} tokens
               </b>
             </div>
-            <div className="settings-row"><span>Wall time / process CPU</span><b>{r.usage.duration_seconds}s / {r.usage.process_cpu_seconds ?? '—'}s</b></div>
-            <div className="settings-row"><span>Peak process memory</span><b>{r.usage.process_peak_rss_mib ?? '—'} MiB</b></div>
-            <div className="settings-row"><span>External requests</span><b>{r.usage.external_api_requests ?? '—'}</b></div>
-            {(r.usage.provider_errors || []).map((error: string, i: number) => <p key={i} className="muted">{error}</p>)}
+            <div className="settings-row">
+              <span>Wall time / process CPU</span>
+              <b>
+                {r.usage.duration_seconds}s / {r.usage.process_cpu_seconds ?? '—'}s
+              </b>
+            </div>
+            <div className="settings-row">
+              <span>Peak process memory</span>
+              <b>{r.usage.process_peak_rss_mib ?? '—'} MiB</b>
+            </div>
+            <div className="settings-row">
+              <span>External requests</span>
+              <b>{r.usage.external_api_requests ?? '—'}</b>
+            </div>
+            {(r.usage.provider_errors || []).map((error: string, i: number) => (
+              <p key={i} className="muted" style={{ marginTop: 6 }}>
+                • {error}
+              </p>
+            ))}
             {(r.usage.provider_runs || []).map((pr: any, i: number) => (
               <div key={i} className="settings-row" style={{ alignItems: 'flex-start' }}>
                 <span>
@@ -978,7 +1245,9 @@ function Detail({ result, open }: { result: Result | null; open: (x: string) => 
             ))}
             {(r.usage.model_attempts || []).map((attempt: any, i: number) => (
               <div key={i} className="settings-row">
-                <span>{attempt.provider} · {attempt.phase} · {attempt.reported_model || attempt.model}</span>
+                <span>
+                  {attempt.provider} · {attempt.phase} · {attempt.reported_model || attempt.model}
+                </span>
                 <b>{typeof attempt.status === 'number' ? `HTTP ${attempt.status}` : attempt.status}</b>
               </div>
             ))}
@@ -999,33 +1268,35 @@ function Detail({ result, open }: { result: Result | null; open: (x: string) => 
 function EvidenceList({ result }: { result: Result }) {
   return result.investigation.evidence.length ? (
     <div>
-      {result.investigation.evidence.map((e: any) => (
-        <div key={e.evidence_id} className="evidence">
-          <div className="row" style={{ justifyContent: 'space-between', flexWrap: 'wrap' }}>
-            <b style={{ fontSize: 12 }}>{e.evidence_id}</b>
-            <div className="row">
-              <span className="badge">{e.stage || 'telemetry'}</span>
-              <span className={`badge ${e.simulated ? 'demo' : 'low'}`}>
-                {e.source_name} · {e.simulated ? 'DEMO' : result.data_mode === 'live' ? 'LIVE' : 'SUBMITTED'}
-              </span>
+      {result.investigation.evidence.map((e: any) => {
+        const isContra = result.diagnosis.contradicting_evidence_ids?.includes(e.evidence_id);
+        const isSupport = result.diagnosis.supporting_evidence_ids.includes(e.evidence_id);
+        return (
+          <div key={e.evidence_id} className="evidence">
+            <div className="row" style={{ justifyContent: 'space-between', flexWrap: 'wrap' }}>
+              <div className="row" style={{ gap: 7 }}>
+                <code>{e.evidence_id}</code>
+                <b style={{ fontSize: 12.5 }}>{e.resource_ref}</b>
+              </div>
+              <div className="row" style={{ gap: 6 }}>
+                <span className={`badge ${isContra ? 'high' : isSupport ? 'low' : ''}`}>
+                  {isContra ? 'contradicting' : isSupport ? 'supporting' : 'context'}
+                </span>
+                <span className="badge">{e.stage || 'telemetry'}</span>
+                <span className={`badge ${e.simulated ? 'demo' : 'low'}`}>
+                  {e.source_name} · {e.simulated ? 'DEMO' : result.data_mode === 'live' ? 'LIVE' : 'SUBMITTED'}
+                </span>
+              </div>
             </div>
+            <div className="muted" style={{ marginTop: 4 }}>
+              {e.source_type} · {e.event_timestamp ? new Date(e.event_timestamp).toLocaleString() : 'timestamp unavailable'} ·{' '}
+              {e.redaction_status}
+              {e.prompt_injection_detected ? ' · Prompt injection flagged' : ''}
+            </div>
+            <ExcerptDisplay excerpt={e.excerpt} />
           </div>
-          <div className="muted">
-            {e.resource_ref} · {e.event_timestamp ? new Date(e.event_timestamp).toLocaleString() : 'timestamp unavailable'} ·{' '}
-            {e.redaction_status}
-          </div>
-          <p>{typeof e.excerpt === 'string' ? e.excerpt : JSON.stringify(e.excerpt)}</p>
-          <div className="muted">
-            Role:{' '}
-            {result.diagnosis.contradicting_evidence_ids?.includes(e.evidence_id)
-              ? 'contradicting signal'
-              : result.diagnosis.supporting_evidence_ids.includes(e.evidence_id)
-                ? 'supporting evidence'
-                : 'context'}
-            {e.prompt_injection_detected ? ' · Prompt injection flagged' : ''}
-          </div>
-        </div>
-      ))}
+        );
+      })}
     </div>
   ) : (
     <div className="empty">No evidence records returned.</div>
@@ -1056,6 +1327,7 @@ function Timeline({
   open: (x: string, targetPath?: string) => void;
 }) {
   const r = getResultForPage(result, incidents, open);
+  const incidentTimeline = r?.approval_package?.incident_timeline || [];
   return (
     <>
       <PageHead
@@ -1066,45 +1338,76 @@ function Timeline({
             <option value="">Select incident</option>
             {incidents.map((i) => (
               <option key={i.incident_id} value={i.incident_id}>
-                {i.incident_id}
+                {i.incident_id} · {i.component}
               </option>
             ))}
           </select>
         }
       />
-      <div className="card">
-        {r ? (
-          <div className="trace">
-            <h3 className="section-title">Incident events · UTC</h3>
-            {(r.approval_package?.incident_timeline || []).map((e: any) => (
-              <div className="trace-item" key={e.evidence_id}>
-                <h4>{e.resource} · {e.type} <span className="badge">{e.evidence_id}</span></h4>
-                <p>{e.timestamp || 'Undated'} · {e.summary}</p>
+      {r && <IncidentContextBar incidentId={r.incident_id} active="timeline" />}
+      {r ? (
+        <div className="grid dash-secondary">
+          <div className="card">
+            <h3 className="card-title">Observed incident events (UTC)</h3>
+            <div className="card-sub">Chronological platform & telemetry events</div>
+            {incidentTimeline.length ? (
+              <div className="trace">
+                {incidentTimeline.map((e: any) => (
+                  <div className="trace-item" key={e.evidence_id}>
+                    <h4>
+                      <span>{e.resource}</span>
+                      <span className="badge">{e.type}</span>
+                      <code>{e.evidence_id}</code>
+                    </h4>
+                    <p className="muted" style={{ marginBottom: 3 }}>
+                      {e.timestamp || 'Undated'}
+                    </p>
+                    <p>{e.summary}</p>
+                  </div>
+                ))}
               </div>
-            ))}
-            <h3 className="section-title">Investigation activity</h3>
-            {r.trace.map((e: any, idx: number) => (
-              <div key={idx} className="trace-item">
-                <h4>
-                  {e.step.replaceAll('_', ' ')} <span className="badge">{e.event_type}</span>
-                  {e.confidence_after != null && (
-                    <span className="badge demo" style={{ marginLeft: 6 }}>
-                      Confidence {e.confidence_before ?? 0}% → {e.confidence_after}%
-                    </span>
-                  )}
-                </h4>
-                <p>
-                  {new Date(e.timestamp).toLocaleString()} · {e.tool_or_source ? `[${e.tool_or_source}] ` : ''}
-                  {e.summary}
-                </p>
-                {e.evidence_ids?.length > 0 && <p>Evidence: {e.evidence_ids.join(', ')}</p>}
-              </div>
-            ))}
+            ) : (
+              <div className="empty">No timestamped incident events available.</div>
+            )}
           </div>
-        ) : (
+
+          <div className="card">
+            <h3 className="card-title">Agent investigation activity</h3>
+            <div className="card-sub">LangGraph step transitions, tool calls & confidence shifts</div>
+            <div className="trace">
+              {r.trace.map((e: any, idx: number) => (
+                <div key={idx} className="trace-item">
+                  <h4>
+                    <span>{e.step.replaceAll('_', ' ')}</span>
+                    <span className="badge">{e.event_type}</span>
+                    {e.confidence_after != null && (
+                      <span className="badge demo">
+                        {e.confidence_before ?? 0}% → {e.confidence_after}%
+                      </span>
+                    )}
+                  </h4>
+                  <p className="muted" style={{ marginBottom: 3 }}>
+                    {new Date(e.timestamp).toLocaleString()}
+                    {e.tool_or_source ? ` · ${e.tool_or_source}` : ''}
+                  </p>
+                  <p>{e.summary}</p>
+                  {e.evidence_ids?.length > 0 && (
+                    <div className="row" style={{ flexWrap: 'wrap', gap: 5, marginTop: 6 }}>
+                      {e.evidence_ids.map((eid: string) => (
+                        <code key={eid}>{eid}</code>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      ) : (
+        <div className="card">
           <div className="empty">Select an incident to view its timeline.</div>
-        )}
-      </div>
+        </div>
+      )}
     </>
   );
 }
@@ -1120,9 +1423,20 @@ function EvidencePage({
 }) {
   const r = getResultForPage(result, incidents, open);
   const [q, setQ] = useState('');
-  const list = (r?.investigation.evidence || []).filter((e: any) =>
-    JSON.stringify(e).toLowerCase().includes(q.toLowerCase())
-  );
+  const [stageFilter, setStageFilter] = useState<'all' | 'telemetry' | 'artifacts'>('all');
+  const [roleFilter, setRoleFilter] = useState<'all' | 'supporting' | 'contradicting'>('all');
+
+  const list = (r?.investigation.evidence || []).filter((e: any) => {
+    const matchesSearch = JSON.stringify(e).toLowerCase().includes(q.toLowerCase());
+    const matchesStage = stageFilter === 'all' || (e.stage || 'telemetry') === stageFilter;
+    const isSupport = r?.diagnosis.supporting_evidence_ids?.includes(e.evidence_id);
+    const isContra = r?.diagnosis.contradicting_evidence_ids?.includes(e.evidence_id);
+    const matchesRole =
+      roleFilter === 'all' ||
+      (roleFilter === 'supporting' && isSupport) ||
+      (roleFilter === 'contradicting' && isContra);
+    return matchesSearch && matchesStage && matchesRole;
+  });
 
   return (
     <>
@@ -1134,20 +1448,44 @@ function EvidencePage({
             <option value="">Select incident</option>
             {incidents.map((i) => (
               <option key={i.incident_id} value={i.incident_id}>
-                {i.incident_id}
+                {i.incident_id} · {i.component}
               </option>
             ))}
           </select>
         }
       />
+      {r && <IncidentContextBar incidentId={r.incident_id} active="evidence" />}
       <div className="filterbar">
         <input
           className="input"
+          style={{ minWidth: 240 }}
           placeholder="Search evidence, IDs, components…"
           value={q}
           onChange={(e) => setQ(e.target.value)}
         />
-        <span className="pill">{list.length} records</span>
+        {(['all', 'telemetry', 'artifacts'] as const).map((st) => (
+          <button
+            key={st}
+            type="button"
+            className={`btn sm ${stageFilter === st ? 'primary' : ''}`}
+            onClick={() => setStageFilter(st)}
+          >
+            {st === 'all' ? 'All stages' : st}
+          </button>
+        ))}
+        {(['all', 'supporting', 'contradicting'] as const).map((rl) => (
+          <button
+            key={rl}
+            type="button"
+            className={`btn sm ${roleFilter === rl ? 'primary' : ''}`}
+            onClick={() => setRoleFilter(rl)}
+          >
+            {rl === 'all' ? 'All roles' : rl}
+          </button>
+        ))}
+        <span className="pill" style={{ marginLeft: 'auto' }}>
+          {list.length} records
+        </span>
       </div>
       <div className="card">
         {r ? (
@@ -1177,32 +1515,36 @@ function Dependencies({
   const origin = graph?.origin || current?.detection.first_affected_component;
   if (origin) byDepth.set(origin, 0);
   for (let i = 0; i < rawNodes.length; i++) {
-    for (const { source, target } of graph.edges) {
+    for (const { source, target } of graph?.edges || []) {
       if (byDepth.has(source) && !byDepth.has(target)) byDepth.set(target, byDepth.get(source)! + 1);
       if (byDepth.has(target) && !byDepth.has(source)) byDepth.set(source, byDepth.get(target)! - 1);
     }
   }
+  const minDepth = byDepth.size ? Math.min(...byDepth.values()) : 0;
   const orderedNodes = rawNodes.map((n: any) => {
-    const col = byDepth.get(n.id) ?? 0;
+    const col = (byDepth.get(n.id) ?? 0) - minDepth;
     const row = rows.get(col) ?? 0;
     rows.set(col, row + 1);
     return { ...n, col, row };
   });
   const nodes: Node[] = current
-    ? orderedNodes.map((x: any, i: number) => ({
+    ? orderedNodes.map((x: any) => ({
         id: x.id,
-        position: { x: x.col * 340, y: x.row * 165 },
+        position: { x: x.col * 330, y: x.row * 150 },
         sourcePosition: Position.Right,
         targetPosition: Position.Left,
-        data: { label: `${x.label}${x.affected ? ' (affected)' : x.role ? ` (${x.role})` : ''}` },
+        data: {
+          label: `${x.label}${x.affected ? ' (affected)' : x.role ? ` (${x.role})` : ''}`,
+        },
         style: {
-          border: `1px solid ${x.affected ? '#e08b77' : '#d4e1f2'}`,
-          background: x.affected ? '#fff1ed' : x.role === 'downstream' ? '#fff7e8' : '#f1f6ff',
-          padding: 12,
-          borderRadius: 8,
-          color: x.affected ? '#9b331d' : '#285a9f',
+          border: `1.5px solid ${x.affected ? '#ef4444' : x.role === 'downstream' ? '#f59e0b' : '#93c5fd'}`,
+          background: x.affected ? '#fef2f2' : x.role === 'downstream' ? '#fffbeb' : '#eff6ff',
+          padding: '12px 16px',
+          borderRadius: 10,
+          color: x.affected ? '#991b1b' : x.role === 'downstream' ? '#92400e' : '#1e40af',
           fontWeight: 600,
-          fontSize: 12,
+          fontSize: 12.5,
+          boxShadow: '0 2px 8px rgba(15,23,42,0.05)',
         },
       }))
     : [{ id: 'signal', position: { x: 220, y: 120 }, data: { label: 'Select an investigation' } }];
@@ -1211,10 +1553,11 @@ function Dependencies({
         id: `e${i}`,
         source: e.source,
         target: e.target,
-        label: e.label.length > 24 ? e.label.slice(0, 22) + '…' : e.label,
+        label: e.label.length > 26 ? e.label.slice(0, 24) + '…' : e.label,
         ariaLabel: e.label,
-        markerEnd: {type: MarkerType.ArrowClosed},
-        labelStyle: {fontSize: 12},
+        markerEnd: { type: MarkerType.ArrowClosed, color: '#64748b' },
+        style: { stroke: '#94a3b8', strokeWidth: 1.6 },
+        labelStyle: { fontSize: 11, fill: '#334155', fontWeight: 500 },
         animated: false,
       }))
     : [];
@@ -1233,13 +1576,14 @@ function Dependencies({
             <option value="">Select incident</option>
             {incidents.map((i) => (
               <option key={i.incident_id} value={i.incident_id}>
-                {i.incident_id}
+                {i.incident_id} · {i.component}
               </option>
             ))}
           </select>
         }
       />
-      {current ? (
+      {current && <IncidentContextBar incidentId={current.incident_id} active="dependencies" />}
+      {current && (
         <div className="callout" style={{ marginBottom: 14 }}>
           <b>Blast radius:</b> {current.investigation.dependency_map.blast_radius}{' '}
           {current.investigation.dependency_map.upstream?.length > 0 && (
@@ -1249,21 +1593,52 @@ function Dependencies({
             <>Downstream: {current.investigation.dependency_map.downstream.join(', ')}.</>
           )}
         </div>
-      ) : null}
+      )}
+      <div className="dep-legend">
+        <span className="legend-item">
+          <span className="legend-swatch" style={{ background: '#eff6ff', borderColor: '#93c5fd' }} />
+          Upstream / Primary
+        </span>
+        <span className="legend-item">
+          <span className="legend-swatch" style={{ background: '#fef2f2', borderColor: '#ef4444' }} />
+          Affected (abnormal evidence)
+        </span>
+        <span className="legend-item">
+          <span className="legend-swatch" style={{ background: '#fffbeb', borderColor: '#f59e0b' }} />
+          Downstream / At risk
+        </span>
+      </div>
       <div className="flowbox">
-        <ReactFlow nodesDraggable={false} nodesConnectable={false} key={current?.incident_id || 'empty'} className="light" nodes={nodes} edges={edges} fitView fitViewOptions={{ padding: 0.23 }} minZoom={0.2}>
-          <Background color="#e9edf3" gap={18} />
+        <ReactFlow
+          nodesDraggable={false}
+          nodesConnectable={false}
+          key={current?.incident_id || 'empty'}
+          className="light"
+          nodes={nodes}
+          edges={edges}
+          fitView
+          fitViewOptions={{ padding: 0.23 }}
+          minZoom={0.2}
+        >
+          <Background color="#e2e8f0" gap={18} />
           <Controls />
-
         </ReactFlow>
       </div>
-      {graph && <div className="card" style={{ marginTop: 14 }}>
-        <div className="section-title">Dependency evidence</div>
-        {graph.edges.map((edge: any, i: number) => <div className="settings-row" key={i}>
-          <b>{edge.source} → {edge.target}</b><span>{edge.label}</span><code>{edge.evidence_id}</code>
-        </div>)}
-        {!graph.edges.length && <p className="muted">No topology records were available for this signal.</p>}
-      </div>}
+      {graph && (
+        <div className="card" style={{ marginTop: 14 }}>
+          <div className="section-title">Dependency evidence</div>
+          {graph.edges.map((edge: any, i: number) => (
+            <div className="settings-row" key={i}>
+              <b>
+                {edge.source} → {edge.target}
+              </b>
+              <span>{edge.label}</span>
+              <code>{edge.evidence_id}</code>
+            </div>
+          ))}
+          {!graph.edges.length && <p className="muted">No topology records were available for this signal.</p>}
+        </div>
+      )}
     </>
   );
 }
@@ -1278,6 +1653,7 @@ function TracePage({
   open: (x: string, targetPath?: string) => void;
 }) {
   const r = getResultForPage(result, incidents, open);
+  const toolCalls = r?.trace.filter((t: any) => t.event_type === 'tool_call').length || 0;
   return (
     <>
       <PageHead
@@ -1289,7 +1665,7 @@ function TracePage({
               <option value="">Select incident</option>
               {incidents.map((i) => (
                 <option key={i.incident_id} value={i.incident_id}>
-                  {i.incident_id}
+                  {i.incident_id} · {i.component}
                 </option>
               ))}
             </select>
@@ -1305,6 +1681,15 @@ function TracePage({
           </div>
         }
       />
+      {r && <IncidentContextBar incidentId={r.incident_id} active="trace" />}
+      {r && (
+        <div className="row" style={{ flexWrap: 'wrap', marginBottom: 14 }}>
+          <span className="pill">Steps: <b>{r.trace.length}</b></span>
+          <span className="pill">Read-only tool calls: <b>{toolCalls}</b></span>
+          <span className="pill">Wall time: <b>{formatDuration(r.usage?.duration_seconds)}</b></span>
+          <span className="pill">Final confidence: <b>{r.diagnosis?.confidence_score ?? 0}%</b></span>
+        </div>
+      )}
       <div className="card">
         {r ? (
           <div className="table-wrap">
@@ -1313,6 +1698,7 @@ function TracePage({
                 <tr>
                   <th>Time</th>
                   <th>Step</th>
+                  <th>Type</th>
                   <th>Tool / source</th>
                   <th>Operation</th>
                   <th>Decision / result</th>
@@ -1324,14 +1710,37 @@ function TracePage({
                 {r.trace.map((t: any, idx: number) => (
                   <tr key={idx}>
                     <td>{new Date(t.timestamp).toLocaleTimeString()}</td>
-                    <td>{t.step}</td>
-                    <td>{t.tool_or_source || '—'}</td>
-                    <td>{t.operation || '—'}</td>
-                    <td style={{ whiteSpace: 'normal', minWidth: 200, maxWidth: 320 }}>{t.summary}</td>
+                    <td style={{ fontWeight: 600 }}>{t.step}</td>
                     <td>
-                      {t.confidence_after != null ? `${t.confidence_before ?? 0}% → ${t.confidence_after}%` : '—'}
+                      <span
+                        className={`badge ${
+                          t.event_type === 'safety' || t.event_type === 'source_error'
+                            ? 'high'
+                            : t.event_type === 'tool_call'
+                              ? 'demo'
+                              : t.event_type === 'diagnosis'
+                                ? 'low'
+                                : ''
+                        }`}
+                      >
+                        {t.event_type}
+                      </span>
                     </td>
-                    <td style={{ whiteSpace: 'normal', maxWidth: 160 }}>{t.evidence_ids?.join(', ') || '—'}</td>
+                    <td><code>{t.tool_or_source || '—'}</code></td>
+                    <td>{t.operation || '—'}</td>
+                    <td style={{ whiteSpace: 'normal', minWidth: 220, maxWidth: 340 }}>{t.summary}</td>
+                    <td>
+                      {t.confidence_after != null ? (
+                        <span className="badge demo">
+                          {t.confidence_before ?? 0}% → {t.confidence_after}%
+                        </span>
+                      ) : (
+                        '—'
+                      )}
+                    </td>
+                    <td style={{ whiteSpace: 'normal', maxWidth: 180 }}>
+                      {t.evidence_ids?.length ? t.evidence_ids.join(', ') : '—'}
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -1345,8 +1754,9 @@ function TracePage({
   );
 }
 
-function QuickScenarios({ run }: { run: (x: string) => void }) {
+function QuickScenarios({ run }: { run: (x: string) => Promise<void> | void }) {
   const [items, setItems] = useState<any[]>([]);
+  const [busyId, setBusyId] = useState<string | null>(null);
   const retry = useContext(RetryContext);
   useEffect(() => {
     getJson<any[]>('/api/scenarios')
@@ -1357,12 +1767,29 @@ function QuickScenarios({ run }: { run: (x: string) => void }) {
   return (
     <div className="row" style={{ flexWrap: 'wrap' }}>
       {items.slice(0, 5).map((x) => (
-        <button key={x.id} type="button" className="btn" onClick={() => run(x.id)}>
-          {x.title.split(' ').slice(0, 4).join(' ')} <Zap size={13} />
+        <button
+          key={x.id}
+          type="button"
+          className="btn"
+          disabled={busyId !== null}
+          onClick={async () => {
+            setBusyId(x.id);
+            try {
+              await run(x.id);
+            } finally {
+              setBusyId(null);
+            }
+          }}
+        >
+          {busyId === x.id ? 'Investigating…' : x.title.split(' ').slice(0, 4).join(' ')} <Zap size={13} />
         </button>
       ))}
     </div>
   );
+}
+
+function plural(count: number, word: string) {
+  return `${count} ${count === 1 ? word : `${word}s`}`;
 }
 
 function ScenarioLab({
@@ -1370,7 +1797,7 @@ function ScenarioLab({
   onRunBundle,
   onRunLive,
 }: {
-  run: (x: string) => void;
+  run: (x: string) => Promise<void> | void;
   onRunBundle: (b: Record<string, any>) => Promise<void>;
   onRunLive: (p: {
     target_url?: string;
@@ -1379,6 +1806,7 @@ function ScenarioLab({
   }) => Promise<void>;
 }) {
   const [items, setItems] = useState<any[]>([]);
+  const [busyId, setBusyId] = useState<string | null>(null);
   const retry = useContext(RetryContext);
   useEffect(() => {
     getJson<any[]>('/api/scenarios')
@@ -1397,27 +1825,42 @@ function ScenarioLab({
       <CustomBundleRunner onRunBundle={onRunBundle} onRunLive={onRunLive} />
 
       <div className="callout" style={{ marginBottom: 16 }}>
-        <b>DEMO DATA · ZERO ANSWER KEYS</b> · Below are 12 practice bundles containing raw alerts, metrics, logs, events, and artifacts only.
+        <b>DEMO DATA · ZERO ANSWER KEYS</b> · Below are {items.length || 12} practice bundles containing raw alerts, metrics, logs, events, and artifacts only.
       </div>
-      <div className="grid" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(255px, 1fr))' }}>
+      <div className="scenario-grid">
         {items.map((x) => (
-          <div key={x.id} className="card">
-            <div className="row" style={{ justifyContent: 'space-between' }}>
-              <span className="badge demo">DEMO</span>
-              <span className="muted">{(x.failure_domain || '').replaceAll('_', ' ')}</span>
+          <div key={x.id} className="card scenario-card">
+            <div>
+              <div className="row" style={{ justifyContent: 'space-between' }}>
+                <span className="badge demo">DEMO</span>
+                <span className="badge">{formatDomain(x.failure_domain)}</span>
+              </div>
+              <h3>{x.title}</h3>
+              <div className="muted" style={{ marginBottom: 12 }}>
+                Component: <code>{x.component}</code>
+              </div>
+              <div className="row" style={{ flexWrap: 'wrap', marginBottom: 14, gap: 6 }}>
+                {x.alerts_count > 0 && <span className="pill">{plural(x.alerts_count, 'alert')}</span>}
+                {x.metrics_count > 0 && <span className="pill">{plural(x.metrics_count, 'metric')}</span>}
+                {x.logs_count > 0 && <span className="pill">{plural(x.logs_count, 'log')}</span>}
+                {x.artifacts_count > 0 && <span className="pill">{plural(x.artifacts_count, 'artifact')}</span>}
+              </div>
             </div>
-            <h3 style={{ fontSize: 14, margin: '13px 0 6px' }}>{x.title}</h3>
-            <div className="muted" style={{ marginBottom: 10 }}>
-              Component: {x.component}
-            </div>
-            <div className="row" style={{ flexWrap: 'wrap', marginBottom: 14, gap: 6 }}>
-              {x.alerts_count != null && <span className="pill">{x.alerts_count} alerts</span>}
-              {x.metrics_count != null && <span className="pill">{x.metrics_count} metrics</span>}
-              {x.logs_count != null && <span className="pill">{x.logs_count} logs</span>}
-              {x.artifacts_count ? <span className="pill">{x.artifacts_count} artifacts</span> : null}
-            </div>
-            <button type="button" className="btn primary" onClick={() => run(x.id)}>
-              <Zap size={14} /> Investigate bundle
+            <button
+              type="button"
+              className="btn primary"
+              style={{ width: '100%' }}
+              disabled={busyId !== null}
+              onClick={async () => {
+                setBusyId(x.id);
+                try {
+                  await run(x.id);
+                } finally {
+                  setBusyId(null);
+                }
+              }}
+            >
+              <Zap size={14} /> {busyId === x.id ? 'Investigating…' : 'Investigate bundle'}
             </button>
           </div>
         ))}
@@ -1457,7 +1900,7 @@ function SettingsPage() {
           </div>
           <div className="settings-row">
             <span>Configured model</span>
-            <b>{info?.model || 'deterministic-local-v2'}</b>
+            <code>{info?.model || 'deterministic-local-v2'}</code>
           </div>
           <div className="settings-row">
             <span>Remediation execution</span>
@@ -1475,7 +1918,9 @@ function SettingsPage() {
               <div className="section-title" style={{ marginTop: 20 }}>
                 AI analysis providers
               </div>
-              <p className="muted">Configured means a key is present. Check AI provider telemetry in an incident for actual responses and fallback status.</p>
+              <p className="muted" style={{ marginTop: 0 }}>
+                Configured means a key is present. Check AI provider telemetry inside an incident for actual responses and fallback status.
+              </p>
               {info.ai_providers.map((p: any) => (
                 <div key={p.key} className="settings-row">
                   <div>
@@ -1517,28 +1962,60 @@ function SettingsPage() {
           </div>
         </div>
 
-        <div className="card">
-          <div className="section-title">Read-only evidence sources & budgets</div>
-          {info?.sources?.map((s: any) => (
-            <div key={s.name} className="settings-row">
-              <div>
-                <b>{s.name}</b>
-                <div className="muted">{s.mode}</div>
+        <div className="stack">
+          <div className="card">
+            <div className="section-title">Read-only evidence sources & budgets</div>
+            {info?.sources?.map((s: any) => (
+              <div key={s.name} className="settings-row">
+                <div>
+                  <b>{s.name}</b>
+                  <div className="muted">{s.mode}</div>
+                </div>
+                <span className={`badge ${s.configured ? 'low' : 'medium'}`}>
+                  {s.configured ? 'Configured' : 'Unavailable'}
+                </span>
               </div>
-              <span className={`badge ${s.configured ? 'low' : 'medium'}`}>
-                {s.configured ? 'Configured' : 'Unavailable'}
-              </span>
+            )) || <div className="empty">Checking backend settings…</div>}
+            <div className="section-title" style={{ marginTop: 18 }}>
+              Investigation budgets
             </div>
-          )) || <div className="empty">Checking backend settings…</div>}
-          <div className="section-title" style={{ marginTop: 18 }}>
-            Investigation budgets
+            <div className="settings-row">
+              <span>Max tool calls / loops / seconds</span>
+              <b>
+                {info?.limits?.tool_calls ?? 10} / {info?.limits?.loops ?? 2} / {info?.limits?.seconds ?? 60}s
+              </b>
+            </div>
           </div>
-          <div className="settings-row">
-            <span>Max tool calls / loops / seconds</span>
-            <b>
-              {info?.limits?.tool_calls ?? 10} / {info?.limits?.loops ?? 2} / {info?.limits?.seconds ?? 60}s
-            </b>
-          </div>
+
+          {usage?.breakdown && usage.breakdown.length > 0 && (
+            <div className="card">
+              <div className="section-title">Usage breakdown by model</div>
+              <div className="table-wrap">
+                <table className="table">
+                  <thead>
+                    <tr>
+                      <th>Provider</th>
+                      <th>Model</th>
+                      <th>Runs</th>
+                      <th>Tokens</th>
+                      <th>Tools</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {usage.breakdown.map((b, i) => (
+                      <tr key={i}>
+                        <td>{b.provider}</td>
+                        <td><code>{b.model}</code></td>
+                        <td>{b.runs}</td>
+                        <td>{b.prompt_tokens + b.completion_tokens}</td>
+                        <td>{b.tool_calls}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
         </div>
       </div>
 
@@ -1563,11 +2040,19 @@ function SettingsPage() {
                 {auditLogs.map((a) => (
                   <tr key={a.id}>
                     <td>{new Date(a.created_at).toLocaleString()}</td>
-                    <td><span className="badge">{a.event_type}</span></td>
-                    <td>{a.incident_id || '—'}</td>
+                    <td>
+                      <span className={`badge ${a.execution_status === 'BLOCKED' ? 'high' : ''}`}>
+                        {a.event_type}
+                      </span>
+                    </td>
+                    <td>{a.incident_id ? <code>{a.incident_id}</code> : '—'}</td>
                     <td>{a.actor}</td>
                     <td>{a.actor_role}</td>
-                    <td><span className="badge demo">{a.execution_status}</span></td>
+                    <td>
+                      <span className={`badge ${a.execution_status === 'BLOCKED' ? 'high' : 'demo'}`}>
+                        {a.execution_status}
+                      </span>
+                    </td>
                     <td style={{ whiteSpace: 'normal', minWidth: 260 }}>{a.summary}</td>
                   </tr>
                 ))}

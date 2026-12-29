@@ -6,8 +6,8 @@ import {
   ClipboardCheck,
   Download,
   ExternalLink,
-  FileCode2,
   FileText,
+  Globe,
   HelpCircle,
   Lock,
   RefreshCw,
@@ -18,21 +18,14 @@ import {
   XCircle,
 } from 'lucide-react';
 import { API, postJson } from '../api';
+import {
+  DiffViewer,
+  riskBadgeClass,
+  statusBadgeClass,
+} from '../components/UiHelpers';
 import type { ApprovalDecision, Incident, Result } from '../types';
 
-export function statusBadgeClass(status?: string) {
-  if (status === 'APPROVED') return 'low';
-  if (status === 'REJECTED') return 'high';
-  if (status === 'FURTHER_INVESTIGATION_REQUESTED') return 'medium';
-  return 'demo';
-}
-
-export function riskBadgeClass(level?: string) {
-  const low = (level || 'Medium').toLowerCase();
-  if (low === 'critical' || low === 'high') return 'high';
-  if (low === 'medium') return 'medium';
-  return 'low';
-}
+export { riskBadgeClass, statusBadgeClass };
 
 export function RecommendationsPage({
   result,
@@ -69,31 +62,20 @@ export function RecommendationsPage({
             Minimal safe corrective proposals with diff previews, risk assessment, and unexecuted validation/rollback plans.
           </div>
         </div>
-        <select
-          className="select"
-          aria-label="Select incident for remediation"
-          value={result?.incident_id || ''}
-          onChange={(e) => e.target.value && open(e.target.value, '/remediations')}
-        >
-          <option value="">Select incident</option>
-          {incidents.map((i) => (
-            <option key={i.incident_id} value={i.incident_id}>
-              {i.incident_id} · {i.component} ({i.approval_status || 'PENDING'})
-            </option>
-          ))}
-        </select>
-      </div>
-
-      <div className="callout warn" style={{ marginBottom: 16 }}>
-        <div className="row" style={{ justifyContent: 'space-between', flexWrap: 'wrap' }}>
-          <div className="row">
-            <Lock size={15} />
-            <span>
-              <b>Strict Read-Only Boundary:</b> All recommendations below are unexecuted advisor proposals (
-              <code>execution_status: NOT_EXECUTED</code>). Even after human approval, TraceRoot AI never runs scripts,
-              patches, or service restarts.
-            </span>
-          </div>
+        <div className="row" style={{ flexWrap: 'wrap' }}>
+          <select
+            className="select"
+            aria-label="Select incident for remediation"
+            value={result?.incident_id || ''}
+            onChange={(e) => e.target.value && open(e.target.value, '/remediations')}
+          >
+            <option value="">Select incident</option>
+            {incidents.map((i) => (
+              <option key={i.incident_id} value={i.incident_id}>
+                {i.incident_id} · {i.component} ({i.approval_status || 'PENDING'})
+              </option>
+            ))}
+          </select>
           {result && (
             <button
               type="button"
@@ -103,6 +85,17 @@ export function RecommendationsPage({
               <ClipboardCheck size={14} /> Open Approval Gate
             </button>
           )}
+        </div>
+      </div>
+
+      <div className="callout warn" style={{ marginBottom: 16 }}>
+        <div className="row" style={{ gap: 10 }}>
+          <Lock size={15} style={{ flexShrink: 0 }} />
+          <span>
+            <b>Strict Read-Only Boundary:</b> All recommendations below are unexecuted advisor proposals (
+            <code>execution_status: NOT_EXECUTED</code>). Even after human approval, TraceRoot AI never runs scripts,
+            patches, or service restarts.
+          </span>
         </div>
       </div>
 
@@ -116,24 +109,35 @@ export function RecommendationsPage({
         <div className="grid detail-grid">
           <div className="stack">
             <div className="card">
-              <div className="row" style={{ justifyContent: 'space-between', flexWrap: 'wrap', marginBottom: 10 }}>
+              <div className="row" style={{ justifyContent: 'space-between', flexWrap: 'wrap', marginBottom: 12 }}>
                 <div className="row">
-                  <Wrench size={16} color="#2065ca" />
+                  <Wrench size={16} color="#2563eb" />
                   <span className="section-title" style={{ margin: 0 }}>
-                    Recommended Action ({rem.recommendation_id})
+                    Recommended Action (<code>{rem.recommendation_id}</code>)
                   </span>
                 </div>
-                <div className="row">
-                  <span className={`badge ${riskBadgeClass(risk?.risk_level)}`}>Risk: {risk?.risk_level || 'Medium'}</span>
+                <div className="row" style={{ gap: 6 }}>
+                  <span className={`badge ${riskBadgeClass(risk?.risk_level)}`}>
+                    Risk: {risk?.risk_level || 'Medium'}
+                  </span>
                   <span className="badge demo">NOT_EXECUTED</span>
                 </div>
               </div>
-              <p style={{ fontSize: 14, fontWeight: 600, lineHeight: 1.55, margin: '0 0 12px' }}>{rem.action}</p>
-              <div className="muted" style={{ marginBottom: 12 }}>
-                <b>Affected targets:</b> {rem.affected_files_or_services.join(', ') || 'Not observed in telemetry'}
+
+              <p style={{ fontSize: 14.5, fontWeight: 650, lineHeight: 1.55, margin: '0 0 10px', color: '#0f172a' }}>
+                {rem.action}
+              </p>
+
+              <div className="row" style={{ flexWrap: 'wrap', gap: 6, marginBottom: 14 }}>
+                <span className="muted" style={{ fontWeight: 600 }}>Affected targets:</span>
+                {rem.affected_files_or_services.length ? (
+                  rem.affected_files_or_services.map((t) => <code key={t}>{t}</code>)
+                ) : (
+                  <span className="muted">Not observed in telemetry</span>
+                )}
               </div>
 
-              <div className="grid dash-secondary" style={{ marginBottom: 12 }}>
+              <div className="grid dash-secondary" style={{ marginBottom: 14 }}>
                 <div className="code-box">
                   <div className="code-label">Current observed state</div>
                   <pre>{rem.current_observed_state}</pre>
@@ -145,29 +149,47 @@ export function RecommendationsPage({
               </div>
 
               {rem.proposed_patch && (
-                <div className="code-box" style={{ marginBottom: 14 }}>
-                  <div className="code-label">
-                    <FileCode2 size={13} /> Proposed patch preview (NOT APPLIED)
-                  </div>
-                  <pre className="diff-pre">{rem.proposed_patch}</pre>
+                <div style={{ marginBottom: 14 }}>
+                  <DiffViewer patch={rem.proposed_patch} title="Proposed patch preview (NOT APPLIED)" />
                 </div>
               )}
 
-              <div className="settings-row">
-                <span>Technical justification</span>
-                <span style={{ maxWidth: 520, textAlign: 'right' }}>{rem.justification}</span>
+              {rem.proposed_changes && rem.proposed_changes.length > 1 && (
+                <div style={{ marginBottom: 14 }}>
+                  <div className="subhead">Itemized change breakdown ({rem.proposed_changes.length})</div>
+                  {rem.proposed_changes.map((chg, idx) => (
+                    <div key={idx} className="evidence">
+                      <div className="row" style={{ justifyContent: 'space-between' }}>
+                        <code>{chg.target}</code>
+                        <span className="badge">{chg.change_type}</span>
+                      </div>
+                      <p className="muted" style={{ margin: '6px 0 0' }}>
+                        {chg.current_state} → {chg.proposed_state}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              <div className="kv-block">
+                <span className="kv-block-label">Technical justification</span>
+                <span className="kv-block-value">{rem.justification}</span>
               </div>
-              <div className="settings-row">
-                <span>Why minimal</span>
-                <span style={{ maxWidth: 520, textAlign: 'right' }}>{rem.minimal_remediation_rationale}</span>
+              <div className="kv-block">
+                <span className="kv-block-label">Why minimal</span>
+                <span className="kv-block-value">{rem.minimal_remediation_rationale}</span>
               </div>
+
               <div style={{ marginTop: 12 }}>
-                <div className="section-title">Alternative remediation options</div>
-                {rem.alternative_options.map((opt, idx) => (
-                  <p key={idx} className="muted" style={{ margin: '6px 0' }}>
-                    • {opt}
-                  </p>
-                ))}
+                <div className="subhead">Alternative remediation options</div>
+                <ul className="check-list">
+                  {rem.alternative_options.map((opt, idx) => (
+                    <li key={idx}>
+                      <span className="check-dot" />
+                      <span>{opt}</span>
+                    </li>
+                  ))}
+                </ul>
               </div>
             </div>
 
@@ -179,35 +201,67 @@ export function RecommendationsPage({
                     <b>Expected result:</b> {val.expected_result}
                   </p>
                   <div className="subhead">Pre-remediation checks</div>
-                  {val.pre_remediation_checks.map((x, i) => (
-                    <p key={i} className="muted">• {x}</p>
-                  ))}
+                  <ul className="check-list">
+                    {val.pre_remediation_checks.map((x, i) => (
+                      <li key={i}>
+                        <span className="check-dot" />
+                        <span>{x}</span>
+                      </li>
+                    ))}
+                  </ul>
                   <div className="subhead">Health checks & metrics</div>
-                  {[...val.health_checks, ...val.metrics_to_monitor].map((x, i) => (
-                    <p key={i} className="muted">• {x}</p>
-                  ))}
+                  <ul className="check-list">
+                    {[...val.health_checks, ...val.metrics_to_monitor].map((x, i) => (
+                      <li key={i}>
+                        <span className="check-dot" style={{ background: '#10b981' }} />
+                        <span>{x}</span>
+                      </li>
+                    ))}
+                  </ul>
                   <div className="subhead">Log verification & acceptance criteria</div>
-                  {[...val.log_conditions_to_verify, ...val.acceptance_criteria].map((x, i) => (
-                    <p key={i} className="muted">• {x}</p>
-                  ))}
+                  <ul className="check-list">
+                    {[...val.log_conditions_to_verify, ...val.acceptance_criteria].map((x, i) => (
+                      <li key={i}>
+                        <span className="check-dot" style={{ background: '#6366f1' }} />
+                        <span>{x}</span>
+                      </li>
+                    ))}
+                  </ul>
                 </div>
 
                 <div className="card">
                   <div className="section-title">Rollback plan (proposed)</div>
                   <div className="subhead">Previous config / version</div>
-                  <p className="muted" style={{ marginBottom: 10 }}>{rb.previous_version_or_config}</p>
+                  <p className="muted" style={{ marginBottom: 10 }}>
+                    {rb.previous_version_or_config}
+                  </p>
                   <div className="subhead">Rollback triggers</div>
-                  {rb.trigger_conditions.map((x, i) => (
-                    <p key={i} className="muted">• {x}</p>
-                  ))}
+                  <ul className="check-list">
+                    {rb.trigger_conditions.map((x, i) => (
+                      <li key={i}>
+                        <span className="check-dot" style={{ background: '#ef4444' }} />
+                        <span>{x}</span>
+                      </li>
+                    ))}
+                  </ul>
                   <div className="subhead">Proposed rollback steps</div>
-                  {rb.rollback_steps.map((x, i) => (
-                    <p key={i} className="muted">{i + 1}. {x}</p>
-                  ))}
+                  <ul className="check-list">
+                    {rb.rollback_steps.map((x, i) => (
+                      <li key={i}>
+                        <span className="step-num">{i + 1}</span>
+                        <span>{x}</span>
+                      </li>
+                    ))}
+                  </ul>
                   <div className="subhead">Rollback risks & post-rollback checks</div>
-                  {[...rb.rollback_risks, ...rb.post_rollback_validation].map((x, i) => (
-                    <p key={i} className="muted">• {x}</p>
-                  ))}
+                  <ul className="check-list">
+                    {[...rb.rollback_risks, ...rb.post_rollback_validation].map((x, i) => (
+                      <li key={i}>
+                        <span className="check-dot" style={{ background: '#f59e0b' }} />
+                        <span>{x}</span>
+                      </li>
+                    ))}
+                  </ul>
                 </div>
               </div>
             )}
@@ -216,36 +270,59 @@ export function RecommendationsPage({
           {risk && (
             <div className="stack">
               <div className="card">
-                <div className="section-title">Risk & Impact Assessment</div>
-                <div className="settings-row">
-                  <span>Risk level</span>
+                <div className="row" style={{ justifyContent: 'space-between', marginBottom: 10 }}>
+                  <div className="section-title" style={{ margin: 0 }}>
+                    Risk & Impact Assessment
+                  </div>
                   <span className={`badge ${riskBadgeClass(risk.risk_level)}`}>{risk.risk_level}</span>
                 </div>
-                <div className="settings-row">
-                  <span>Failure probability</span>
-                  <b style={{ textAlign: 'right', maxWidth: 220 }}>{risk.probability}</b>
+                <div className="kv-block" style={{ borderTop: 0, paddingTop: 0 }}>
+                  <span className="kv-block-label">Failure probability</span>
+                  <span className="kv-block-value">
+                    <b>{risk.probability}</b>
+                  </span>
                 </div>
-                <p className="muted" style={{ marginTop: 10 }}>{risk.probability_rationale}</p>
+                <p className="muted" style={{ margin: '4px 0 10px' }}>
+                  {risk.probability_rationale}
+                </p>
                 <div className="subhead">Affected dependencies</div>
-                <div className="row" style={{ flexWrap: 'wrap', marginBottom: 10 }}>
+                <div className="row" style={{ flexWrap: 'wrap', marginBottom: 10, gap: 6 }}>
                   {risk.affected_services_and_dependencies.map((d) => (
-                    <span key={d} className="pill">{d}</span>
+                    <span key={d} className="pill">
+                      {d}
+                    </span>
                   ))}
                 </div>
-                <div className="subhead">Possible downtime</div>
-                <p className="muted">{risk.possible_downtime}</p>
-                <div className="subhead">Data-loss / integrity risks</div>
-                <p className="muted">{risk.data_loss_or_integrity_risks}</p>
-                <div className="subhead">Security implications</div>
-                <p className="muted">{risk.security_implications}</p>
+                <div className="kv-block">
+                  <span className="kv-block-label">Possible downtime</span>
+                  <span className="kv-block-value">{risk.possible_downtime}</span>
+                </div>
+                <div className="kv-block">
+                  <span className="kv-block-label">Data integrity</span>
+                  <span className="kv-block-value">{risk.data_loss_or_integrity_risks}</span>
+                </div>
+                <div className="kv-block">
+                  <span className="kv-block-label">Security implications</span>
+                  <span className="kv-block-value">{risk.security_implications}</span>
+                </div>
                 <div className="subhead">Operational & business impact</div>
-                {[...risk.operational_impact, ...risk.business_impact].map((x, i) => (
-                  <p key={i} className="muted">• {x}</p>
-                ))}
+                <ul className="check-list">
+                  {[...risk.operational_impact, ...risk.business_impact].map((x, i) => (
+                    <li key={i}>
+                      <span className="check-dot" />
+                      <span>{x}</span>
+                    </li>
+                  ))}
+                </ul>
                 <div className="subhead">Assumptions & unavailable data</div>
-                {[...risk.assumptions, ...risk.unavailable_information].map((x, i) => (
-                  <p key={i} className="muted">• {x}</p>
-                ))}
+                <ul className="check-list">
+                  {[...risk.assumptions, ...risk.unavailable_information].map((x, i) => (
+                    <li key={i}>
+                      <span className="check-dot" style={{ background: '#f59e0b' }} />
+                      <span>{x}</span>
+                    </li>
+                  ))}
+                </ul>
               </div>
             </div>
           )}
@@ -275,7 +352,10 @@ export function ApprovalsPage({
   const [reviewerToken, setReviewerToken] = useState('');
   const [comments, setComments] = useState('');
   const [extra, setExtra] = useState('');
-  useEffect(() => { setExtra(''); setComments(''); }, [result?.incident_id]);
+  useEffect(() => {
+    setExtra('');
+    setComments('');
+  }, [result?.incident_id]);
   const [submitting, setSubmitting] = useState(false);
   const [feedback, setFeedback] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
   const [tab, setTab] = useState<'summary' | 'remediation' | 'risk' | 'json'>('summary');
@@ -392,58 +472,26 @@ export function ApprovalsPage({
         )}
       </div>
 
-      <div className="card" style={{ marginBottom: 16 }}>
-        <div className="row" style={{ justifyContent: 'space-between', flexWrap: 'wrap' }}>
-          <div className="row" style={{ flexWrap: 'wrap' }}>
-            <label className="muted">Reviewer:</label>
-            <input
-              className="input"
-              aria-label="Reviewer identity"
-              value={reviewer}
-              onChange={(e) => setReviewer(e.target.value)}
-              style={{ width: 170 }}
-            />
-            <label className="muted">Role:</label>
-            <select
-              className="select"
-              aria-label="Reviewer role"
-              value={reviewerRole}
-              onChange={(e) => setReviewerRole(e.target.value)}
-            >
-              <option value="lead_sre">Lead SRE (Authorized)</option>
-              <option value="incident_commander">Incident Commander (Authorized)</option>
-              <option value="reviewer">Reviewer (Authorized)</option>
-              <option value="observer">Observer (Read-Only · Blocked)</option>
-            </select>
-            <input
-              className="input"
-              type="password"
-              placeholder="Optional APPROVAL_API_TOKEN"
-              value={reviewerToken}
-              onChange={(e) => setReviewerToken(e.target.value)}
-              style={{ width: 185 }}
-            />
-          </div>
-          <div className="row" style={{ flexWrap: 'wrap' }}>
-            {(['ALL', 'PENDING', 'APPROVED', 'REJECTED', 'FURTHER_INVESTIGATION_REQUESTED'] as const).map((st) => (
-              <button
-                key={st}
-                type="button"
-                className={`btn ${statusFilter === st ? 'primary' : ''}`}
-                onClick={() => setStatusFilter(st)}
-                style={{ padding: '6px 10px', fontSize: 11 }}
-              >
-                {st === 'FURTHER_INVESTIGATION_REQUESTED' ? 'FURTHER INVEST.' : st}
-              </button>
-            ))}
-          </div>
-        </div>
-      </div>
-
       <div className="grid detail-grid">
         <div className="stack">
           <div className="card">
-            <div className="section-title">Approval Queue ({filtered.length})</div>
+            <div className="row" style={{ justifyContent: 'space-between', flexWrap: 'wrap', marginBottom: 12 }}>
+              <div className="section-title" style={{ margin: 0 }}>
+                Approval Queue ({filtered.length})
+              </div>
+              <div className="row" style={{ flexWrap: 'wrap', gap: 5 }}>
+                {(['ALL', 'PENDING', 'APPROVED', 'REJECTED', 'FURTHER_INVESTIGATION_REQUESTED'] as const).map((st) => (
+                  <button
+                    key={st}
+                    type="button"
+                    className={`btn sm ${statusFilter === st ? 'primary' : ''}`}
+                    onClick={() => setStatusFilter(st)}
+                  >
+                    {st === 'FURTHER_INVESTIGATION_REQUESTED' ? 'FURTHER INVEST.' : st}
+                  </button>
+                ))}
+              </div>
+            </div>
             {filtered.length ? (
               <div className="table-wrap">
                 <table className="table">
@@ -464,19 +512,29 @@ export function ApprovalsPage({
                         onClick={() => open(item.incident_id, '/approvals')}
                         style={{
                           cursor: 'pointer',
-                          background: result?.incident_id === item.incident_id ? '#f3f7ff' : undefined,
+                          background: result?.incident_id === item.incident_id ? '#eff6ff' : undefined,
                         }}
                       >
-                        <td><a className="link">{item.incident_id}</a></td>
-                        <td>{item.component}</td>
-                        <td><span className={`badge ${item.severity}`}>{item.severity}</span></td>
-                        <td><span className={`badge ${riskBadgeClass(item.risk_level)}`}>{item.risk_level || 'Medium'}</span></td>
+                        <td>
+                          <a className="link">{item.incident_id}</a>
+                        </td>
+                        <td style={{ fontWeight: 550 }}>{item.component}</td>
+                        <td>
+                          <span className={`badge ${item.severity}`}>{item.severity}</span>
+                        </td>
+                        <td>
+                          <span className={`badge ${riskBadgeClass(item.risk_level)}`}>
+                            {item.risk_level || 'Medium'}
+                          </span>
+                        </td>
                         <td>
                           <span className={`badge ${statusBadgeClass(item.approval_status)}`}>
                             {item.approval_status || 'PENDING'}
                           </span>
                         </td>
-                        <td><span className="badge demo">NOT_EXECUTED</span></td>
+                        <td>
+                          <span className="badge demo">NOT_EXECUTED</span>
+                        </td>
                       </tr>
                     ))}
                   </tbody>
@@ -490,21 +548,20 @@ export function ApprovalsPage({
           {result && (
             <div className="card">
               <div className="row" style={{ justifyContent: 'space-between', flexWrap: 'wrap', marginBottom: 14 }}>
-                <div className="row">
+                <div className="row" style={{ gap: 7 }}>
                   <span className="section-title" style={{ margin: 0 }}>
-                    Package Inspector · {result.incident_id}
+                    Package Inspector · <code>{result.incident_id}</code>
                   </span>
                   <span className={`badge ${statusBadgeClass(approval.status)}`}>{approval.status}</span>
                   <span className="badge demo">execution_status: NOT_EXECUTED</span>
                 </div>
-                <div className="row">
+                <div className="row" style={{ gap: 5 }}>
                   {(['summary', 'remediation', 'risk', 'json'] as const).map((t) => (
                     <button
                       key={t}
                       type="button"
-                      className={`btn ${tab === t ? 'primary' : ''}`}
+                      className={`btn sm ${tab === t ? 'primary' : ''}`}
                       onClick={() => setTab(t)}
-                      style={{ padding: '6px 10px', fontSize: 11 }}
                     >
                       {t === 'summary'
                         ? 'Diagnosis'
@@ -520,24 +577,44 @@ export function ApprovalsPage({
 
               {tab === 'summary' && (
                 <div>
-                  <p style={{ fontSize: 13, marginTop: 0 }}>
+                  <p style={{ fontSize: 13.5, marginTop: 0, lineHeight: 1.55 }}>
                     <b>Incident summary:</b> {pkg.incident_summary || result.detection.symptom}
                   </p>
-                  <p style={{ fontSize: 13 }}>
-                    <b>Root cause ({pkg.failure_class || result.detection.classification}):</b> {result.diagnosis.root_cause}
+                  <p style={{ fontSize: 13.5, lineHeight: 1.55 }}>
+                    <b>Root cause (<code>{pkg.failure_class || result.detection.classification}</code>):</b>{' '}
+                    {result.diagnosis.root_cause}
                   </p>
-                  <p className="muted">
-                    <b>Confidence:</b> {result.diagnosis.confidence_score}/100 ({result.diagnosis.confidence_band}) ·{' '}
-                    <b>Affected components:</b> {(result.diagnosis.affected_components || []).join(', ')}
-                  </p>
-                  <div className="subhead">Evidence gaps</div>
-                  {(result.diagnosis.missing_information || []).map((gap: string) => <p key={gap} className="muted">{gap}</p>)}
+                  <div className="row" style={{ flexWrap: 'wrap', gap: 6, marginBottom: 10 }}>
+                    <span className="pill">
+                      Confidence: <b>{result.diagnosis.confidence_score}/100 ({result.diagnosis.confidence_band})</b>
+                    </span>
+                    <span className="pill">
+                      Affected: <b>{(result.diagnosis.affected_components || []).join(', ')}</b>
+                    </span>
+                  </div>
+                  {(result.diagnosis.missing_information || []).length > 0 && (
+                    <>
+                      <div className="subhead">Evidence gaps</div>
+                      <ul className="check-list">
+                        {(result.diagnosis.missing_information || []).map((gap: string) => (
+                          <li key={gap}>
+                            <span className="check-dot" style={{ background: '#f59e0b' }} />
+                            <span>{gap}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </>
+                  )}
                   <div className="subhead">Hypotheses evaluated</div>
                   {result.investigation.hypotheses.map((h: any) => (
                     <div key={h.hypothesis_id} className="evidence">
                       <div className="row" style={{ justifyContent: 'space-between' }}>
-                        <b style={{ fontSize: 12 }}>{h.statement}</b>
-                        <span className={`badge ${h.status === 'supported' ? 'low' : h.status === 'rejected' ? 'high' : 'medium'}`}>
+                        <b style={{ fontSize: 12.5 }}>{h.statement}</b>
+                        <span
+                          className={`badge ${
+                            h.status === 'supported' ? 'low' : h.status === 'rejected' ? 'high' : 'medium'
+                          }`}
+                        >
                           {h.status}
                         </span>
                       </div>
@@ -549,18 +626,15 @@ export function ApprovalsPage({
 
               {tab === 'remediation' && result.remediation && (
                 <div>
-                  <p style={{ fontSize: 13, fontWeight: 600, marginTop: 0 }}>{result.remediation.action}</p>
+                  <p style={{ fontSize: 13.5, fontWeight: 650, marginTop: 0 }}>{result.remediation.action}</p>
                   <p className="muted">
                     <b>Targets:</b> {result.remediation.affected_files_or_services.join(', ')}
                   </p>
-                  <p className="muted">
+                  <p className="muted" style={{ marginBottom: 12 }}>
                     <b>Justification:</b> {result.remediation.justification}
                   </p>
                   {result.remediation.proposed_patch && (
-                    <div className="code-box" style={{ marginTop: 10 }}>
-                      <div className="code-label">Proposed patch (unexecuted)</div>
-                      <pre className="diff-pre">{result.remediation.proposed_patch}</pre>
-                    </div>
+                    <DiffViewer patch={result.remediation.proposed_patch} title="Proposed patch (unexecuted)" />
                   )}
                 </div>
               )}
@@ -573,26 +647,51 @@ export function ApprovalsPage({
                     </span>
                     <span className="pill">{result.risk_assessment.probability}</span>
                   </div>
-                  <p className="muted"><b>Possible downtime:</b> {result.risk_assessment.possible_downtime}</p>
-                  <p className="muted"><b>Data integrity:</b> {result.risk_assessment.data_loss_or_integrity_risks}</p>
-                  <p className="muted"><b>Security:</b> {result.risk_assessment.security_implications}</p>
-                  <div className="subhead">Validation checks ({result.validation_plan.pre_remediation_checks.length + result.validation_plan.acceptance_criteria.length})</div>
-                  {[...result.validation_plan.pre_remediation_checks, ...result.validation_plan.acceptance_criteria].map((x, i) => (
-                    <p key={i} className="muted">• {x}</p>
-                  ))}
+                  <div className="kv-block" style={{ borderTop: 0, paddingTop: 0 }}>
+                    <span className="kv-block-label">Possible downtime</span>
+                    <span className="kv-block-value">{result.risk_assessment.possible_downtime}</span>
+                  </div>
+                  <div className="kv-block">
+                    <span className="kv-block-label">Data integrity</span>
+                    <span className="kv-block-value">{result.risk_assessment.data_loss_or_integrity_risks}</span>
+                  </div>
+                  <div className="kv-block">
+                    <span className="kv-block-label">Security</span>
+                    <span className="kv-block-value">{result.risk_assessment.security_implications}</span>
+                  </div>
+                  <div className="subhead">
+                    Validation checks (
+                    {result.validation_plan.pre_remediation_checks.length +
+                      result.validation_plan.acceptance_criteria.length}
+                    )
+                  </div>
+                  <ul className="check-list">
+                    {[
+                      ...result.validation_plan.pre_remediation_checks,
+                      ...result.validation_plan.acceptance_criteria,
+                    ].map((x, i) => (
+                      <li key={i}>
+                        <span className="check-dot" />
+                        <span>{x}</span>
+                      </li>
+                    ))}
+                  </ul>
                   <div className="subhead">Rollback plan ({result.rollback_plan.previous_version_or_config})</div>
-                  {result.rollback_plan.rollback_steps.map((x, i) => (
-                    <p key={i} className="muted">{i + 1}. {x}</p>
-                  ))}
+                  <ul className="check-list">
+                    {result.rollback_plan.rollback_steps.map((x, i) => (
+                      <li key={i}>
+                        <span className="step-num">{i + 1}</span>
+                        <span>{x}</span>
+                      </li>
+                    ))}
+                  </ul>
                 </div>
               )}
 
               {tab === 'json' && (
                 <div className="code-box">
                   <div className="code-label">Validated JSON Approval Package</div>
-                  <pre style={{ maxHeight: 420, overflow: 'auto' }}>
-                    {JSON.stringify(pkg, null, 2)}
-                  </pre>
+                  <pre style={{ maxHeight: 440, overflow: 'auto' }}>{JSON.stringify(pkg, null, 2)}</pre>
                 </div>
               )}
             </div>
@@ -602,12 +701,15 @@ export function ApprovalsPage({
         <div className="stack">
           <div className="card">
             <div className="row" style={{ justifyContent: 'space-between', marginBottom: 10 }}>
-              <div className="section-title" style={{ margin: 0 }}>Human Approval Gate</div>
-              <ShieldAlert size={16} color="#2065ca" />
+              <div className="section-title" style={{ margin: 0 }}>
+                Human Approval Gate
+              </div>
+              <ShieldAlert size={16} color="#2563eb" />
             </div>
             <div className="callout" style={{ marginBottom: 12 }}>
               <ShieldCheck size={14} style={{ verticalAlign: 'text-bottom', marginRight: 6 }} />
-              <b>Safety Guarantee:</b> Approving records human authorization only. No automated script, SQL mutation, config patch, or deployment will run.
+              <b>Safety Guarantee:</b> Approving records human authorization only. No automated script, SQL mutation,
+              config patch, or deployment will run.
             </div>
 
             {result ? (
@@ -618,16 +720,47 @@ export function ApprovalsPage({
                 </div>
                 <div className="settings-row">
                   <span>Execution status</span>
-                  <b>NOT_EXECUTED</b>
+                  <span className="badge demo">NOT_EXECUTED</span>
                 </div>
                 {approval.reviewer && (
                   <div className="settings-row">
                     <span>Last reviewed by</span>
-                    <b>{approval.reviewer} ({approval.reviewer_role})</b>
+                    <b>
+                      {approval.reviewer} ({approval.reviewer_role})
+                    </b>
                   </div>
                 )}
 
-                <label className="subhead" style={{ display: 'block', marginTop: 12 }}>
+                <div className="subhead">Reviewer credentials</div>
+                <div className="stack" style={{ gap: 8, marginBottom: 12 }}>
+                  <input
+                    className="input"
+                    aria-label="Reviewer identity"
+                    placeholder="Reviewer name"
+                    value={reviewer}
+                    onChange={(e) => setReviewer(e.target.value)}
+                  />
+                  <select
+                    className="select"
+                    aria-label="Reviewer role"
+                    value={reviewerRole}
+                    onChange={(e) => setReviewerRole(e.target.value)}
+                  >
+                    <option value="lead_sre">Lead SRE (Authorized)</option>
+                    <option value="incident_commander">Incident Commander (Authorized)</option>
+                    <option value="reviewer">Reviewer (Authorized)</option>
+                    <option value="observer">Observer (Read-Only · Blocked)</option>
+                  </select>
+                  <input
+                    className="input"
+                    type="password"
+                    placeholder="Optional APPROVAL_API_TOKEN"
+                    value={reviewerToken}
+                    onChange={(e) => setReviewerToken(e.target.value)}
+                  />
+                </div>
+
+                <label className="subhead" style={{ display: 'block' }}>
                   Reviewer comments / investigation guidance
                 </label>
                 <textarea
@@ -665,10 +798,16 @@ export function ApprovalsPage({
                     <HelpCircle size={15} /> Request further investigation
                   </button>
                   {approval.status === 'FURTHER_INVESTIGATION_REQUESTED' && (
-                    <label className="muted">Additional incident bundle (optional JSON)
-                      <textarea className="input" style={{width:'100%'}} rows={4} value={extra}
-                        onChange={e => setExtra(e.target.value)}
-                        placeholder="Paste additional logs or metrics as an incident bundle" />
+                    <label className="muted">
+                      Additional incident bundle (optional JSON)
+                      <textarea
+                        className="input"
+                        style={{ width: '100%', marginTop: 4, fontFamily: 'var(--mono)', fontSize: 11.5 }}
+                        rows={4}
+                        value={extra}
+                        onChange={(e) => setExtra(e.target.value)}
+                        placeholder="Paste additional logs or metrics as an incident bundle"
+                      />
                     </label>
                   )}
                   {approval.status === 'FURTHER_INVESTIGATION_REQUESTED' && (
@@ -684,12 +823,10 @@ export function ApprovalsPage({
                 </div>
 
                 {feedback && (
-                  <div
-                    className={`callout ${feedback.kind === 'err' ? 'warn' : ''}`}
-                    style={{ marginTop: 12 }}
-                    role="status"
-                  >
-                    {feedback.kind === 'err' ? <AlertTriangle size={14} style={{ marginRight: 6 }} /> : null}
+                  <div className={`callout ${feedback.kind === 'err' ? 'warn' : ''}`} style={{ marginTop: 12 }} role="status">
+                    {feedback.kind === 'err' ? (
+                      <AlertTriangle size={14} style={{ verticalAlign: 'text-bottom', marginRight: 6 }} />
+                    ) : null}
                     {feedback.text}
                   </div>
                 )}
@@ -705,7 +842,7 @@ export function ApprovalsPage({
               {pkg.approval_history.map((entry: any, i: number) => (
                 <div key={i} className="evidence">
                   <div className="row" style={{ justifyContent: 'space-between' }}>
-                    <b style={{ fontSize: 12 }}>{entry.status}</b>
+                    <b style={{ fontSize: 12.5 }}>{entry.status}</b>
                     <span className="badge demo">{entry.execution_status || 'NOT_EXECUTED'}</span>
                   </div>
                   <div className="muted">
@@ -819,7 +956,9 @@ export function CustomBundleRunner({
         signal: {
           component: component.trim() || undefined,
           title: symptom.trim() || (targetUrl.trim() ? `Live probe on ${targetUrl.trim()}` : 'Live incident investigation'),
-          description: symptom.trim() || (rawLogs.trim() ? rawLogs.trim().slice(0, 240) : `Read-only live investigation of ${targetUrl.trim()}`),
+          description:
+            symptom.trim() ||
+            (rawLogs.trim() ? rawLogs.trim().slice(0, 240) : `Read-only live investigation of ${targetUrl.trim()}`),
         },
       });
     } catch (e: any) {
@@ -854,19 +993,21 @@ export function CustomBundleRunner({
 
   return (
     <div id="live-analyzer" className="card" style={{ marginBottom: 18 }}>
-      <div className="row" style={{ justifyContent: 'space-between', flexWrap: 'wrap', marginBottom: 12 }}>
+      <div className="row" style={{ justifyContent: 'space-between', flexWrap: 'wrap', marginBottom: 14 }}>
         <div>
           <h3 className="card-title">
-            Analyze Any Unknown Website or Live Error <span className="badge low">LIVE READ-ONLY</span>
+            <Globe size={16} color="#059669" />
+            <span>Analyze Any Unknown Website or Live Error</span>
+            <span className="badge low">LIVE READ-ONLY</span>
           </h3>
           <div className="card-sub" style={{ marginBottom: 0 }}>
-            Probe any public URL (read-only GET), paste raw logs/stack traces, or upload an unseen JSON bundle for Gemini + Groq + deterministic analysis.
+            Probe any public URL (SSRF-safe GET), paste raw logs/stack traces, or upload an unseen JSON bundle for autonomous diagnosis.
           </div>
         </div>
         <div className="row">
           <button
             type="button"
-            className={`btn ${mode === 'live' ? 'primary' : ''}`}
+            className={`btn sm ${mode === 'live' ? 'primary' : ''}`}
             onClick={() => {
               setMode('live');
               setError('');
@@ -876,7 +1017,7 @@ export function CustomBundleRunner({
           </button>
           <button
             type="button"
-            className={`btn ${mode === 'json' ? 'primary' : ''}`}
+            className={`btn sm ${mode === 'json' ? 'primary' : ''}`}
             onClick={() => {
               setMode('json');
               setError('');
@@ -938,13 +1079,13 @@ export function CustomBundleRunner({
             aria-label="Raw error logs"
             rows={5}
             placeholder="Paste raw server logs, HTTP errors, traceback lines, or SQL error messages here..."
-            style={{ width: '100%', fontFamily: 'ui-monospace, monospace', fontSize: 11, marginBottom: 10 }}
+            style={{ width: '100%', fontFamily: 'var(--mono)', fontSize: 11.5, marginBottom: 12 }}
             value={rawLogs}
             onChange={(e) => setRawLogs(e.target.value)}
           />
 
           {error && (
-            <div className="callout warn" style={{ marginBottom: 10 }}>
+            <div className="callout warn" style={{ marginBottom: 12 }}>
               {error}
             </div>
           )}
@@ -971,7 +1112,7 @@ export function CustomBundleRunner({
       ) : (
         <div>
           <div className="row" style={{ justifyContent: 'flex-end', marginBottom: 8 }}>
-            <label className="btn" style={{ cursor: 'pointer' }}>
+            <label className="btn sm" style={{ cursor: 'pointer' }}>
               <Upload size={14} /> Load .json file
               <input type="file" accept=".json,application/json" style={{ display: 'none' }} onChange={handleFileUpload} />
             </label>
@@ -980,12 +1121,12 @@ export function CustomBundleRunner({
             className="input"
             aria-label="Custom incident bundle JSON"
             rows={10}
-            style={{ width: '100%', fontFamily: 'ui-monospace, monospace', fontSize: 11, marginBottom: 10 }}
+            style={{ width: '100%', fontFamily: 'var(--mono)', fontSize: 11.5, marginBottom: 12 }}
             value={rawJson}
             onChange={(e) => setRawJson(e.target.value)}
           />
           {error && (
-            <div className="callout warn" style={{ marginBottom: 10 }}>
+            <div className="callout warn" style={{ marginBottom: 12 }}>
               {error}
             </div>
           )}

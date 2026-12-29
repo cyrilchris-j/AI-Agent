@@ -31,6 +31,9 @@ export type Incident = {
   prompt_tokens?: number;
   completion_tokens?: number;
   tool_call_count?: number;
+  process_cpu_seconds?: number;
+  external_api_requests?: number;
+  process_peak_rss_mib?: number;
 };
 
 export type Result = {

@@ -258,7 +258,7 @@ describe('TraceRoot dashboard', () => {
       })
     );
 
-    render(
+    const { container } = render(
       <MemoryRouter initialEntries={['/remediations']}>
         <App />
       </MemoryRouter>
@@ -266,5 +266,39 @@ describe('TraceRoot dashboard', () => {
     expect(await screen.findByRole('heading', { name: 'Remediation Recommendations' })).toBeTruthy();
     expect(await screen.findByText(/Increase read_timeout_seconds to 45/i)).toBeTruthy();
     expect(await screen.findByText(/Validation plan \(proposed read-only\)/i)).toBeTruthy();
+    expect(container.querySelector('.diff-line.diff-del')).toBeTruthy();
+    expect(container.querySelector('.diff-line.diff-add')).toBeTruthy();
+  });
+
+  it('renders overview domain legend, context strip, and evidence filters cleanly', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: any) => {
+        const url = String(input);
+        if (url.includes('/api/incidents/inc-demo-100')) return { ok: true, json: async () => MOCK_RESULT };
+        if (url.includes('/api/incidents')) return { ok: true, json: async () => [MOCK_INCIDENT_SUMMARY] };
+        if (url.includes('/api/scenarios')) return { ok: true, json: async () => [] };
+        if (url.includes('/api/integrations')) return { ok: true, json: async () => ({ sources: [] }) };
+        return { ok: true, json: async () => ({}) };
+      })
+    );
+
+    const { container } = render(
+      <MemoryRouter initialEntries={['/']}>
+        <App />
+      </MemoryRouter>
+    );
+    expect((await screen.findAllByText('data pipeline')).length).toBeGreaterThanOrEqual(2);
+    expect(container.querySelector('.domain-legend')).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('link', { name: 'Evidence Explorer' }));
+    expect(await screen.findByRole('heading', { name: 'Evidence Explorer' })).toBeTruthy();
+    expect(await screen.findByText(/Worker exited after upstream read timeout/i)).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'contradicting' }));
+    expect(await screen.findByText(/No evidence records returned/i)).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'supporting' }));
+    expect(await screen.findByText(/Worker exited after upstream read timeout/i)).toBeTruthy();
   });
 });
