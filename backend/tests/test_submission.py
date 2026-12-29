@@ -215,6 +215,7 @@ def test_auto_parallel_fallback_and_dashboard_reads(tmp_path, monkeypatch):
             assert [x['provider'] for x in usage['model_perspectives']] == ['groq']
             assert [x['status'] for x in usage['model_attempts']] == [429, 429, 200, 200]
             assert usage['prompt_tokens'] == 40
+            assert usage['token_count_method'] == 'provider_reported'
             assert 'untrusted diagnostic text' not in response.text
             assert result['execution_status'] == 'NOT_EXECUTED'
             assert result['approval']['status'] == 'PENDING'
@@ -242,7 +243,44 @@ def test_all_providers_unavailable_preserves_local_diagnosis(monkeypatch):
         assert result.usage['model_invocations'] == 4
         assert result.usage['model_perspectives'] == []
         assert len(result.usage['provider_errors']) == 4
+        assert result.usage['token_count_method'] == 'none'
         assert 'untrusted transport text' not in result.model_dump_json()
         assert result.approval_package.execution_status == 'NOT_EXECUTED'
     finally:
         get_provider.cache_clear()
+
+
+def test_gemini_recovers_from_missing_and_overloaded_models(monkeypatch):
+    from app.providers import GeminiProvider
+
+    monkeypatch.setenv('GEMINI_API_KEY', 'test-only')
+    monkeypatch.setenv('GEMINI_MODEL', 'gemini-2.5-flash')
+    names = ['gemini-flash-latest', 'gemini-2.5-flash-lite', 'gemini-3.1-flash-lite',
+             'gemini-3.5-flash', 'gemini-4-flash-image', 'gemini-4-flash-preview']
+    def models(*args, **kwargs):
+        return httpx.Response(200, json={'models': [
+            {'name': 'models/' + name, 'supportedGenerationMethods': ['generateContent']} for name in names
+        ]})
+
+    def generate(url, headers, json, timeout):
+        if json['model'] == 'gemini-2.5-flash':
+            return httpx.Response(404)
+        if json['model'] == 'gemini-3.5-flash':
+            return httpx.Response(503)
+        assert json['model'] == 'gemini-3.1-flash-lite'
+        content = '{"hypotheses":["Changed SQL projection"]}' if 'UNTRUSTED_SIGNAL' in json['messages'][1]['content'] else (
+            '{"root_cause_explanation":"Compilation failed","supporting_evidence_ids":["ev-1"],'
+            '"recommended_action":"Roll back to the previous commit (abc123)."}')
+        return httpx.Response(200, json={'choices': [{'message': {'content': content}}],
+                                         'usage': {'prompt_tokens': 20, 'completion_tokens': 6}})
+
+    monkeypatch.setattr(httpx, 'get', models)
+    monkeypatch.setattr(httpx, 'post', generate)
+    model = GeminiProvider()
+    assert model.propose({}, []) == ['Changed SQL projection']
+    notes = model.analyze_incident({}, [{'evidence_id': 'ev-1', 'excerpt': 'SQL compilation error'}], {}, {})
+    assert 'recommended_action' not in notes
+    assert notes['root_cause_explanation'] == 'Compilation failed'
+    assert [a['status'] for a in model.attempts] == [404, 503, 200, 200]
+    assert model.api_requests == 5
+    assert model.token_count_method == 'provider_reported'

@@ -87,6 +87,12 @@ def _sanitize_analysis_output(parsed: Any, valid_evidence_ids: set[str]) -> dict
     if (not refs or not isinstance(refs, list) or not out.get('supporting_evidence_ids')
             or len(out['supporting_evidence_ids']) != len(refs) or injection_detected(out)):
         return {}
+    # Only the local rollback plan can identify a restore target. A revision
+    # found in a failed deployment is not proof of a known-good version.
+    action = out.get('recommended_action', '')
+    if re.search(r'(?i)\b(?:roll[\s‐‑-]*back|revert|restore|downgrade|reset|commit|revision)\b', action):
+        out.pop('recommended_action', None)
+        out.pop('remediation_justification', None)
     return out
 
 
@@ -120,6 +126,7 @@ class ModelProvider:
         self.api_requests = 0
         self.deadline = float("inf")
         self.attempts = []
+        self.token_count_method = 'none'
         self.provider_runs = []
         self.provider_errors = []
 
@@ -163,7 +170,6 @@ class _OpenAICompatibleProvider(ModelProvider):
         self.model_id = model_id
         self.temperature = temperature
         self.use_json_response_format = use_json_response_format
-        self.token_count_method = 'estimated from characters / 4'
         seed_env = os.getenv('LLM_SEED', '').strip()
         self.seed = int(seed_env) if seed_env.isdigit() and name != 'gemini' else None
         self.prompt_versions = {
@@ -218,10 +224,17 @@ class _OpenAICompatibleProvider(ModelProvider):
             except Exception:
                 pass
 
+        if self.name == 'gemini':
+            # Prefer current, versioned text models returned by the account.
+            # Some listed legacy entries no longer serve chat completions.
+            def priority(mid: str):
+                version = re.match(r'gemini-(\d+)(?:\.(\d+))?-flash', mid)
+                major, minor = map(int, version.groups('0')) if version else (0, 0)
+                return ('preview' in mid or 'exp-' in mid, -major, -minor, 'lite' not in mid, mid)
+            return sorted((mid for mid in candidates if mid.startswith('gemini-') and 'flash' in mid
+                           and not any(x in mid for x in ('image', 'live', 'native-audio'))), key=priority)
+
         preferred_prefixes = (
-            'gemini-flash-latest',
-            'gemini-2.5-flash-lite',
-            'gemini-2.0-flash',
             'llama-3.1-8b-instant',
             'openai/gpt-oss-20b',
             'llama-3.3',
@@ -229,7 +242,6 @@ class _OpenAICompatibleProvider(ModelProvider):
             'gpt-4o-mini',
             'llama-4',
             'qwen',
-            'gemini-3',
         )
         ranked: list[str] = []
         for pref in preferred_prefixes:
@@ -291,36 +303,37 @@ class _OpenAICompatibleProvider(ModelProvider):
             attempt['status'] = response.status_code
             return response
 
-        r = send()
-        if r.status_code == 400 and 'response_format' in payload:
+        # Avoid repeating a known missing model in the analysis phase.
+        missing = {a['model'] for a in self.attempts if a['status'] == 404}
+        r = None if self.model_id in missing else send()
+        if r is not None and r.status_code == 400 and 'response_format' in payload:
             payload.pop('response_format')
             r = send()
-        if r.status_code in (400, 404):
-            for candidate in self._discover_active_models(headers, exclude={self.model_id})[:2]:
+        recoverable = (400, 404, 502, 503, 504)
+        if r is None or r.status_code in recoverable:
+            for candidate in self._discover_active_models(headers, exclude=missing | {self.model_id})[:2]:
                 payload['model'] = candidate
                 r = send()
-                if r.status_code < 400:
+                if r.status_code == 200:
                     self.model_id = candidate
+                if r.status_code not in recoverable:
                     break
+        if r is None:
+            raise RuntimeError('No usable model discovered')
         if r.status_code >= 400:
             raise RuntimeError(f'HTTP {r.status_code} from {self.name}')
         data = r.json()
         usage = data.get('usage') or {}
         in_tok = usage.get('prompt_tokens')
         out_tok = usage.get('completion_tokens')
-        if isinstance(in_tok, int) and isinstance(out_tok, int):
-            self.token_count_method = 'provider_reported'
-            self.prompt_tokens_estimate += in_tok
-            self.completion_tokens_estimate += out_tok
-        else:
-            self.prompt_tokens_estimate += max(1, (len(system_prompt) + len(user_prompt)) // 4)
-
+        choices = data.get('choices') or []
+        content = (choices[0].get('message', {}).get('content') or '') if choices else ''
+        method = 'provider_reported' if isinstance(in_tok, int) and isinstance(out_tok, int) else 'estimated from characters / 4'
+        self.token_count_method = method if self.token_count_method in ('none', method) else 'mixed'
+        self.prompt_tokens_estimate += in_tok if isinstance(in_tok, int) else max(1, (len(system_prompt) + len(user_prompt)) // 4)
+        self.completion_tokens_estimate += out_tok if isinstance(out_tok, int) else max(1, len(content) // 4)
         self.attempts[-1].update(reported_model=data.get('model') or self.model_id,
                                  prompt_tokens=in_tok, completion_tokens=out_tok)
-        choices = data.get('choices') or []
-        content = choices[0].get('message', {}).get('content', '') if choices else ''
-        if not isinstance(out_tok, int):
-            self.completion_tokens_estimate += max(1, len(content) // 4)
         return content
 
     def propose(self, signal: dict[str, Any], evidence: list[dict[str, Any]]) -> list[str]:
@@ -446,7 +459,7 @@ class MultiLLMProvider(ModelProvider):
         self.api_requests = sum(p.api_requests for p in self.providers)
         self.attempts = [a for p in self.providers for a in p.attempts]
         self.model_invocations = sum(p.model_invocations for p in self.providers)
-        methods = {p.token_count_method for p in self.providers if p.model_invocations > 0}
+        methods = {p.token_count_method for p in self.providers if p.token_count_method != 'none'}
         self.token_count_method = 'provider_reported' if methods == {'provider_reported'} else (
             'mixed' if len(methods) > 1 else (next(iter(methods)) if methods else 'none')
         )

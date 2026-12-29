@@ -1,6 +1,6 @@
 # TraceRoot AI readiness review
 
-The repository implements the two hackathon workflows. Local verification covers the simulated dispatch platform, all nine listed failure classes, review decisions and incomplete evidence. The remaining demonstration work is to verify the hosted build, capture actual model usage and demonstrate the workflow to the panel.
+The repository implements the two hackathon workflows. Local verification covers the simulated dispatch platform, all nine listed failure classes, review decisions and incomplete evidence. The [hosted dispatch test](../USAGE.md) used a Groq fallback. Gemini returned errors during that run. A repeatable local integration suite exercises all three reviewer decisions against a temporary FastAPI and SQLite instance.
 
 ## Requirements and evidence
 
@@ -31,6 +31,7 @@ Run `./start.sh` once for local installation. In another terminal at the reposit
 PYTHONPATH=backend .venv/bin/python -m pytest -q backend/tests
 npm test
 npm run build
+.venv/bin/python scripts/test_dashboard.py
 LLM_PROVIDER=mock PYTHONPATH=backend .venv/bin/python -m app.cli --signal platform/signal.json --out output/cli-eval
 ```
 

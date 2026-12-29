@@ -33,7 +33,7 @@ async def lifespan(app):
 
 app = FastAPI(
     title='TraceRoot AI',
-    version='2.1.0',
+    version='2.1.1',
     description='Level 2 Read-only Incident Intelligence, Safe Remediation Recommendation, Risk Assessment, and Human Approval Gate Platform. Execution is permanently disabled.',
     lifespan=lifespan,
 )
@@ -75,7 +75,7 @@ def health():
     prov = get_provider()
     return {
         'status': 'ok',
-        'version': '2.1.0',
+        'version': app.version,
         'read_only': True,
         'execution_enabled': False,
         'provider_mode': provider_mode(),

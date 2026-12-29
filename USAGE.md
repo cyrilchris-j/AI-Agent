@@ -41,6 +41,19 @@ The offline figures exclude hosted runs. For a live demonstration, save the indi
 
 ---
 
+### Hosted dispatch test on build 0ca37f6
+
+A single synthetic signal produced a pending review package in 14.23264 seconds of backend time. Five read-only tools retrieved 12 records. Process CPU time was 0.31439 seconds and peak process memory was 114.3 MiB. There were 12 external requests, including 9 chat attempts and 3 model discovery requests. No changes were applied.
+
+| Provider | Observed model responses | Prompt tokens | Completion tokens |
+|---|---|---:|---:|
+| Groq | `llama-3.3-70b-versatile` returned 404. `openai/gpt-oss-20b` returned 200 for both phases. | 2,299 | 780 |
+| Gemini | `gemini-2.5-flash` and `gemini-2.5-flash-lite` returned 404. `gemini-flash-latest` returned 503. | Unreported | Unreported |
+
+The two successful responses reported 3,079 tokens in total. Both providers used temperature 0, no seed and the v2 prompts. The hosted run identified a SQL compilation error at the upstream job. A model alternative incorrectly described the faulty revision as a previous restore target. The corrective release filters rollback suggestions from model actions and prioritizes newer Flash text models from discovery. The original run predates those changes.
+
+---
+
 ## 3. Computational Resources, Tools & External Services
 
 - **Computational Utilization**: CPU-only execution (`Python 3.9.6` local macOS / `Python 3.12-slim` Docker on Render 0.5 vCPU, 512 MB RAM); no GPU required. Database storage via SQLite or PostgreSQL (`traceroot.db`).

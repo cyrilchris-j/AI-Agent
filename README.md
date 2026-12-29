@@ -210,6 +210,9 @@ PYTHONPATH=backend python3 -m pytest backend/tests -v
 
 # Frontend Vitest suite & Vite production build
 npm test && npm run build
+
+# Local UI integration suite against a disposable FastAPI server and SQLite database
+.venv/bin/python scripts/test_dashboard.py
 ```
 
 ---
