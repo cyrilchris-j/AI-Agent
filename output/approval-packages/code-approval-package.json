@@ -1,40 +1,651 @@
 {
-  "package_version": "2.0.0",
-  "generated_at": "2026-12-27T17:50:59.182130Z",
-  "incident_id": "inc-92eb8c88",
+  "initial_signal": {
+    "title": "Event API throwing unhandled TypeError exceptions after release",
+    "component": "event-api",
+    "observed_at": "2026-12-19T12:00:00Z",
+    "description": "HTTP 500 error spike in event-api caused by unhandled NoneType conversion after commit f4b82e1.",
+    "source": "api"
+  },
+  "detection": {
+    "is_incident": true,
+    "evidence_ids": [
+      "ev-411a4cc28d",
+      "ev-25980905ee"
+    ],
+    "outcome": "incident",
+    "classification": "application_code",
+    "severity": "high",
+    "first_affected_component": "event-api",
+    "symptom": "HTTP 500 error spike in event-api caused by unhandled NoneType conversion after commit f4b82e1.",
+    "business_impact": "Unavailable from technical telemetry — verify business SLA mapping.",
+    "sla_impact": "Unknown",
+    "rationale": "High severity based on staging, production outage cues=False, high-impact cues=True, SLA context=Unknown. Corroborated 2 abnormal telemetry signal(s) across retrieved sources.",
+    "origin_component": "event-api"
+  },
+  "causal_chain": [
+    "Signal at event-api: HTTP 500 error spike in event-api caused by unhandled NoneType conversion after commit f4b82e1.",
+    "[ev-45c837b3e4] 2026-12-19T11:46:00Z · event-api · Line 48 casts payload.get('retry_limit') directly with int() without handling None.",
+    "[ev-5a780d5dd0] 2026-12-19T11:46:00Z · event-api · Code revision f4b82e1 ('parse optional retry_limit') was deployed at 11:46Z shortly before first observed exception at 11:50Z.",
+    "[ev-411a4cc28d] 2026-12-19T11:50:00Z · event-api · Unhandled exception in src/handlers/ingest.py:48: TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'",
+    "[ev-25980905ee] 2026-12-19T11:56:00Z · event-api · Error rate jumped from 0.1% to 14.2% after revision f4b82e1 while request volume stayed steady at 420 rps."
+  ],
+  "supporting_evidence_ids": [
+    "ev-411a4cc28d",
+    "ev-25980905ee",
+    "ev-45c837b3e4",
+    "ev-5a780d5dd0"
+  ],
+  "contradicting_evidence_ids": [],
+  "investigation_trace": [
+    {
+      "timestamp": "2026-12-28T17:41:23.703669Z",
+      "event_type": "decision",
+      "step": "ingest_signal",
+      "summary": "Signal and telemetry bundle validated, redacted, and checksummed (b6bb8f725fa3); source content treated as untrusted data.",
+      "evidence_ids": [],
+      "tool_or_source": "input_validator",
+      "operation": "validate_and_redact",
+      "confidence_before": null,
+      "confidence_after": null,
+      "hypotheses_updated": [],
+      "missing_evidence": [],
+      "metadata": {
+        "bundle_checksum": "b6bb8f725fa3b37319784f37bf168c1920ac24599fae19c6a3dff1c06bc3adaa",
+        "deduplication": {
+          "total_alerts": 1,
+          "unique_alerts": 1,
+          "duplicate_count": 0,
+          "duplicate_fingerprints": [],
+          "correlated_groups": [
+            [
+              "event-api"
+            ]
+          ],
+          "independent_components": [],
+          "correlation_classification": "single_signal",
+          "correlation_summary": "Single unique alert on event-api."
+        }
+      }
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.703982Z",
+      "event_type": "decision",
+      "step": "detect_anomaly",
+      "summary": "Initial signal intake recorded (1 unique alert(s)); awaiting read-only evidence collection.",
+      "evidence_ids": [],
+      "tool_or_source": "anomaly_detector",
+      "operation": "initial_triage",
+      "confidence_before": null,
+      "confidence_after": null,
+      "hypotheses_updated": [],
+      "missing_evidence": [],
+      "metadata": {
+        "deduplication": {
+          "total_alerts": 1,
+          "unique_alerts": 1,
+          "duplicate_count": 0,
+          "duplicate_fingerprints": [],
+          "correlated_groups": [
+            [
+              "event-api"
+            ]
+          ],
+          "independent_components": [],
+          "correlation_classification": "single_signal",
+          "correlation_summary": "Single unique alert on event-api."
+        }
+      }
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.704232Z",
+      "event_type": "hypothesis",
+      "step": "generate_hypotheses",
+      "summary": "3 candidate root-cause hypotheses opened from observed symptoms.",
+      "evidence_ids": [],
+      "tool_or_source": "mock",
+      "operation": "open_hypotheses",
+      "confidence_before": null,
+      "confidence_after": null,
+      "hypotheses_updated": [
+        "hyp-1",
+        "hyp-2",
+        "hyp-3"
+      ],
+      "missing_evidence": [],
+      "metadata": {}
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.704456Z",
+      "event_type": "decision",
+      "step": "plan_investigation",
+      "summary": "Planned bounded read-only Pass 1 tools (inspect_logs, query_alerts_and_metrics) for open hypotheses hyp-1, hyp-2, hyp-3.",
+      "evidence_ids": [],
+      "tool_or_source": "investigation_planner",
+      "operation": "select_readonly_tools",
+      "confidence_before": null,
+      "confidence_after": null,
+      "hypotheses_updated": [],
+      "missing_evidence": [],
+      "metadata": {
+        "planned_tools": [
+          "inspect_logs",
+          "query_alerts_and_metrics"
+        ],
+        "open_hypotheses": [
+          "hyp-1",
+          "hyp-2",
+          "hyp-3"
+        ],
+        "budget": {
+          "max_calls": 10,
+          "max_loops": 2,
+          "max_seconds": 60
+        }
+      }
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.704719Z",
+      "event_type": "tool_call",
+      "step": "collect_evidence",
+      "summary": "inspect_logs returned 1 records from bundle.",
+      "evidence_ids": [
+        "ev-411a4cc28d"
+      ],
+      "tool_or_source": "inspect_logs",
+      "operation": "read_telemetry_logs",
+      "confidence_before": null,
+      "confidence_after": null,
+      "hypotheses_updated": [],
+      "missing_evidence": [],
+      "metadata": {
+        "adapter": "bundle",
+        "tool": "inspect_logs",
+        "stage": "telemetry",
+        "operation": "read",
+        "scope": []
+      }
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.704892Z",
+      "event_type": "tool_call",
+      "step": "collect_evidence",
+      "summary": "query_alerts_and_metrics returned 1 records from bundle.",
+      "evidence_ids": [
+        "ev-25980905ee"
+      ],
+      "tool_or_source": "query_alerts_and_metrics",
+      "operation": "read_metrics_and_runs",
+      "confidence_before": null,
+      "confidence_after": null,
+      "hypotheses_updated": [],
+      "missing_evidence": [],
+      "metadata": {
+        "adapter": "bundle",
+        "tool": "query_alerts_and_metrics",
+        "stage": "telemetry",
+        "operation": "read",
+        "scope": []
+      }
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.705178Z",
+      "event_type": "correlation",
+      "step": "correlate_evidence",
+      "summary": "Correlated 2 record(s); triage=incident, domain=application_code, severity=high.",
+      "evidence_ids": [
+        "ev-411a4cc28d",
+        "ev-25980905ee"
+      ],
+      "tool_or_source": "correlation_engine",
+      "operation": "correlate_and_score",
+      "confidence_before": 0,
+      "confidence_after": 55,
+      "hypotheses_updated": [
+        "hyp-1:supported",
+        "hyp-2:rejected",
+        "hyp-3:rejected"
+      ],
+      "missing_evidence": [],
+      "metadata": {
+        "domain_scores": {
+          "data_pipeline": 1.5,
+          "schema_contract": 0.0,
+          "sql_transformation": 0.0,
+          "gcp_service": 0,
+          "service_degradation": 0.0,
+          "auth_connectivity": 0.0,
+          "infrastructure_config": 0.0,
+          "api_dependency": 0.0,
+          "data_quality": 0.0,
+          "application_code": 13.5
+        }
+      }
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.705398Z",
+      "event_type": "dependency",
+      "step": "trace_dependencies",
+      "summary": "Dependency blast radius: 0 upstream of event-api, 0 downstream of event-api. 1 show abnormal evidence. 0 potentially affected..",
+      "evidence_ids": [],
+      "tool_or_source": "dependency_mapper",
+      "operation": "map_blast_radius",
+      "confidence_before": null,
+      "confidence_after": null,
+      "hypotheses_updated": [],
+      "missing_evidence": [],
+      "metadata": {}
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.705535Z",
+      "event_type": "decision",
+      "step": "evaluate_hypotheses",
+      "summary": "Loop 1 evaluated 3 hypotheses. Hypotheses require deeper artifact verification; queuing adaptive tools: inspect_configs_and_code, inspect_execution_history, inspect_dependencies.",
+      "evidence_ids": [],
+      "tool_or_source": "hypothesis_evaluator",
+      "operation": "evaluate_and_route",
+      "confidence_before": null,
+      "confidence_after": null,
+      "hypotheses_updated": [
+        "hyp-1:supported",
+        "hyp-2:rejected",
+        "hyp-3:rejected"
+      ],
+      "missing_evidence": [],
+      "metadata": {
+        "loops": 1,
+        "tool_calls": 2,
+        "next_tools": [
+          "inspect_configs_and_code",
+          "inspect_execution_history",
+          "inspect_dependencies"
+        ],
+        "evaluations": [
+          {
+            "hypothesis_id": "hyp-1",
+            "statement": "Application-code defect affecting event-api",
+            "status": "supported",
+            "supporting_evidence_ids": [
+              "ev-411a4cc28d"
+            ],
+            "contradicting_evidence_ids": []
+          },
+          {
+            "hypothesis_id": "hyp-2",
+            "statement": "Transient telemetry spike or false alarm without sustained service degradation",
+            "status": "rejected",
+            "supporting_evidence_ids": [],
+            "contradicting_evidence_ids": [
+              "ev-411a4cc28d",
+              "ev-25980905ee"
+            ]
+          },
+          {
+            "hypothesis_id": "hyp-3",
+            "statement": "Recent runtime configuration or infrastructure resource modification",
+            "status": "rejected",
+            "supporting_evidence_ids": [],
+            "contradicting_evidence_ids": [
+              "ev-411a4cc28d",
+              "ev-25980905ee"
+            ]
+          }
+        ],
+        "elapsed_seconds": 0.003
+      }
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.705908Z",
+      "event_type": "tool_call",
+      "step": "collect_evidence",
+      "summary": "inspect_configs_and_code returned 1 records from bundle.",
+      "evidence_ids": [
+        "ev-45c837b3e4"
+      ],
+      "tool_or_source": "inspect_configs_and_code",
+      "operation": "read_config_and_code_artifacts",
+      "confidence_before": null,
+      "confidence_after": null,
+      "hypotheses_updated": [],
+      "missing_evidence": [],
+      "metadata": {
+        "adapter": "bundle",
+        "tool": "inspect_configs_and_code",
+        "stage": "artifacts",
+        "operation": "read",
+        "scope": []
+      }
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.705990Z",
+      "event_type": "tool_call",
+      "step": "collect_evidence",
+      "summary": "inspect_execution_history returned 1 records from bundle.",
+      "evidence_ids": [
+        "ev-5a780d5dd0"
+      ],
+      "tool_or_source": "inspect_execution_history",
+      "operation": "read_execution_and_change_history",
+      "confidence_before": null,
+      "confidence_after": null,
+      "hypotheses_updated": [],
+      "missing_evidence": [],
+      "metadata": {
+        "adapter": "bundle",
+        "tool": "inspect_execution_history",
+        "stage": "artifacts",
+        "operation": "read",
+        "scope": []
+      }
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.706078Z",
+      "event_type": "tool_call",
+      "step": "collect_evidence",
+      "summary": "inspect_dependencies returned 1 records from bundle.",
+      "evidence_ids": [
+        "ev-cd4f617f06"
+      ],
+      "tool_or_source": "inspect_dependencies",
+      "operation": "read_dependency_topology",
+      "confidence_before": null,
+      "confidence_after": null,
+      "hypotheses_updated": [],
+      "missing_evidence": [],
+      "metadata": {
+        "adapter": "bundle",
+        "tool": "inspect_dependencies",
+        "stage": "artifacts",
+        "operation": "read",
+        "scope": []
+      }
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.706327Z",
+      "event_type": "correlation",
+      "step": "correlate_evidence",
+      "summary": "Correlated 5 record(s); triage=incident, domain=application_code, severity=high.",
+      "evidence_ids": [
+        "ev-411a4cc28d",
+        "ev-25980905ee",
+        "ev-45c837b3e4",
+        "ev-5a780d5dd0",
+        "ev-cd4f617f06"
+      ],
+      "tool_or_source": "correlation_engine",
+      "operation": "correlate_and_score",
+      "confidence_before": 55,
+      "confidence_after": 70,
+      "hypotheses_updated": [
+        "hyp-1:supported",
+        "hyp-2:rejected",
+        "hyp-3:rejected"
+      ],
+      "missing_evidence": [],
+      "metadata": {
+        "domain_scores": {
+          "data_pipeline": 1.5,
+          "schema_contract": 0.0,
+          "sql_transformation": 0.0,
+          "gcp_service": 0,
+          "service_degradation": 0.0,
+          "auth_connectivity": 0.0,
+          "infrastructure_config": 0.0,
+          "api_dependency": 0.0,
+          "data_quality": 0.0,
+          "application_code": 19.5
+        }
+      }
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.706515Z",
+      "event_type": "dependency",
+      "step": "trace_dependencies",
+      "summary": "Dependency blast radius: 1 upstream of event-api, 0 downstream of event-api. 1 show abnormal evidence. 0 potentially affected..",
+      "evidence_ids": [
+        "ev-cd4f617f06"
+      ],
+      "tool_or_source": "dependency_mapper",
+      "operation": "map_blast_radius",
+      "confidence_before": null,
+      "confidence_after": null,
+      "hypotheses_updated": [],
+      "missing_evidence": [],
+      "metadata": {}
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.706633Z",
+      "event_type": "decision",
+      "step": "evaluate_hypotheses",
+      "summary": "Loop 2 evaluated 3 hypotheses. Sufficient evidence evaluated or investigation budget reached; proceeding to root-cause diagnosis.",
+      "evidence_ids": [],
+      "tool_or_source": "hypothesis_evaluator",
+      "operation": "evaluate_and_route",
+      "confidence_before": null,
+      "confidence_after": null,
+      "hypotheses_updated": [
+        "hyp-1:supported",
+        "hyp-2:rejected",
+        "hyp-3:rejected"
+      ],
+      "missing_evidence": [],
+      "metadata": {
+        "loops": 2,
+        "tool_calls": 5,
+        "next_tools": [],
+        "evaluations": [
+          {
+            "hypothesis_id": "hyp-1",
+            "statement": "Application-code defect affecting event-api",
+            "status": "supported",
+            "supporting_evidence_ids": [
+              "ev-411a4cc28d",
+              "ev-45c837b3e4",
+              "ev-5a780d5dd0"
+            ],
+            "contradicting_evidence_ids": []
+          },
+          {
+            "hypothesis_id": "hyp-2",
+            "statement": "Transient telemetry spike or false alarm without sustained service degradation",
+            "status": "rejected",
+            "supporting_evidence_ids": [],
+            "contradicting_evidence_ids": [
+              "ev-411a4cc28d",
+              "ev-25980905ee"
+            ]
+          },
+          {
+            "hypothesis_id": "hyp-3",
+            "statement": "Recent runtime configuration or infrastructure resource modification",
+            "status": "rejected",
+            "supporting_evidence_ids": [],
+            "contradicting_evidence_ids": [
+              "ev-411a4cc28d",
+              "ev-25980905ee"
+            ]
+          }
+        ],
+        "elapsed_seconds": 0.004
+      }
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.706883Z",
+      "event_type": "diagnosis",
+      "step": "diagnose_root_cause",
+      "summary": "Application-code defect on event-api. Unhandled exception in src/handlers/ingest.py:48: TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType' [ev-411a4cc28d] Related snapshot: Line 48 casts payload.get('retry_limit') directly with int() without handling None. [ev-45c837b3e4]",
+      "evidence_ids": [
+        "ev-411a4cc28d",
+        "ev-25980905ee",
+        "ev-45c837b3e4",
+        "ev-5a780d5dd0"
+      ],
+      "tool_or_source": "diagnostic_synthesizer",
+      "operation": "diagnose_and_calibrate",
+      "confidence_before": 70,
+      "confidence_after": 70,
+      "hypotheses_updated": [],
+      "missing_evidence": [
+        "Live telemetry (website URL probe or live service logs) was not supplied; only synthetic bundle records were used."
+      ],
+      "metadata": {
+        "confidence_score": 70,
+        "confidence_band": "medium"
+      }
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.707071Z",
+      "event_type": "recommendation",
+      "step": "recommend_remediation",
+      "summary": "Generated unexecuted remediation recommendation: Patch the unhandled exception in src/handlers/ingest.py (or roll back revision f4b82e1).",
+      "evidence_ids": [
+        "ev-411a4cc28d",
+        "ev-25980905ee",
+        "ev-45c837b3e4",
+        "ev-5a780d5dd0"
+      ],
+      "tool_or_source": "remediation_planner",
+      "operation": "draft_proposal_readonly",
+      "confidence_before": null,
+      "confidence_after": null,
+      "hypotheses_updated": [],
+      "missing_evidence": [],
+      "metadata": {
+        "recommendation_id": "rem-fc20fd1c",
+        "execution_allowed": false
+      }
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.707212Z",
+      "event_type": "risk_assessment",
+      "step": "assess_risk",
+      "summary": "Risk assessed as Medium; probability: Low to medium (qualitative estimate).",
+      "evidence_ids": [],
+      "tool_or_source": "risk_assessor",
+      "operation": "compute_risk_and_impact",
+      "confidence_before": null,
+      "confidence_after": null,
+      "hypotheses_updated": [],
+      "missing_evidence": [
+        "Live telemetry (website URL probe or live service logs) was not supplied; only synthetic bundle records were used.",
+        "Business revenue/SLA impact figures are unavailable in bundle telemetry."
+      ],
+      "metadata": {
+        "risk_level": "Medium"
+      }
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.707352Z",
+      "event_type": "planning",
+      "step": "plan_validation_rollback",
+      "summary": "Generated 4 proposed validation check(s) and 3 rollback step(s); none executed.",
+      "evidence_ids": [],
+      "tool_or_source": "validation_rollback_planner",
+      "operation": "draft_verification_and_rollback",
+      "confidence_before": null,
+      "confidence_after": null,
+      "hypotheses_updated": [],
+      "missing_evidence": [],
+      "metadata": {}
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.708262Z",
+      "event_type": "approval_gate",
+      "step": "generate_approval_package",
+      "summary": "Validated Level 2 JSON & human-readable approval package ready at Human Approval Gate. Execution status: NOT_EXECUTED.",
+      "evidence_ids": [],
+      "tool_or_source": "approval_package_builder",
+      "operation": "assemble_and_validate_package",
+      "confidence_before": null,
+      "confidence_after": null,
+      "hypotheses_updated": [],
+      "missing_evidence": [],
+      "metadata": {
+        "execution_status": "NOT_EXECUTED",
+        "approval_status": "PENDING"
+      }
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.708387Z",
+      "event_type": "decision",
+      "step": "provider_selection",
+      "summary": "Configured provider: mock; deterministic local inference remains available.",
+      "evidence_ids": [],
+      "tool_or_source": "mock",
+      "operation": "record_provider_usage",
+      "confidence_before": null,
+      "confidence_after": null,
+      "hypotheses_updated": [],
+      "missing_evidence": [],
+      "metadata": {
+        "provider": "mock",
+        "model": "deterministic-local-v2"
+      }
+    }
+  ],
+  "usage": {
+    "provider": "mock",
+    "model": "deterministic-local-v2",
+    "temperature": 0.0,
+    "seed": null,
+    "prompt_versions": {},
+    "model_invocations": 0,
+    "prompt_tokens": 0,
+    "completion_tokens": 0,
+    "token_count_method": "none",
+    "provider_runs": [],
+    "model_perspectives": [],
+    "tool_call_count": 5,
+    "duration_seconds": 0.00592,
+    "process_cpu_seconds": 0.0057,
+    "process_peak_rss_mib": 84.44,
+    "external_api_requests": 0,
+    "model_attempts": [],
+    "provider_errors": [],
+    "source_mode": "scenario"
+  },
+  "safety": {
+    "read_only": true,
+    "secret_redaction_applied": true,
+    "prompt_injection_detected": false,
+    "changes_applied": false,
+    "execution_status": "NOT_EXECUTED"
+  },
+  "follow_up_of": null,
+  "package_version": "2.1.0",
+  "generated_at": "2026-12-28T17:41:23.707512Z",
+  "incident_id": "inc-fba7ef051cf9",
   "incident_summary": "HTTP 500 error spike in event-api caused by unhandled NoneType conversion after commit f4b82e1. (component: event-api, outcome: incident)",
   "failure_class": "application_code",
   "severity": "high",
   "outcome": "incident",
-  "root_cause": "Application-code defect on event-api: Unhandled exception in src/handlers/ingest.py:48: TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'",
+  "root_cause": "Application-code defect on event-api. Unhandled exception in src/handlers/ingest.py:48: TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType' [ev-411a4cc28d] Related snapshot: Line 48 casts payload.get('retry_limit') directly with int() without handling None. [ev-45c837b3e4]",
   "confidence": 70,
   "confidence_band": "medium",
   "confidence_justification": [
-    "5 supporting record(s); mean evidence-strength rating 0.78.",
+    "4 supporting record(s); mean evidence-strength rating 0.77.",
     "1 independent source cluster(s) corroborate the claim.",
     "Evidence consistency is 100%; 0 contradictory record(s).",
     "Synthetic bundle evidence caps confidence at 70; live telemetry corroboration is absent."
   ],
   "affected_components": [
-    "event-api",
-    "api-gateway"
+    "event-api"
   ],
   "incident_timeline": [
-    {
-      "timestamp": "2026-12-19T11:46:00Z",
-      "source": "history",
-      "type": "git_history",
-      "resource": "event-api",
-      "summary": "Code revision f4b82e1 ('parse optional retry_limit') was deployed at 11:46Z shortly before first observed exception at 11:50Z.",
-      "evidence_id": "ev-9ede657e60"
-    },
     {
       "timestamp": "2026-12-19T11:46:00Z",
       "source": "repository_artifact",
       "type": "code_snippet",
       "resource": "event-api",
       "summary": "Line 48 casts payload.get('retry_limit') directly with int() without handling None.",
-      "evidence_id": "ev-8ddfb70718"
+      "evidence_id": "ev-45c837b3e4"
+    },
+    {
+      "timestamp": "2026-12-19T11:46:00Z",
+      "source": "history",
+      "type": "git_history",
+      "resource": "event-api",
+      "summary": "Code revision f4b82e1 ('parse optional retry_limit') was deployed at 11:46Z shortly before first observed exception at 11:50Z.",
+      "evidence_id": "ev-5a780d5dd0"
     },
     {
       "timestamp": "2026-12-19T11:50:00Z",
@@ -42,7 +653,7 @@
       "type": "application_log",
       "resource": "event-api",
       "summary": "Unhandled exception in src/handlers/ingest.py:48: TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'",
-      "evidence_id": "ev-14a95202a3"
+      "evidence_id": "ev-411a4cc28d"
     },
     {
       "timestamp": "2026-12-19T11:50:00Z",
@@ -50,7 +661,7 @@
       "type": "service_map",
       "resource": "api-gateway",
       "summary": "api-gateway routes /v1/events POST traffic to event-api",
-      "evidence_id": "ev-c26e9bd258"
+      "evidence_id": "ev-cd4f617f06"
     },
     {
       "timestamp": "2026-12-19T11:56:00Z",
@@ -58,7 +669,7 @@
       "type": "metric",
       "resource": "event-api",
       "summary": "Error rate jumped from 0.1% to 14.2% after revision f4b82e1 while request volume stayed steady at 420 rps.",
-      "evidence_id": "ev-0b534f7b8a"
+      "evidence_id": "ev-25980905ee"
     }
   ],
   "dependency_and_blast_radius": {
@@ -74,7 +685,7 @@
         "label": "api-gateway",
         "affected": false,
         "role": "upstream",
-        "relationship_evidence_id": "ev-c26e9bd258"
+        "relationship_evidence_id": "ev-cd4f617f06"
       }
     ],
     "edges": [
@@ -82,25 +693,28 @@
         "source": "api-gateway",
         "target": "event-api",
         "label": "upstream ingress",
-        "evidence_id": "ev-c26e9bd258"
+        "evidence_id": "ev-cd4f617f06"
       }
     ],
     "upstream": [
       "api-gateway"
     ],
     "downstream": [],
-    "blast_radius": "1 upstream dependency(ies)"
+    "origin": "event-api",
+    "exposed": [],
+    "at_risk": [],
+    "blast_radius": "1 upstream of event-api, 0 downstream of event-api. 1 show abnormal evidence. 0 potentially affected."
   },
   "evidence": [
     {
-      "evidence_id": "ev-14a95202a3",
+      "evidence_id": "ev-411a4cc28d",
       "source_name": "logs",
       "source_type": "application_log",
       "resource_ref": "event-api",
       "event_timestamp": "2026-12-19T11:50:00Z",
-      "retrieved_at": "2026-12-27T17:50:59.180078Z",
+      "retrieved_at": "2026-12-28T17:41:23.704708Z",
       "excerpt": "Unhandled exception in src/handlers/ingest.py:48: TypeError: int() argument must be a string, a bytes-like object or a real number, not 'NoneType'",
-      "content_hash": "09792aed657aed3bc77a15fa4624a181710ee62f90545792731e01054615c8f0",
+      "content_hash": "8d58c760be42788290cd596546f050b5a471ce615b0680b28dce9bc8611f3c7d",
       "source_reference": null,
       "redaction_status": "checked",
       "simulated": true,
@@ -108,12 +722,12 @@
       "stage": "telemetry"
     },
     {
-      "evidence_id": "ev-0b534f7b8a",
+      "evidence_id": "ev-25980905ee",
       "source_name": "metrics",
       "source_type": "metric",
       "resource_ref": "event-api",
       "event_timestamp": "2026-12-19T11:56:00Z",
-      "retrieved_at": "2026-12-27T17:50:59.180132Z",
+      "retrieved_at": "2026-12-28T17:41:23.704877Z",
       "excerpt": {
         "summary": "Error rate jumped from 0.1% to 14.2% after revision f4b82e1 while request volume stayed steady at 420 rps.",
         "name": "http_500_rate",
@@ -121,7 +735,7 @@
         "baseline": 0.1,
         "unit": "%"
       },
-      "content_hash": "3a1984e6dbf12e7ebbacf921eab3a9d70b3d78b57972e0007c24f2dc8f8143b6",
+      "content_hash": "b160079578d47fe63c9dba99c6d0a90a46b1139c217f459979fb36ac021459f2",
       "source_reference": null,
       "redaction_status": "checked",
       "simulated": true,
@@ -129,47 +743,12 @@
       "stage": "telemetry"
     },
     {
-      "evidence_id": "ev-9ede657e60",
-      "source_name": "history",
-      "source_type": "git_history",
-      "resource_ref": "event-api",
-      "event_timestamp": "2026-12-19T11:46:00Z",
-      "retrieved_at": "2026-12-27T17:50:59.180768Z",
-      "excerpt": "Code revision f4b82e1 ('parse optional retry_limit') was deployed at 11:46Z shortly before first observed exception at 11:50Z.",
-      "content_hash": "4d59dd23000b458b772cf285dfaaac0d92ba1367702d74baf0348787ee61bad3",
-      "source_reference": null,
-      "redaction_status": "checked",
-      "simulated": true,
-      "prompt_injection_detected": false,
-      "stage": "artifacts"
-    },
-    {
-      "evidence_id": "ev-c26e9bd258",
-      "source_name": "dependency",
-      "source_type": "service_map",
-      "resource_ref": "api-gateway",
-      "event_timestamp": "2026-12-19T11:50:00Z",
-      "retrieved_at": "2026-12-27T17:50:59.180814Z",
-      "excerpt": {
-        "summary": "api-gateway routes /v1/events POST traffic to event-api",
-        "source": "api-gateway",
-        "target": "event-api",
-        "relationship": "upstream ingress"
-      },
-      "content_hash": "af1b255cad8264d9dc2ef553fa29f432b1149cdae0be414e0fbc871595efd1ea",
-      "source_reference": null,
-      "redaction_status": "checked",
-      "simulated": true,
-      "prompt_injection_detected": false,
-      "stage": "artifacts"
-    },
-    {
-      "evidence_id": "ev-8ddfb70718",
+      "evidence_id": "ev-45c837b3e4",
       "source_name": "repository_artifact",
       "source_type": "code_snippet",
       "resource_ref": "event-api",
       "event_timestamp": "2026-12-19T11:46:00Z",
-      "retrieved_at": "2026-12-27T17:50:59.180906Z",
+      "retrieved_at": "2026-12-28T17:41:23.705897Z",
       "excerpt": {
         "summary": "Line 48 casts payload.get('retry_limit') directly with int() without handling None.",
         "path": "src/handlers/ingest.py",
@@ -178,8 +757,43 @@
         "previous_snippet": "def parse_event(payload: dict) -> int:\n    return int(payload.get(\"retry_limit\") or 3)",
         "commit_sha": "f4b82e1"
       },
-      "content_hash": "b87dc1411b138063f07a2b98801c5434d90ea9f23f67172ce912b5056f68bb02",
+      "content_hash": "748f97870ae8234bbcabe93f4e9491fd7e71cf4a53f2d2c23b347e09dc1f11cd",
       "source_reference": "src/handlers/ingest.py",
+      "redaction_status": "checked",
+      "simulated": true,
+      "prompt_injection_detected": false,
+      "stage": "artifacts"
+    },
+    {
+      "evidence_id": "ev-5a780d5dd0",
+      "source_name": "history",
+      "source_type": "git_history",
+      "resource_ref": "event-api",
+      "event_timestamp": "2026-12-19T11:46:00Z",
+      "retrieved_at": "2026-12-28T17:41:23.705983Z",
+      "excerpt": "Code revision f4b82e1 ('parse optional retry_limit') was deployed at 11:46Z shortly before first observed exception at 11:50Z.",
+      "content_hash": "9cbf22926c8ee7d2c0dc1b7240c8893c1f824335d9c1eb6854e2c48f3dc6d887",
+      "source_reference": null,
+      "redaction_status": "checked",
+      "simulated": true,
+      "prompt_injection_detected": false,
+      "stage": "artifacts"
+    },
+    {
+      "evidence_id": "ev-cd4f617f06",
+      "source_name": "dependency",
+      "source_type": "service_map",
+      "resource_ref": "api-gateway",
+      "event_timestamp": "2026-12-19T11:50:00Z",
+      "retrieved_at": "2026-12-28T17:41:23.706072Z",
+      "excerpt": {
+        "summary": "api-gateway routes /v1/events POST traffic to event-api",
+        "source": "api-gateway",
+        "target": "event-api",
+        "relationship": "upstream ingress"
+      },
+      "content_hash": "e76fcd74d1866682c175efc4bed13a63f8e1726f0b7a3e13df85abf8ac440ccc",
+      "source_reference": null,
       "redaction_status": "checked",
       "simulated": true,
       "prompt_injection_detected": false,
@@ -193,12 +807,12 @@
       "failure_domain": "application_code",
       "status": "supported",
       "supporting_evidence_ids": [
-        "ev-14a95202a3",
-        "ev-9ede657e60",
-        "ev-8ddfb70718"
+        "ev-411a4cc28d",
+        "ev-45c837b3e4",
+        "ev-5a780d5dd0"
       ],
       "contradicting_evidence_ids": [],
-      "rationale": "Supported by 3 domain-aligned record(s) (domain score 24.8).",
+      "rationale": "Supported by 3 domain-aligned record(s) (domain score 19.5).",
       "confidence_impact": "Primary supported root-cause hypothesis"
     },
     {
@@ -208,11 +822,10 @@
       "status": "rejected",
       "supporting_evidence_ids": [],
       "contradicting_evidence_ids": [
-        "ev-14a95202a3",
-        "ev-0b534f7b8a",
-        "ev-9ede657e60"
+        "ev-411a4cc28d",
+        "ev-25980905ee"
       ],
-      "rationale": "Rejected: 3 corroborated error/anomaly record(s) contradict a transient false alarm.",
+      "rationale": "Rejected: 2 corroborated error/anomaly record(s) contradict a transient false alarm.",
       "confidence_impact": "Rejected by error evidence"
     },
     {
@@ -222,8 +835,8 @@
       "status": "rejected",
       "supporting_evidence_ids": [],
       "contradicting_evidence_ids": [
-        "ev-14a95202a3",
-        "ev-0b534f7b8a"
+        "ev-411a4cc28d",
+        "ev-25980905ee"
       ],
       "rationale": "Rejected: retrieved logs, metrics, and change artifacts do not implicate this failure domain.",
       "confidence_impact": "Low alignment with retrieved evidence"
@@ -233,7 +846,7 @@
     "Live telemetry (website URL probe or live service logs) was not supplied; only synthetic bundle records were used."
   ],
   "recommended_remediation": {
-    "recommendation_id": "rem-548d5a28",
+    "recommendation_id": "rem-fc20fd1c",
     "action": "Patch the unhandled exception in src/handlers/ingest.py (or roll back revision f4b82e1).",
     "affected_files_or_services": [
       "event-api",
@@ -261,11 +874,11 @@
   },
   "risk_assessment": {
     "risk_level": "Medium",
-    "probability": "Low-to-Medium (15\u201330% heuristic estimate \u2014 uncalibrated)",
+    "probability": "Low to medium (qualitative estimate)",
     "probability_rationale": "Derived qualitatively from confidence=70/100, 0 contradiction(s), and 2 connected component(s). Not calibrated against historical remediation outcomes.",
     "operational_impact": [
       "Primary affected service: event-api.",
-      "Blast radius scope: 1 upstream dependency(ies).",
+      "Blast radius scope: 1 upstream of event-api, 0 downstream of event-api. 1 show abnormal evidence. 0 potentially affected..",
       "Recommended change target(s): event-api, src/handlers/ingest.py."
     ],
     "affected_services_and_dependencies": [
@@ -276,12 +889,12 @@
     "data_loss_or_integrity_risks": "Low direct data-loss risk; verify in-flight request draining during any operator restart.",
     "security_implications": "No credential elevation proposed; maintain existing secret redaction and least-privilege access.",
     "business_impact": [
-      "Unavailable from technical telemetry \u2014 confirm business criticality, SLA penalty, and user exposure with service owner."
+      "Unavailable from technical telemetry — confirm business criticality, SLA penalty, and user exposure with service owner."
     ],
     "assumptions": [
       "Remediation will be reviewed and manually executed by an authorized engineer outside TraceRoot AI.",
       "Staging/canary verification will precede production rollout where applicable.",
-      "Diagnosis relied partially or wholly on bundle/demo telemetry without live production confirmation."
+      "Verify the simulated findings with production telemetry before planning a change."
     ],
     "unavailable_information": [
       "Live telemetry (website URL probe or live service logs) was not supplied; only synthetic bundle records were used.",
@@ -323,7 +936,7 @@
       "Zero new data-quality or schema contract rejections."
     ],
     "post_remediation_verification_steps": [
-      "Observe event-api metrics and logs for 15\u201330 minutes after human-applied change.",
+      "Observe event-api metrics and logs for 15–30 minutes after human-applied change.",
       "Confirm downstream consumers clear any accumulated backlog cleanly."
     ]
   },

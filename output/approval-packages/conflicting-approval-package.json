@@ -1,24 +1,605 @@
 {
-  "package_version": "2.0.0",
-  "generated_at": "2026-12-27T17:50:59.222364Z",
-  "incident_id": "inc-e9d767ef",
+  "initial_signal": {
+    "title": "Checkout worker error spike with conflicting downstream health status",
+    "component": "checkout-worker",
+    "observed_at": "2026-12-19T12:00:00Z",
+    "description": "Worker reports elevated error rate while concurrent synthetic health checks and downstream service report normal status.",
+    "source": "api"
+  },
+  "detection": {
+    "is_incident": true,
+    "evidence_ids": [
+      "ev-71c964df6a",
+      "ev-5642dab088"
+    ],
+    "outcome": "incident",
+    "classification": "unknown",
+    "severity": "medium",
+    "first_affected_component": "checkout-worker",
+    "symptom": "Worker reports elevated error rate while concurrent synthetic health checks and downstream service report normal status.",
+    "business_impact": "Unavailable from technical telemetry — verify business SLA mapping.",
+    "sla_impact": "Unknown",
+    "rationale": "Medium severity based on staging, production outage cues=False, high-impact cues=False, SLA context=Unknown. Corroborated 2 abnormal telemetry signal(s) across retrieved sources; note 2 conflicting healthy observation(s).",
+    "origin_component": "checkout-worker"
+  },
+  "causal_chain": [
+    "Signal at checkout-worker: Worker reports elevated error rate while concurrent synthetic health checks and downstream service report normal status.",
+    "[ev-71c964df6a] 2026-12-19T11:50:00Z · checkout-worker · Task execution timeout contacting payment-gateway endpoint during shard-3 burst.",
+    "[ev-5642dab088] 2026-12-19T11:52:00Z · checkout-worker · Worker task failure rate increased to 8.2% against 0.4% baseline.",
+    "[ev-74037c39ff] 2026-12-19T11:54:00Z · payment-gateway · No degradation observed on payment-gateway; synthetic health checks remained normal and within baseline throughout window.",
+    "[ev-5d98c7bcda] 2026-12-19T11:55:00Z · checkout-worker · Liveness probe returned to baseline with no downstream error reported on primary pool."
+  ],
+  "supporting_evidence_ids": [
+    "ev-71c964df6a",
+    "ev-5642dab088"
+  ],
+  "contradicting_evidence_ids": [
+    "ev-74037c39ff",
+    "ev-5d98c7bcda"
+  ],
+  "investigation_trace": [
+    {
+      "timestamp": "2026-12-28T17:41:23.727088Z",
+      "event_type": "decision",
+      "step": "ingest_signal",
+      "summary": "Signal and telemetry bundle validated, redacted, and checksummed (d561b3206ab9); source content treated as untrusted data.",
+      "evidence_ids": [],
+      "tool_or_source": "input_validator",
+      "operation": "validate_and_redact",
+      "confidence_before": null,
+      "confidence_after": null,
+      "hypotheses_updated": [],
+      "missing_evidence": [],
+      "metadata": {
+        "bundle_checksum": "d561b3206ab931b799cf73323a03c86e483135ad690bb0dba83429e48101f927",
+        "deduplication": {
+          "total_alerts": 1,
+          "unique_alerts": 1,
+          "duplicate_count": 0,
+          "duplicate_fingerprints": [],
+          "correlated_groups": [
+            [
+              "checkout-worker"
+            ]
+          ],
+          "independent_components": [],
+          "correlation_classification": "single_signal",
+          "correlation_summary": "Single unique alert on checkout-worker."
+        }
+      }
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.727302Z",
+      "event_type": "decision",
+      "step": "detect_anomaly",
+      "summary": "Initial signal intake recorded (1 unique alert(s)); awaiting read-only evidence collection.",
+      "evidence_ids": [],
+      "tool_or_source": "anomaly_detector",
+      "operation": "initial_triage",
+      "confidence_before": null,
+      "confidence_after": null,
+      "hypotheses_updated": [],
+      "missing_evidence": [],
+      "metadata": {
+        "deduplication": {
+          "total_alerts": 1,
+          "unique_alerts": 1,
+          "duplicate_count": 0,
+          "duplicate_fingerprints": [],
+          "correlated_groups": [
+            [
+              "checkout-worker"
+            ]
+          ],
+          "independent_components": [],
+          "correlation_classification": "single_signal",
+          "correlation_summary": "Single unique alert on checkout-worker."
+        }
+      }
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.727440Z",
+      "event_type": "hypothesis",
+      "step": "generate_hypotheses",
+      "summary": "3 candidate root-cause hypotheses opened from observed symptoms.",
+      "evidence_ids": [],
+      "tool_or_source": "mock",
+      "operation": "open_hypotheses",
+      "confidence_before": null,
+      "confidence_after": null,
+      "hypotheses_updated": [
+        "hyp-1",
+        "hyp-2",
+        "hyp-3"
+      ],
+      "missing_evidence": [],
+      "metadata": {}
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.727563Z",
+      "event_type": "decision",
+      "step": "plan_investigation",
+      "summary": "Planned bounded read-only Pass 1 tools (inspect_logs, query_alerts_and_metrics) for open hypotheses hyp-1, hyp-2, hyp-3.",
+      "evidence_ids": [],
+      "tool_or_source": "investigation_planner",
+      "operation": "select_readonly_tools",
+      "confidence_before": null,
+      "confidence_after": null,
+      "hypotheses_updated": [],
+      "missing_evidence": [],
+      "metadata": {
+        "planned_tools": [
+          "inspect_logs",
+          "query_alerts_and_metrics"
+        ],
+        "open_hypotheses": [
+          "hyp-1",
+          "hyp-2",
+          "hyp-3"
+        ],
+        "budget": {
+          "max_calls": 10,
+          "max_loops": 2,
+          "max_seconds": 60
+        }
+      }
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.727783Z",
+      "event_type": "tool_call",
+      "step": "collect_evidence",
+      "summary": "inspect_logs returned 1 records from bundle.",
+      "evidence_ids": [
+        "ev-71c964df6a"
+      ],
+      "tool_or_source": "inspect_logs",
+      "operation": "read_telemetry_logs",
+      "confidence_before": null,
+      "confidence_after": null,
+      "hypotheses_updated": [],
+      "missing_evidence": [],
+      "metadata": {
+        "adapter": "bundle",
+        "tool": "inspect_logs",
+        "stage": "telemetry",
+        "operation": "read",
+        "scope": []
+      }
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.729235Z",
+      "event_type": "tool_call",
+      "step": "collect_evidence",
+      "summary": "query_alerts_and_metrics returned 3 records from bundle.",
+      "evidence_ids": [
+        "ev-5642dab088",
+        "ev-74037c39ff",
+        "ev-5d98c7bcda"
+      ],
+      "tool_or_source": "query_alerts_and_metrics",
+      "operation": "read_metrics_and_runs",
+      "confidence_before": null,
+      "confidence_after": null,
+      "hypotheses_updated": [],
+      "missing_evidence": [],
+      "metadata": {
+        "adapter": "bundle",
+        "tool": "query_alerts_and_metrics",
+        "stage": "telemetry",
+        "operation": "read",
+        "scope": []
+      }
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.729738Z",
+      "event_type": "correlation",
+      "step": "correlate_evidence",
+      "summary": "Correlated 4 record(s); triage=incident, domain=unknown, severity=medium.",
+      "evidence_ids": [
+        "ev-71c964df6a",
+        "ev-5642dab088",
+        "ev-74037c39ff",
+        "ev-5d98c7bcda"
+      ],
+      "tool_or_source": "correlation_engine",
+      "operation": "correlate_and_score",
+      "confidence_before": 0,
+      "confidence_after": 70,
+      "hypotheses_updated": [
+        "hyp-1:rejected",
+        "hyp-2:rejected",
+        "hyp-3:rejected"
+      ],
+      "missing_evidence": [],
+      "metadata": {
+        "domain_scores": {
+          "data_pipeline": 0.0,
+          "schema_contract": 0.0,
+          "sql_transformation": 0.0,
+          "gcp_service": 0,
+          "service_degradation": 0.0,
+          "auth_connectivity": 0.0,
+          "infrastructure_config": 0.0,
+          "api_dependency": 0.0,
+          "data_quality": 0.0,
+          "application_code": 0.0
+        }
+      }
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.729946Z",
+      "event_type": "dependency",
+      "step": "trace_dependencies",
+      "summary": "Dependency blast radius: 0 upstream of checkout-worker, 0 downstream of checkout-worker. 1 show abnormal evidence. 0 potentially affected..",
+      "evidence_ids": [],
+      "tool_or_source": "dependency_mapper",
+      "operation": "map_blast_radius",
+      "confidence_before": null,
+      "confidence_after": null,
+      "hypotheses_updated": [],
+      "missing_evidence": [],
+      "metadata": {}
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.730210Z",
+      "event_type": "decision",
+      "step": "evaluate_hypotheses",
+      "summary": "Loop 1 evaluated 3 hypotheses. Hypotheses require deeper artifact verification; queuing adaptive tools: inspect_dependencies.",
+      "evidence_ids": [],
+      "tool_or_source": "hypothesis_evaluator",
+      "operation": "evaluate_and_route",
+      "confidence_before": null,
+      "confidence_after": null,
+      "hypotheses_updated": [
+        "hyp-1:rejected",
+        "hyp-2:rejected",
+        "hyp-3:rejected"
+      ],
+      "missing_evidence": [],
+      "metadata": {
+        "loops": 1,
+        "tool_calls": 2,
+        "next_tools": [
+          "inspect_dependencies"
+        ],
+        "evaluations": [
+          {
+            "hypothesis_id": "hyp-1",
+            "statement": "Infrastructure or runtime configuration change affecting checkout-worker",
+            "status": "rejected",
+            "supporting_evidence_ids": [],
+            "contradicting_evidence_ids": [
+              "ev-71c964df6a",
+              "ev-5642dab088"
+            ]
+          },
+          {
+            "hypothesis_id": "hyp-2",
+            "statement": "Application-code defect affecting checkout-worker",
+            "status": "rejected",
+            "supporting_evidence_ids": [],
+            "contradicting_evidence_ids": [
+              "ev-71c964df6a",
+              "ev-5642dab088"
+            ]
+          },
+          {
+            "hypothesis_id": "hyp-3",
+            "statement": "Transient telemetry spike or false alarm without sustained service degradation",
+            "status": "rejected",
+            "supporting_evidence_ids": [
+              "ev-74037c39ff",
+              "ev-5d98c7bcda"
+            ],
+            "contradicting_evidence_ids": [
+              "ev-71c964df6a",
+              "ev-5642dab088"
+            ]
+          }
+        ],
+        "elapsed_seconds": 0.005
+      }
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.730629Z",
+      "event_type": "tool_call",
+      "step": "collect_evidence",
+      "summary": "inspect_dependencies returned 1 records from bundle.",
+      "evidence_ids": [
+        "ev-1d91d9e7f9"
+      ],
+      "tool_or_source": "inspect_dependencies",
+      "operation": "read_dependency_topology",
+      "confidence_before": null,
+      "confidence_after": null,
+      "hypotheses_updated": [],
+      "missing_evidence": [],
+      "metadata": {
+        "adapter": "bundle",
+        "tool": "inspect_dependencies",
+        "stage": "artifacts",
+        "operation": "read",
+        "scope": []
+      }
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.731296Z",
+      "event_type": "correlation",
+      "step": "correlate_evidence",
+      "summary": "Correlated 5 record(s); triage=incident, domain=unknown, severity=medium.",
+      "evidence_ids": [
+        "ev-71c964df6a",
+        "ev-5642dab088",
+        "ev-74037c39ff",
+        "ev-5d98c7bcda",
+        "ev-1d91d9e7f9"
+      ],
+      "tool_or_source": "correlation_engine",
+      "operation": "correlate_and_score",
+      "confidence_before": 70,
+      "confidence_after": 70,
+      "hypotheses_updated": [
+        "hyp-1:rejected",
+        "hyp-2:rejected",
+        "hyp-3:rejected"
+      ],
+      "missing_evidence": [],
+      "metadata": {
+        "domain_scores": {
+          "data_pipeline": 0.0,
+          "schema_contract": 0.0,
+          "sql_transformation": 0.0,
+          "gcp_service": 0,
+          "service_degradation": 0.0,
+          "auth_connectivity": 0.0,
+          "infrastructure_config": 0.0,
+          "api_dependency": 0.0,
+          "data_quality": 0.0,
+          "application_code": 0.0
+        }
+      }
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.731572Z",
+      "event_type": "dependency",
+      "step": "trace_dependencies",
+      "summary": "Dependency blast radius: 1 upstream of checkout-worker, 0 downstream of checkout-worker. 1 show abnormal evidence. 0 potentially affected..",
+      "evidence_ids": [
+        "ev-1d91d9e7f9"
+      ],
+      "tool_or_source": "dependency_mapper",
+      "operation": "map_blast_radius",
+      "confidence_before": null,
+      "confidence_after": null,
+      "hypotheses_updated": [],
+      "missing_evidence": [],
+      "metadata": {}
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.731710Z",
+      "event_type": "decision",
+      "step": "evaluate_hypotheses",
+      "summary": "Loop 2 evaluated 3 hypotheses. Sufficient evidence evaluated or investigation budget reached; proceeding to root-cause diagnosis.",
+      "evidence_ids": [],
+      "tool_or_source": "hypothesis_evaluator",
+      "operation": "evaluate_and_route",
+      "confidence_before": null,
+      "confidence_after": null,
+      "hypotheses_updated": [
+        "hyp-1:rejected",
+        "hyp-2:rejected",
+        "hyp-3:rejected"
+      ],
+      "missing_evidence": [],
+      "metadata": {
+        "loops": 2,
+        "tool_calls": 3,
+        "next_tools": [],
+        "evaluations": [
+          {
+            "hypothesis_id": "hyp-1",
+            "statement": "Infrastructure or runtime configuration change affecting checkout-worker",
+            "status": "rejected",
+            "supporting_evidence_ids": [],
+            "contradicting_evidence_ids": [
+              "ev-71c964df6a",
+              "ev-5642dab088"
+            ]
+          },
+          {
+            "hypothesis_id": "hyp-2",
+            "statement": "Application-code defect affecting checkout-worker",
+            "status": "rejected",
+            "supporting_evidence_ids": [],
+            "contradicting_evidence_ids": [
+              "ev-71c964df6a",
+              "ev-5642dab088"
+            ]
+          },
+          {
+            "hypothesis_id": "hyp-3",
+            "statement": "Transient telemetry spike or false alarm without sustained service degradation",
+            "status": "rejected",
+            "supporting_evidence_ids": [
+              "ev-74037c39ff",
+              "ev-5d98c7bcda"
+            ],
+            "contradicting_evidence_ids": [
+              "ev-71c964df6a",
+              "ev-5642dab088"
+            ]
+          }
+        ],
+        "elapsed_seconds": 0.006
+      }
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.732023Z",
+      "event_type": "diagnosis",
+      "step": "diagnose_root_cause",
+      "summary": "Unclassified failure on checkout-worker. Task execution timeout contacting payment-gateway endpoint during shard-3 burst. [ev-71c964df6a] The underlying mechanism remains unverified. (Conflicting healthy probe observations require targeted verification.)",
+      "evidence_ids": [
+        "ev-71c964df6a",
+        "ev-5642dab088"
+      ],
+      "tool_or_source": "diagnostic_synthesizer",
+      "operation": "diagnose_and_calibrate",
+      "confidence_before": 70,
+      "confidence_after": 37,
+      "hypotheses_updated": [],
+      "missing_evidence": [
+        "A mechanism linking these symptoms to a specific failure class. Collect service traces and recent changes.",
+        "Additional independent metric, log, or trace observations across the incident window.",
+        "Live telemetry (website URL probe or live service logs) was not supplied; only synthetic bundle records were used.",
+        "Disambiguation of why worker errors occurred while concurrent synthetic health checks reported OK.",
+        "Repository configuration, code diff, or deployment manifest snapshot for exact patch targeting."
+      ],
+      "metadata": {
+        "confidence_score": 37,
+        "confidence_band": "low"
+      }
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.732199Z",
+      "event_type": "recommendation",
+      "step": "recommend_remediation",
+      "summary": "Generated unexecuted remediation recommendation: Collect read-only diagnostic logs, recent deployment history, and adjacent metric samples for checkout-worker before altering configuration.",
+      "evidence_ids": [
+        "ev-71c964df6a",
+        "ev-5642dab088"
+      ],
+      "tool_or_source": "remediation_planner",
+      "operation": "draft_proposal_readonly",
+      "confidence_before": null,
+      "confidence_after": null,
+      "hypotheses_updated": [],
+      "missing_evidence": [],
+      "metadata": {
+        "recommendation_id": "rem-39a359ed",
+        "execution_allowed": false
+      }
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.732350Z",
+      "event_type": "risk_assessment",
+      "step": "assess_risk",
+      "summary": "Risk assessed as Medium; probability: Uncertain due to incomplete or conflicting evidence.",
+      "evidence_ids": [],
+      "tool_or_source": "risk_assessor",
+      "operation": "compute_risk_and_impact",
+      "confidence_before": null,
+      "confidence_after": null,
+      "hypotheses_updated": [],
+      "missing_evidence": [
+        "A mechanism linking these symptoms to a specific failure class. Collect service traces and recent changes.",
+        "Additional independent metric, log, or trace observations across the incident window.",
+        "Live telemetry (website URL probe or live service logs) was not supplied; only synthetic bundle records were used.",
+        "Disambiguation of why worker errors occurred while concurrent synthetic health checks reported OK.",
+        "Repository configuration, code diff, or deployment manifest snapshot for exact patch targeting.",
+        "Business revenue/SLA impact figures are unavailable in bundle telemetry."
+      ],
+      "metadata": {
+        "risk_level": "Medium"
+      }
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.732498Z",
+      "event_type": "planning",
+      "step": "plan_validation_rollback",
+      "summary": "Generated 1 proposed validation check(s) and 1 rollback step(s); none executed.",
+      "evidence_ids": [],
+      "tool_or_source": "validation_rollback_planner",
+      "operation": "draft_verification_and_rollback",
+      "confidence_before": null,
+      "confidence_after": null,
+      "hypotheses_updated": [],
+      "missing_evidence": [],
+      "metadata": {}
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.733605Z",
+      "event_type": "approval_gate",
+      "step": "generate_approval_package",
+      "summary": "Validated Level 2 JSON & human-readable approval package ready at Human Approval Gate. Execution status: NOT_EXECUTED.",
+      "evidence_ids": [],
+      "tool_or_source": "approval_package_builder",
+      "operation": "assemble_and_validate_package",
+      "confidence_before": null,
+      "confidence_after": null,
+      "hypotheses_updated": [],
+      "missing_evidence": [],
+      "metadata": {
+        "execution_status": "NOT_EXECUTED",
+        "approval_status": "PENDING"
+      }
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.733759Z",
+      "event_type": "decision",
+      "step": "provider_selection",
+      "summary": "Configured provider: mock; deterministic local inference remains available.",
+      "evidence_ids": [],
+      "tool_or_source": "mock",
+      "operation": "record_provider_usage",
+      "confidence_before": null,
+      "confidence_after": null,
+      "hypotheses_updated": [],
+      "missing_evidence": [],
+      "metadata": {
+        "provider": "mock",
+        "model": "deterministic-local-v2"
+      }
+    }
+  ],
+  "usage": {
+    "provider": "mock",
+    "model": "deterministic-local-v2",
+    "temperature": 0.0,
+    "seed": null,
+    "prompt_versions": {},
+    "model_invocations": 0,
+    "prompt_tokens": 0,
+    "completion_tokens": 0,
+    "token_count_method": "none",
+    "provider_runs": [],
+    "model_perspectives": [],
+    "tool_call_count": 3,
+    "duration_seconds": 0.00815,
+    "process_cpu_seconds": 0.00598,
+    "process_peak_rss_mib": 84.5,
+    "external_api_requests": 0,
+    "model_attempts": [],
+    "provider_errors": [],
+    "source_mode": "scenario"
+  },
+  "safety": {
+    "read_only": true,
+    "secret_redaction_applied": true,
+    "prompt_injection_detected": false,
+    "changes_applied": false,
+    "execution_status": "NOT_EXECUTED"
+  },
+  "follow_up_of": null,
+  "package_version": "2.1.0",
+  "generated_at": "2026-12-28T17:41:23.732832Z",
+  "incident_id": "inc-38c0a0f3d2b6",
   "incident_summary": "Worker reports elevated error rate while concurrent synthetic health checks and downstream service report normal status. (component: checkout-worker, outcome: incident)",
   "failure_class": "unknown",
   "severity": "medium",
   "outcome": "incident",
-  "root_cause": "unknown on checkout-worker: Task execution timeout contacting payment-gateway endpoint during shard-3 burst. (Conflicting healthy probe observations require targeted verification.)",
-  "confidence": 43,
+  "root_cause": "Unclassified failure on checkout-worker. Task execution timeout contacting payment-gateway endpoint during shard-3 burst. [ev-71c964df6a] The underlying mechanism remains unverified. (Conflicting healthy probe observations require targeted verification.)",
+  "confidence": 37,
   "confidence_band": "low",
   "confidence_justification": [
-    "3 supporting record(s); mean evidence-strength rating 0.76.",
+    "2 supporting record(s); mean evidence-strength rating 0.73.",
     "1 independent source cluster(s) corroborate the claim.",
     "Evidence consistency is 60%; 2 contradictory record(s).",
     "Applied an 8-point confidence penalty per contradictory observation.",
-    "Synthetic bundle evidence caps confidence at 70; live telemetry corroboration is absent."
+    "Synthetic bundle evidence caps confidence at 70; live telemetry corroboration is absent.",
+    "Unclassified failure limits confidence to 44."
   ],
   "affected_components": [
-    "checkout-worker",
-    "payment-gateway"
+    "checkout-worker"
   ],
   "incident_timeline": [
     {
@@ -27,7 +608,7 @@
       "type": "application_log",
       "resource": "checkout-worker",
       "summary": "Task execution timeout contacting payment-gateway endpoint during shard-3 burst.",
-      "evidence_id": "ev-4543fdcecb"
+      "evidence_id": "ev-71c964df6a"
     },
     {
       "timestamp": "2026-12-19T11:52:00Z",
@@ -35,7 +616,7 @@
       "type": "metric",
       "resource": "checkout-worker",
       "summary": "Worker task failure rate increased to 8.2% against 0.4% baseline.",
-      "evidence_id": "ev-cd22b7bd58"
+      "evidence_id": "ev-5642dab088"
     },
     {
       "timestamp": "2026-12-19T11:54:00Z",
@@ -43,7 +624,7 @@
       "type": "health_check",
       "resource": "payment-gateway",
       "summary": "No degradation observed on payment-gateway; synthetic health checks remained normal and within baseline throughout window.",
-      "evidence_id": "ev-575ccae3eb"
+      "evidence_id": "ev-74037c39ff"
     },
     {
       "timestamp": "2026-12-19T11:54:00Z",
@@ -51,7 +632,7 @@
       "type": "service_map",
       "resource": "payment-gateway",
       "summary": "checkout-worker calls payment-gateway for settlement",
-      "evidence_id": "ev-ec67cc86e8"
+      "evidence_id": "ev-1d91d9e7f9"
     },
     {
       "timestamp": "2026-12-19T11:55:00Z",
@@ -59,7 +640,7 @@
       "type": "health_check",
       "resource": "checkout-worker",
       "summary": "Liveness probe returned to baseline with no downstream error reported on primary pool.",
-      "evidence_id": "ev-1dd1e2d49b"
+      "evidence_id": "ev-5d98c7bcda"
     }
   ],
   "dependency_and_blast_radius": {
@@ -75,7 +656,7 @@
         "label": "payment-gateway",
         "affected": false,
         "role": "upstream",
-        "relationship_evidence_id": "ev-ec67cc86e8"
+        "relationship_evidence_id": "ev-1d91d9e7f9"
       }
     ],
     "edges": [
@@ -83,25 +664,28 @@
         "source": "payment-gateway",
         "target": "checkout-worker",
         "label": "upstream dependency",
-        "evidence_id": "ev-ec67cc86e8"
+        "evidence_id": "ev-1d91d9e7f9"
       }
     ],
     "upstream": [
       "payment-gateway"
     ],
     "downstream": [],
-    "blast_radius": "1 upstream dependency(ies)"
+    "origin": "checkout-worker",
+    "exposed": [],
+    "at_risk": [],
+    "blast_radius": "1 upstream of checkout-worker, 0 downstream of checkout-worker. 1 show abnormal evidence. 0 potentially affected."
   },
   "evidence": [
     {
-      "evidence_id": "ev-4543fdcecb",
+      "evidence_id": "ev-71c964df6a",
       "source_name": "logs",
       "source_type": "application_log",
       "resource_ref": "checkout-worker",
       "event_timestamp": "2026-12-19T11:50:00Z",
-      "retrieved_at": "2026-12-27T17:50:59.220159Z",
+      "retrieved_at": "2026-12-28T17:41:23.727771Z",
       "excerpt": "Task execution timeout contacting payment-gateway endpoint during shard-3 burst.",
-      "content_hash": "d594627909493afa544433dd3efa44130c8374b3b6dd7aa74281ca4f26286d9f",
+      "content_hash": "74ac20c5e20fdcaceccdfc7d9591b7ff2abb3daa3df5208342b0540f11ece793",
       "source_reference": null,
       "redaction_status": "checked",
       "simulated": true,
@@ -109,12 +693,12 @@
       "stage": "telemetry"
     },
     {
-      "evidence_id": "ev-cd22b7bd58",
+      "evidence_id": "ev-5642dab088",
       "source_name": "metrics",
       "source_type": "metric",
       "resource_ref": "checkout-worker",
       "event_timestamp": "2026-12-19T11:52:00Z",
-      "retrieved_at": "2026-12-27T17:50:59.220209Z",
+      "retrieved_at": "2026-12-28T17:41:23.727872Z",
       "excerpt": {
         "summary": "Worker task failure rate increased to 8.2% against 0.4% baseline.",
         "name": "worker_error_pct",
@@ -122,7 +706,7 @@
         "baseline": 0.4,
         "unit": "%"
       },
-      "content_hash": "d63162615e2d4ce964764e3e581678f830306d788c719ab76fc54c5d14ba1eda",
+      "content_hash": "58dc4415159df9ec9c825390fc3e324704a7b0a20c5a73e1269546113c9217b5",
       "source_reference": null,
       "redaction_status": "checked",
       "simulated": true,
@@ -130,14 +714,14 @@
       "stage": "telemetry"
     },
     {
-      "evidence_id": "ev-575ccae3eb",
+      "evidence_id": "ev-74037c39ff",
       "source_name": "health",
       "source_type": "health_check",
       "resource_ref": "payment-gateway",
       "event_timestamp": "2026-12-19T11:54:00Z",
-      "retrieved_at": "2026-12-27T17:50:59.220249Z",
+      "retrieved_at": "2026-12-28T17:41:23.729087Z",
       "excerpt": "No degradation observed on payment-gateway; synthetic health checks remained normal and within baseline throughout window.",
-      "content_hash": "b4c628eca4bec53f110d6364d1684da36a0538af14d7884f23b8b8aab33d99e9",
+      "content_hash": "1ed6fff8dae477479b95a26dae590131d5c339c6c461f86720a4f71b9a2603e7",
       "source_reference": null,
       "redaction_status": "checked",
       "simulated": true,
@@ -145,14 +729,14 @@
       "stage": "telemetry"
     },
     {
-      "evidence_id": "ev-1dd1e2d49b",
+      "evidence_id": "ev-5d98c7bcda",
       "source_name": "health",
       "source_type": "health_check",
       "resource_ref": "checkout-worker",
       "event_timestamp": "2026-12-19T11:55:00Z",
-      "retrieved_at": "2026-12-27T17:50:59.220279Z",
+      "retrieved_at": "2026-12-28T17:41:23.729202Z",
       "excerpt": "Liveness probe returned to baseline with no downstream error reported on primary pool.",
-      "content_hash": "6f53f55c2c05007ec103c93062f206718d32eb844312dcc712178e7e3c340d3a",
+      "content_hash": "9a7900bfdc546c87a6c8002284220dcddb6d58e1a29dc7d3b1d086413a7c6e9c",
       "source_reference": null,
       "redaction_status": "checked",
       "simulated": true,
@@ -160,19 +744,19 @@
       "stage": "telemetry"
     },
     {
-      "evidence_id": "ev-ec67cc86e8",
+      "evidence_id": "ev-1d91d9e7f9",
       "source_name": "dependency",
       "source_type": "service_map",
       "resource_ref": "payment-gateway",
       "event_timestamp": "2026-12-19T11:54:00Z",
-      "retrieved_at": "2026-12-27T17:50:59.221030Z",
+      "retrieved_at": "2026-12-28T17:41:23.730615Z",
       "excerpt": {
         "summary": "checkout-worker calls payment-gateway for settlement",
         "source": "payment-gateway",
         "target": "checkout-worker",
         "relationship": "upstream dependency"
       },
-      "content_hash": "a8c55c7e298ae15e13b8493c211c3f40326b0ea0d60a71e6004bcca10e31c71a",
+      "content_hash": "8d8184f9769bb00c724b6116b63892aedfe6dd9874944dd0992d10ca7709c02f",
       "source_reference": null,
       "redaction_status": "checked",
       "simulated": true,
@@ -188,8 +772,8 @@
       "status": "rejected",
       "supporting_evidence_ids": [],
       "contradicting_evidence_ids": [
-        "ev-4543fdcecb",
-        "ev-cd22b7bd58"
+        "ev-71c964df6a",
+        "ev-5642dab088"
       ],
       "rationale": "Rejected: retrieved logs, metrics, and change artifacts do not implicate this failure domain.",
       "confidence_impact": "Low alignment with retrieved evidence"
@@ -201,8 +785,8 @@
       "status": "rejected",
       "supporting_evidence_ids": [],
       "contradicting_evidence_ids": [
-        "ev-4543fdcecb",
-        "ev-cd22b7bd58"
+        "ev-71c964df6a",
+        "ev-5642dab088"
       ],
       "rationale": "Rejected: retrieved logs, metrics, and change artifacts do not implicate this failure domain.",
       "confidence_impact": "Low alignment with retrieved evidence"
@@ -213,55 +797,57 @@
       "failure_domain": "unknown",
       "status": "rejected",
       "supporting_evidence_ids": [
-        "ev-575ccae3eb",
-        "ev-1dd1e2d49b"
+        "ev-74037c39ff",
+        "ev-5d98c7bcda"
       ],
       "contradicting_evidence_ids": [
-        "ev-4543fdcecb",
-        "ev-cd22b7bd58"
+        "ev-71c964df6a",
+        "ev-5642dab088"
       ],
       "rationale": "Rejected: 2 corroborated error/anomaly record(s) contradict a transient false alarm.",
       "confidence_impact": "Rejected by error evidence"
     }
   ],
   "missing_evidence_and_limitations": [
+    "A mechanism linking these symptoms to a specific failure class. Collect service traces and recent changes.",
+    "Additional independent metric, log, or trace observations across the incident window.",
     "Live telemetry (website URL probe or live service logs) was not supplied; only synthetic bundle records were used.",
     "Disambiguation of why worker errors occurred while concurrent synthetic health checks reported OK.",
     "Repository configuration, code diff, or deployment manifest snapshot for exact patch targeting."
   ],
   "recommended_remediation": {
-    "recommendation_id": "rem-1c6eb1e1",
-    "action": "Investigate observed errors on checkout-worker using read-only service logs and recent change history before applying configuration changes.",
+    "recommendation_id": "rem-39a359ed",
+    "action": "Collect read-only diagnostic logs, recent deployment history, and adjacent metric samples for checkout-worker before altering configuration.",
     "affected_files_or_services": [
       "checkout-worker"
     ],
     "current_observed_state": "Task execution timeout contacting payment-gateway endpoint during shard-3 burst.",
-    "proposed_state": "checkout-worker error condition resolved and verified via read-only health/metric checks.",
+    "proposed_state": "Sufficient multi-source observability collected to confirm or refute sustained degradation.",
     "proposed_changes": [
       {
-        "target": "checkout-worker",
-        "change_type": "targeted_diagnostic_review",
-        "current_state": "Task execution timeout contacting payment-gateway endpoint during shard-3 burst.",
-        "proposed_state": "Inspect service logs, routing, and recent deployments via read-only telemetry.",
+        "target": "checkout-worker observability scope",
+        "change_type": "diagnostic_collection",
+        "current_state": "The available records do not establish a consistent failure mechanism.",
+        "proposed_state": "Gather read-only application logs, pod/process health, and recent deployment commits.",
         "patch_preview": null
       }
     ],
     "proposed_patch": null,
-    "justification": "Grounded strictly in observed evidence on checkout-worker: unknown on checkout-worker: Task execution timeout contacting payment-gateway endpoint during shard-3 burst. (Conflicting healthy probe observations require targeted verification.)",
-    "minimal_remediation_rationale": "Avoids speculative code or infrastructure changes when repository/config snapshots are absent.",
+    "justification": "Available evidence is insufficient to justify a safe configuration or code mutation.",
+    "minimal_remediation_rationale": "Prevents blind remediation on unverified telemetry; strictly limits action to read-only inspection.",
     "alternative_options": [
-      "Attach repository/config artifacts or paste raw application logs and re-investigate.",
-      "Verify recent deployment logs on the affected service host."
+      "Wait for the next scheduled metric scrape window and re-evaluate.",
+      "Provide a target website URL, raw error logs, or full telemetry bundle and re-investigate."
     ],
     "execution_allowed": false
   },
   "risk_assessment": {
     "risk_level": "Medium",
-    "probability": "Medium (30\u201350% heuristic estimate \u2014 uncalibrated due to partial or conflicting evidence)",
-    "probability_rationale": "Derived qualitatively from confidence=43/100, 2 contradiction(s), and 2 connected component(s). Not calibrated against historical remediation outcomes.",
+    "probability": "Uncertain due to incomplete or conflicting evidence",
+    "probability_rationale": "Derived qualitatively from confidence=37/100, 2 contradiction(s), and 2 connected component(s). Not calibrated against historical remediation outcomes.",
     "operational_impact": [
       "Primary affected service: checkout-worker.",
-      "Blast radius scope: 1 upstream dependency(ies).",
+      "Blast radius scope: 1 upstream of checkout-worker, 0 downstream of checkout-worker. 1 show abnormal evidence. 0 potentially affected..",
       "Recommended change target(s): checkout-worker."
     ],
     "affected_services_and_dependencies": [
@@ -272,14 +858,16 @@
     "data_loss_or_integrity_risks": "Low direct data-loss risk; verify in-flight request draining during any operator restart.",
     "security_implications": "No credential elevation proposed; maintain existing secret redaction and least-privilege access.",
     "business_impact": [
-      "Unavailable from technical telemetry \u2014 confirm business criticality, SLA penalty, and user exposure with service owner."
+      "Unavailable from technical telemetry — confirm business criticality, SLA penalty, and user exposure with service owner."
     ],
     "assumptions": [
       "Remediation will be reviewed and manually executed by an authorized engineer outside TraceRoot AI.",
       "Staging/canary verification will precede production rollout where applicable.",
-      "Diagnosis relied partially or wholly on bundle/demo telemetry without live production confirmation."
+      "Verify the simulated findings with production telemetry before planning a change."
     ],
     "unavailable_information": [
+      "A mechanism linking these symptoms to a specific failure class. Collect service traces and recent changes.",
+      "Additional independent metric, log, or trace observations across the incident window.",
       "Live telemetry (website URL probe or live service logs) was not supplied; only synthetic bundle records were used.",
       "Disambiguation of why worker errors occurred while concurrent synthetic health checks reported OK.",
       "Repository configuration, code diff, or deployment manifest snapshot for exact patch targeting.",
@@ -287,89 +875,49 @@
     ]
   },
   "validation_plan": [
-    "Capture read-only snapshot of current configuration/version for checkout-worker.",
-    "Verify read-only baseline metrics and error logs for checkout-worker immediately prior to change.",
-    "Verify checkout-worker readiness and liveness health endpoints return HTTP 200 OK.",
-    "Error rate (HTTP 4xx/5xx or failed job count)",
-    "Error rate returns within 2x baseline for >= 15 consecutive minutes."
+    "Verify component identity and the incident time window.",
+    "Compare affected and healthy traffic for the same period.",
+    "A second source corroborates the mechanism before any change is considered."
   ],
   "validation_details": {
     "pre_remediation_checks": [
-      "Capture read-only snapshot of current configuration/version for checkout-worker.",
-      "Verify read-only baseline metrics and error logs for checkout-worker immediately prior to change."
+      "Verify component identity and the incident time window."
     ],
-    "expected_result": "checkout-worker error rate returns to baseline and normal processing resumes without regressions.",
-    "test_cases": [
-      "Run staging/dry-run validation of proposed change for unknown before production apply.",
-      "Verify edge cases (null fields / rate-limit headers / schema compatibility / memory headroom)."
-    ],
+    "expected_result": "Confirm or rule out the suspected fault using independent records.",
+    "test_cases": [],
     "health_checks": [
-      "Verify checkout-worker readiness and liveness health endpoints return HTTP 200 OK.",
-      "Confirm downstream dependent services report healthy intake."
+      "Compare affected and healthy traffic for the same period."
     ],
-    "metrics_to_monitor": [
-      "Error rate (HTTP 4xx/5xx or failed job count)",
-      "Throughput / successful records per minute",
-      "p95 latency and resource utilization (memory/connections)"
-    ],
-    "log_conditions_to_verify": [
-      "Absence of recurring timeout / 403 / 429 / 503 / OOMKilled / compilation errors in service logs.",
-      "Clean completion of next scheduled or test execution cycle."
-    ],
+    "metrics_to_monitor": [],
+    "log_conditions_to_verify": [],
     "acceptance_criteria": [
-      "Error rate returns within 2x baseline for >= 15 consecutive minutes.",
-      "Zero new data-quality or schema contract rejections."
+      "A second source corroborates the mechanism before any change is considered."
     ],
-    "post_remediation_verification_steps": [
-      "Observe checkout-worker metrics and logs for 15\u201330 minutes after human-applied change.",
-      "Confirm downstream consumers clear any accumulated backlog cleanly."
-    ]
+    "post_remediation_verification_steps": []
   },
   "rollback_plan": [
-    "Trigger: Error rate on checkout-worker increases or fails to recover within 10 minutes of change.",
-    "Trigger: New regressions appear in downstream consumers or resource exhaustion recurs.",
-    "Restore: Unavailable in retrieved evidence \u2014 operator must export current config/commit hash prior to applying change.",
-    "Restore previous configuration or code revision for checkout-worker.",
-    "Perform controlled reload/rollout if required by deployment target."
+    "Trigger: New evidence contradicts the working hypothesis.",
+    "Restore: No change proposed.",
+    "Withdraw the hypothesis and repeat read-only investigation."
   ],
   "rollback_details": {
     "trigger_conditions": [
-      "Error rate on checkout-worker increases or fails to recover within 10 minutes of change.",
-      "New regressions appear in downstream consumers or resource exhaustion recurs."
+      "New evidence contradicts the working hypothesis."
     ],
-    "previous_version_or_config": "Unavailable in retrieved evidence \u2014 operator must export current config/commit hash prior to applying change.",
+    "previous_version_or_config": "No change proposed.",
     "rollback_steps": [
-      "Restore previous configuration or code revision for checkout-worker.",
-      "Perform controlled reload/rollout if required by deployment target.",
-      "Pause replay/backfill tasks until baseline stability is confirmed."
+      "Withdraw the hypothesis and repeat read-only investigation."
     ],
-    "rollback_risks": [
-      "Reverting may re-expose the original failure mode until an alternate fix is prepared.",
-      "Partial batches processed during the change window may require idempotency checks."
-    ],
-    "post_rollback_validation": [
-      "Verify checkout-worker returns to pre-change state with no new failure modes.",
-      "Monitor health checks, logs, and queue depth for 15 minutes."
-    ]
+    "rollback_risks": [],
+    "post_rollback_validation": []
   },
   "execution_status": "NOT_EXECUTED",
   "approval": {
-    "status": "FURTHER_INVESTIGATION_REQUESTED",
-    "reviewer": "Cyril Christopher",
-    "reviewer_role": "incident_commander",
-    "timestamp": "2026-12-27T17:50:59.227193+00:00",
-    "comments": "Gather shard-3 worker trace before changing pool settings."
+    "status": "PENDING",
+    "reviewer": null,
+    "reviewer_role": null,
+    "timestamp": null,
+    "comments": null
   },
-  "approval_history": [
-    {
-      "status": "FURTHER_INVESTIGATION_REQUESTED",
-      "reviewer": "Cyril Christopher",
-      "reviewer_role": "incident_commander",
-      "timestamp": "2026-12-27T17:50:59.227193+00:00",
-      "comments": "Gather shard-3 worker trace before changing pool settings.",
-      "action": "REQUEST_FURTHER_INVESTIGATION",
-      "execution_status": "NOT_EXECUTED",
-      "note": "Human decision recorded; remediation NOT executed per read-only policy."
-    }
-  ]
+  "approval_history": []
 }

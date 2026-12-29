@@ -137,6 +137,8 @@ export type UsageSummary = {
   total_prompt_tokens: number;
   total_completion_tokens: number;
   total_tool_calls: number;
+  total_duration_seconds?: number;
+  external_api_requests?: number;
   remediations_executed: number;
   breakdown: Array<{
     provider: string;

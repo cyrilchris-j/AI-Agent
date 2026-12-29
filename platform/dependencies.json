@@ -1,0 +1,7 @@
+[
+  {"source":"parcel-events","target":"lane-rollup","relationship":"supplies scans"},
+  {"source":"lane-rollup","target":"dispatch-mart","relationship":"materializes lane totals"},
+  {"source":"dispatch-mart","target":"dispatch-board","relationship":"publishes the latest successful partition"},
+  {"source":"dispatch-mart","target":"capacity-report","relationship":"feeds hourly report"},
+  {"source":"billing","target":"invoices","relationship":"publishes transactions"}
+]

@@ -38,7 +38,6 @@ def bundle_to_evidence_records(bundle: dict[str, Any]) -> list[dict[str, Any]]:
     """Convert raw telemetry sections of a bundle into normalized read-only records (no labels)."""
     records: list[dict[str, Any]] = []
     comp = bundle.get('component') or bundle.get('service') or 'unknown'
-    obs = bundle.get('observed_at')
 
     for item in bundle.get('logs', []):
         records.append({
@@ -46,7 +45,7 @@ def bundle_to_evidence_records(bundle: dict[str, Any]) -> list[dict[str, Any]]:
             'type': item.get('type', 'application_log'),
             'resource': item.get('resource', comp),
             'excerpt': item.get('excerpt') or item.get('message', ''),
-            'timestamp': item.get('timestamp', obs),
+            'timestamp': item.get('timestamp'),
             'ref': item.get('ref'),
             'stage': 'telemetry',
         })
@@ -61,7 +60,7 @@ def bundle_to_evidence_records(bundle: dict[str, Any]) -> list[dict[str, Any]]:
             'type': 'metric',
             'resource': item.get('resource', comp),
             'excerpt': excerpt,
-            'timestamp': item.get('timestamp', obs),
+            'timestamp': item.get('timestamp'),
             'stage': 'telemetry',
             'metric_data': {
                 'name': item.get('name'),
@@ -79,7 +78,7 @@ def bundle_to_evidence_records(bundle: dict[str, Any]) -> list[dict[str, Any]]:
             'type': typ,
             'resource': item.get('resource', comp),
             'excerpt': item.get('excerpt') or item.get('message', ''),
-            'timestamp': item.get('timestamp', obs),
+            'timestamp': item.get('timestamp'),
             'ref': item.get('ref'),
             'stage': stage,
         })
@@ -90,7 +89,7 @@ def bundle_to_evidence_records(bundle: dict[str, Any]) -> list[dict[str, Any]]:
             'type': 'service_map',
             'resource': dep.get('source', comp),
             'excerpt': dep.get('evidence') or f"{dep.get('source')} -> {dep.get('target')} ({dep.get('relationship', 'dependency')})",
-            'timestamp': dep.get('timestamp', obs),
+            'timestamp': dep.get('timestamp'),
             'stage': 'artifacts',
             'dependency_edge': {
                 'source': dep.get('source', comp),
@@ -105,7 +104,7 @@ def bundle_to_evidence_records(bundle: dict[str, Any]) -> list[dict[str, Any]]:
             'type': art.get('artifact_type', 'configuration_snapshot'),
             'resource': art.get('resource', comp),
             'excerpt': art.get('summary', ''),
-            'timestamp': art.get('timestamp', obs),
+            'timestamp': art.get('timestamp'),
             'ref': art.get('path'),
             'stage': 'artifacts',
             'artifact_detail': {

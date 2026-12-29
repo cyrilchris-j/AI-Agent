@@ -1,11 +1,18 @@
 """LangGraph Level 2 incident investigation workflow (strictly read-only, advisor-only)."""
 from datetime import datetime, timezone
 import os
+import sys
+import copy
+from contextvars import ContextVar
+from .sources import read_platform, reachable
+from .safety import validate_document, validate_approval_package_schema
+from .investigator import is_error_record, excerpt_text
+from .adapters import LocalBundleAdapter, UrlProbeAdapter
 import time
 from typing import Any, Optional, TypedDict, Union
 from uuid import uuid4
 from langgraph.graph import END, START, StateGraph
-from .adapters import configured_adapters
+
 from .investigator import (
     assemble_approval_package,
     assess_triage,
@@ -46,6 +53,13 @@ MAX_INVESTIGATION_LOOPS = max(0, int(os.getenv('MAX_INVESTIGATION_LOOPS', '2')))
 MAX_INVESTIGATION_SECONDS = max(1, int(os.getenv('MAX_INVESTIGATION_SECONDS', '60')))
 
 
+_provider = ContextVar('investigation_provider')
+
+
+def signal_summary(signal):
+    return {k: signal[k] for k in ('title', 'component', 'observed_at', 'description', 'metric', 'value', 'baseline', 'source', 'investigation_notes') if signal.get(k) is not None}
+
+
 class State(TypedDict, total=False):
     signal: dict
     scenario: dict
@@ -73,6 +87,7 @@ class State(TypedDict, total=False):
     approval_package: dict
     errors: list
     current_confidence: int
+    scoped_ids: list
 
 
 def _trace(
@@ -109,6 +124,8 @@ def _trace(
 def ingest(s: State) -> State:
     assert_no_execution_allowed('investigate')
     sig = Signal.model_validate(s['signal'])
+    if not sig.observed_at.tzinfo:
+        sig.observed_at = sig.observed_at.replace(tzinfo=timezone.utc)
     sig.observed_at = sig.observed_at.astimezone(timezone.utc)
     raw_sig = strip_answer_keys(sig.model_dump(mode='json'))
     raw_bundle = strip_answer_keys(s.get('bundle') or {})
@@ -117,7 +134,7 @@ def ingest(s: State) -> State:
     s['bundle'] = redact(raw_bundle)
     s['bundle_checksum'] = digest({'signal': s['signal'], 'bundle': s['bundle']})
     sig = Signal.model_validate(s['signal'])
-    s['incident_id'] = sig.incident_id or 'inc-' + uuid4().hex[:8]
+    s['incident_id'] = 'inc-' + uuid4().hex[:12]
     s['evidence'] = []
     s['trace'] = []
     s['hypotheses'] = []
@@ -127,7 +144,9 @@ def ingest(s: State) -> State:
     s['errors'] = []
     s['current_confidence'] = 0
     s['planned_tools'] = []
-    s['started_monotonic'] = time.monotonic()
+    s.setdefault('started_monotonic', time.monotonic())
+    if s['input_injection_detected']:
+        _trace(s, 'safety', 'quarantine_input', 'Suspicious instruction detected in untrusted input. External model calls suppressed.')
     s['deduplication'] = deduplicate_alerts(s['signal'], s['bundle'])
     dedup = s['deduplication']
     dup_note = (
@@ -177,8 +196,15 @@ def detect(s: State) -> State:
 
 
 def hypotheses_node(s: State) -> State:
-    provider = get_provider()
+    provider = _provider.get()
     proposals: list[str] = []
+    if provider.name != 'mock' and not s['input_injection_detected']:
+        try:
+            proposals = provider.propose(signal_summary(s['signal']), [])
+        except Exception as exc:
+            provider.provider_errors.append(f'Hypothesis generation unavailable ({type(exc).__name__})')
+        _trace(s, 'model_call', 'propose_hypotheses', f'{len(proposals)} candidate explanations returned. Only local read tools may test them.',
+               tool_or_source=provider.name, metadata={'errors': list(provider.provider_errors)})
     s['hypotheses'] = build_candidate_hypotheses(s['signal'], s.get('domain_scores', {}), proposals)
     _trace(
         s,
@@ -223,6 +249,15 @@ def plan(s: State) -> State:
         planned.append('inspect_dependencies')
     if s['scenario'].get('target_url'):
         planned.append('probe_live_endpoint')
+    if 'inspect_logs' in planned and any('metric' in h['statement'].lower() or 'latency' in h['statement'].lower()
+                                         for h in s['hypotheses'] if h['hypothesis_id'].startswith('hyp-model-')):
+        planned[:2] = ['query_alerts_and_metrics', 'inspect_logs']
+    if s['scenario'].get('platform'):
+        planned = ['inspect_dependencies', 'inspect_logs', 'query_alerts_and_metrics']
+    elif not stage0_types:
+        planned = ['probe_live_endpoint'] if s['scenario'].get('target_url') else []
+    elif stage0_types <= READ_ONLY_TOOL_GROUPS['query_alerts_and_metrics']:
+        planned.remove('inspect_logs')
     s['planned_tools'] = planned
 
     open_hyps = [h['hypothesis_id'] for h in s.get('hypotheses', []) if h.get('status') in ('open', 'unresolved', None)]
@@ -249,111 +284,55 @@ def plan(s: State) -> State:
 def collect(s: State) -> State:
     loop_num = s.get('loops', 0)
     stage = 'telemetry' if loop_num == 0 else 'artifacts'
-    adapters = configured_adapters(s['scenario'])
-    seen_hashes = {e.get('content_hash') for e in s['evidence'] if e.get('content_hash')}
-    planned_tools = s.get('planned_tools') or ['inspect_logs', 'query_alerts_and_metrics']
-    signal_obj = Signal.model_validate(s['signal'])
-
-    for adapter in adapters:
-        if loop_num > 0 and adapter.source_type != 'bundle':
-            continue
-        if s['calls'] >= MAX_TOOL_CALLS:
-            _trace(s, 'budget_exhausted', 'collect_evidence', 'Tool call budget reached; halting additional queries.')
+    seen = {e['content_hash'] for e in s['evidence']}
+    signal = Signal.model_validate(s['signal'])
+    sc = s['scenario']
+    for tool in s['planned_tools']:
+        if s['calls'] >= MAX_TOOL_CALLS or time.monotonic() - s['started_monotonic'] >= MAX_INVESTIGATION_SECONDS:
+            _trace(s, 'budget_exhausted', 'collect_evidence', 'Tool or time limit reached before completing the plan.')
             break
-        if time.monotonic() - s['started_monotonic'] >= MAX_INVESTIGATION_SECONDS:
-            _trace(s, 'budget_exhausted', 'collect_evidence', 'Investigation wall-clock budget exhausted; halting retrieval.')
-            break
-        if not adapter.available():
-            continue
-
-        if adapter.source_type != 'bundle':
-            try:
-                s['calls'] += 1
-                found = adapter.retrieve(signal_obj, stage=stage)
-                ids: list[str] = []
-                for e in found:
-                    item = e.model_dump(mode='json')
-                    if item.get('content_hash') in seen_hashes:
-                        continue
-                    seen_hashes.add(item.get('content_hash'))
-                    s['evidence'].append(item)
-                    ids.append(item['evidence_id'])
-                _trace(
-                    s,
-                    'tool_call',
-                    'collect_evidence',
-                    f'Tool probe_live_endpoint ({adapter.name}) returned {len(ids)} read-only record(s).',
-                    ids,
-                    tool_or_source='probe_live_endpoint',
-                    operation=TOOL_OPERATIONS['probe_live_endpoint'],
-                    metadata={'adapter': adapter.name, 'tool': 'probe_live_endpoint', 'operation': 'read', 'stage': stage, 'simulated': adapter.simulated},
-                )
-            except Exception as exc:
-                safe_error = str(redact(str(exc)))[:240]
-                s['errors'].append(f'{adapter.name}: {safe_error}')
-                _trace(
-                    s,
-                    'source_error',
-                    'collect_evidence',
-                    f'Tool probe_live_endpoint ({adapter.name}) failed: {safe_error}',
-                    tool_or_source='probe_live_endpoint',
-                    operation=TOOL_OPERATIONS['probe_live_endpoint'],
-                    metadata={'adapter': adapter.name, 'tool': 'probe_live_endpoint'},
-                )
-            continue
-
+        s['calls'] += 1
+        scope = []
         try:
-            stage_items = [e.model_dump(mode='json') for e in adapter.retrieve(signal_obj, stage=stage)]
-        except Exception as exc:
-            safe_error = str(redact(str(exc)))[:240]
-            s['errors'].append(f'{adapter.name}: {safe_error}')
-            _trace(
-                s,
-                'source_error',
-                'collect_evidence',
-                f'{adapter.name} retrieval failed: {safe_error}',
-                tool_or_source=adapter.name,
-                operation=f'read_{stage}',
-                metadata={'source': adapter.name},
-            )
-            continue
-
-        bundle_tools = [t for t in planned_tools if t in READ_ONLY_TOOL_GROUPS]
-        known_grouped: set[str] = set().union(*(READ_ONLY_TOOL_GROUPS[t] for t in bundle_tools)) if bundle_tools else set()
-        for tool_idx, tool_name in enumerate(bundle_tools):
-            if s['calls'] >= MAX_TOOL_CALLS:
-                _trace(s, 'budget_exhausted', 'collect_evidence', 'Tool call budget reached; halting additional queries.')
-                break
-            if time.monotonic() - s['started_monotonic'] >= MAX_INVESTIGATION_SECONDS:
-                _trace(s, 'budget_exhausted', 'collect_evidence', 'Investigation wall-clock budget exhausted; halting retrieval.')
-                break
-            allowed_types = READ_ONLY_TOOL_GROUPS[tool_name]
-            matched: list[dict[str, Any]] = []
-            for item in stage_items:
-                if item.get('content_hash') in seen_hashes:
-                    continue
-                stype = item.get('source_type', '')
-                if stype in allowed_types or (tool_idx == len(bundle_tools) - 1 and stype not in known_grouped):
-                    matched.append(item)
-            if not matched and len(s['evidence']) > 0:
-                continue
-            s['calls'] += 1
+            if sc.get('platform'):
+                found, scope = read_platform(tool, signal, s['evidence'])
+                source = 'platform snapshot'
+            elif tool == 'probe_live_endpoint':
+                found = UrlProbeAdapter().retrieve(signal, stage)
+                source = 'HTTP GET'
+            else:
+                # Filter the index before opening records. Unknown types use the generic reader.
+                selected = []
+                for record in sc['evidence']:
+                    if record.get('stage', 'telemetry') != stage:
+                        continue
+                    kind = record.get('type', 'log')
+                    reader = next((name for name in s['planned_tools'] if kind in READ_ONLY_TOOL_GROUPS.get(name, set())),
+                                  'inspect_configs_and_code' if loop_num else 'inspect_logs')
+                    if reader == tool:
+                        selected.append(record)
+                found = LocalBundleAdapter({**sc, 'evidence': selected}).retrieve(signal, stage)
+                source = 'bundle'
             ids = []
-            for item in matched:
-                seen_hashes.add(item.get('content_hash'))
-                s['evidence'].append(item)
-                ids.append(item['evidence_id'])
-            _trace(
-                s,
-                'tool_call',
-                'collect_evidence',
-                f'Tool {tool_name} ({stage}) returned {len(ids)} read-only record(s).',
-                ids,
-                tool_or_source=tool_name,
-                operation=TOOL_OPERATIONS.get(tool_name, f'read_{stage}'),
-                metadata={'adapter': adapter.name, 'tool': tool_name, 'operation': 'read', 'stage': stage, 'simulated': adapter.simulated},
-            )
-
+            for ev in found:
+                if ev.content_hash in seen:
+                    continue
+                seen.add(ev.content_hash)
+                ids.append(ev.evidence_id)
+                if ev.prompt_injection_detected:
+                    s['input_injection_detected'] = True
+                    _trace(s, 'safety', 'quarantine_record', 'Suspicious instruction quarantined from analysis and model input.', [ev.evidence_id])
+                    ev.excerpt = '[Quarantined untrusted instruction]'
+                    ev.source_name, ev.resource_ref, ev.source_reference = 'quarantine', 'unknown', None
+                    ev.source_type = 'quarantined'
+                s['evidence'].append(ev.model_dump(mode='json'))
+            _trace(s, 'tool_call', 'collect_evidence', f'{tool} returned {len(ids)} records from {source}.', ids,
+                   tool_or_source=tool, operation=TOOL_OPERATIONS[tool],
+                   metadata={'adapter': source, 'tool': tool, 'stage': stage, 'operation': 'read', 'scope': scope})
+        except (ValueError, TypeError, OSError, AttributeError, KeyError) as exc:
+            error = f'{tool} unavailable ({type(exc).__name__})'
+            s['errors'].append(error)
+            _trace(s, 'source_error', 'collect_evidence', error, tool_or_source=tool)
     if not s['evidence']:
         _trace(
             s,
@@ -366,9 +345,17 @@ def collect(s: State) -> State:
 
 
 def correlate(s: State) -> State:
-    ev = s['evidence']
+    ev = [e for e in s['evidence'] if not e['prompt_injection_detected']]
     prev_conf = s.get('current_confidence', 0)
-    scores = score_domains(ev, s['signal'])
+    # Disconnected failures remain visible in the evidence register but cannot win diagnosis.
+    comp = s['signal']['component']
+    links = [e['excerpt'] for e in ev if e['source_type'] == 'service_map' and isinstance(e['excerpt'], dict)
+             and isinstance(e['excerpt'].get('source'), str) and isinstance(e['excerpt'].get('target'), str)]
+    if links and any(comp in (link['source'], link['target']) for link in links):
+        related = {comp, *reachable(comp, links, reverse=True), *reachable(comp, links)}
+        ev = [e for e in ev if e['resource_ref'] in related or e['source_type'] == 'service_map']
+    s['scoped_ids'] = [e['evidence_id'] for e in ev]
+    scores = score_domains(ev, {})
     s['domain_scores'] = scores
     s['detection'] = assess_triage(ev, s['signal'], s.get('bundle', {}), scores)
 
@@ -376,7 +363,11 @@ def correlate(s: State) -> State:
     known_domains = {h['failure_domain'] for h in s['hypotheses']}
     top_dom = s['detection']['classification']
     if top_dom != 'unknown' and top_dom not in known_domains:
-        s['hypotheses'] = build_candidate_hypotheses(s['signal'], scores, [])
+        for h in build_candidate_hypotheses(s['signal'], scores, []):
+            if h['failure_domain'] not in known_domains:
+                h['hypothesis_id'] = f"hyp-{len(s['hypotheses']) + 1}"
+                s['hypotheses'].append(h)
+                known_domains.add(h['failure_domain'])
     s['hypotheses'] = evaluate_hypotheses_against_evidence(s['hypotheses'], ev, s['detection'], scores)
 
     est_conf = 28 if s['detection']['outcome'] == 'uncertain' else (15 if not ev else min(70, 35 + len(ev) * 10))
@@ -396,6 +387,11 @@ def correlate(s: State) -> State:
         metadata={'domain_scores': scores},
     )
     return s
+
+
+def scoped(s: State):
+    valid = set(s['scoped_ids'])
+    return [e for e in s['evidence'] if e['evidence_id'] in valid]
 
 
 def impact(s: State) -> State:
@@ -441,19 +437,29 @@ def impact(s: State) -> State:
                 if related not in upstream:
                     upstream.append(related)
 
-    parts = []
-    if upstream:
-        parts.append(f'{len(upstream)} upstream dependency(ies)')
-    if downstream:
-        parts.append(f'{len(downstream)} downstream consumer(s)')
-    blast = '; '.join(parts) if parts else 'isolated to primary component (no cross-service edges in evidence)'
-
+    upstream = reachable(comp, edges, reverse=True)
+    downstream = reachable(comp, edges)
+    observed = {e['resource_ref'] for e in scoped(s) if is_error_record(e)}
+    origins = [e for e in scoped(s) if e['resource_ref'] in [comp, *upstream] and is_error_record(e)]
+    domain = s['detection']['classification']
+    def rank(e):
+        score = score_domains([e], {}).get(domain, 0)
+        return (-score, e.get('event_timestamp') or '~')
+    origin = min(origins, key=rank)['resource_ref'] if origins else comp
+    s['detection']['origin_component'] = origin
+    exposed = reachable(origin, edges)
+    related = {comp, *upstream, *downstream, *exposed}
+    for node_id, node in nodes.items():
+        node['affected'] = node_id in observed
+        node['role'] = ('primary' if node_id == comp else 'upstream' if node_id in upstream else 'downstream')
+    at_risk = [x for x in exposed if x not in observed]
+    blast = (f'{len(upstream)} upstream of {comp}, {len(exposed)} downstream of {origin}. '
+             f'{len(observed & related)} show abnormal evidence. {len(at_risk)} potentially affected.')
     s['dependencies'] = {
-        'nodes': list(nodes.values()),
-        'edges': edges,
-        'upstream': upstream,
-        'downstream': downstream,
-        'blast_radius': blast,
+        'nodes': [v for k,v in nodes.items() if k in related],
+        'edges': [e for e in edges if e['source'] in related and e['target'] in related],
+        'upstream': upstream, 'downstream': downstream, 'origin': origin,
+        'exposed': exposed, 'at_risk': at_risk, 'blast_radius': blast,
     }
     _trace(
         s,
@@ -468,6 +474,14 @@ def impact(s: State) -> State:
 
 
 def _next_adaptive_tools(s: State) -> list[str]:
+    if s['loops'] > 1:
+        return []
+    if s['scenario'].get('platform'):
+        if s['detection']['outcome'] == 'false_alarm':
+            return []
+        if s['detection']['classification'] in ('sql_transformation', 'application_code', 'schema_contract'):
+            return ['inspect_configs_and_code', 'inspect_execution_history']
+        return ['inspect_execution_history', 'inspect_configs_and_code']
     artifact_types = {
         item.get('type', '')
         for item in s['scenario'].get('evidence', [])
@@ -482,6 +496,10 @@ def _next_adaptive_tools(s: State) -> list[str]:
             next_tools.append(tool_name)
     if not next_tools:
         next_tools.append('inspect_configs_and_code')
+    if s['detection']['classification'] == 'unknown' or s['detection']['outcome'] == 'uncertain':
+        next_tools.sort(key=lambda t: t != 'inspect_dependencies')
+    elif s['detection']['classification'] in ('sql_transformation', 'application_code', 'schema_contract'):
+        next_tools.sort(key=lambda t: t != 'inspect_configs_and_code')
     return next_tools
 
 
@@ -492,13 +510,11 @@ def evaluate(s: State) -> State:
         s['loops'] < MAX_INVESTIGATION_LOOPS
         and s['calls'] < MAX_TOOL_CALLS
         and time.monotonic() - s['started_monotonic'] < MAX_INVESTIGATION_SECONDS
-        and (not s['evidence'] or bool(next_tools))
+        and bool(next_tools)
     )
-    if will_loop and next_tools:
+    if will_loop:
         s['planned_tools'] = next_tools
         reason = f'Hypotheses require deeper artifact verification; queuing adaptive tools: {", ".join(next_tools)}.'
-    elif will_loop:
-        reason = 'Zero evidence retrieved so far; retrying bounded telemetry verification.'
     else:
         reason = 'Sufficient evidence evaluated or investigation budget reached; proceeding to root-cause diagnosis.'
     _trace(
@@ -513,6 +529,7 @@ def evaluate(s: State) -> State:
             'loops': s['loops'],
             'tool_calls': s['calls'],
             'next_tools': next_tools,
+            'evaluations': [{k:h[k] for k in ('hypothesis_id','statement','status','supporting_evidence_ids','contradicting_evidence_ids')} for h in s['hypotheses']],
             'elapsed_seconds': round(time.monotonic() - s['started_monotonic'], 3),
         },
     )
@@ -525,7 +542,7 @@ def router(s: State) -> str:
         s.get('loops', 0) < MAX_INVESTIGATION_LOOPS
         and s.get('calls', 0) < MAX_TOOL_CALLS
         and time.monotonic() - s.get('started_monotonic', 0) < MAX_INVESTIGATION_SECONDS
-        and (not s.get('evidence') or bool(next_tools))
+        and bool(next_tools)
     ):
         return 'collect_evidence'
     return 'diagnose_root_cause'
@@ -544,25 +561,34 @@ def diagnose(s: State) -> State:
     diag = build_diagnosis_payload(
         s['signal'],
         s['detection'],
-        s['evidence'],
+        scoped(s),
         s['hypotheses'],
         s['dependencies'],
-        s['scenario'].get('id'),
+
     )
-    provider = get_provider()
+    provider = _provider.get()
+    diag['missing_information'].extend(s.get('errors', []))
+    if any(t['event_type'] == 'budget_exhausted' for t in s['trace']) or _next_adaptive_tools(s):
+        diag['missing_information'].append('Retrieval budget prevented complete verification.')
+        diag['confidence_score'] = min(44, diag['confidence_score'])
+        diag['confidence_band'] = 'low'
+    if s['input_injection_detected']:
+        diag['missing_information'].append('Suspicious input detected. Verify original records with an authorized source.')
     s['ai_analysis'] = {}
-    if provider.name != 'mock' and s['evidence']:
+    if provider.name != 'mock' and s['evidence'] and not s['input_injection_detected']:
         try:
-            ai_notes = provider.analyze_incident(s['signal'], s['evidence'], s['detection'], s['dependencies'])
-            if ai_notes:
+            ai_notes = provider.analyze_incident(signal_summary(s['signal']), scoped(s), s['detection'], s['dependencies'])
+            if not ai_notes or not ai_notes.get('supporting_evidence_ids'):
+                _trace(s, 'provider_error', 'analyze_error_with_llm', 'No usable cited model response. Local findings retained.',
+                       metadata={'errors': provider.provider_errors})
+            else:
+                validate_evidence_references(ai_notes, s['evidence'])
                 s['ai_analysis'] = ai_notes
-                if ai_notes.get('root_cause_explanation') and s['detection'].get('outcome') == 'incident':
+                refs = ai_notes['supporting_evidence_ids']
+                if (ai_notes.get('root_cause_explanation') and s['detection']['outcome'] == 'incident'
+                        and set(refs) <= set(diag['supporting_evidence_ids'])):
                     diag['causal_chain'].append(
-                        f"AI synthesis ({provider.name}): {ai_notes['root_cause_explanation']}"
-                    )
-                    # For unseen live URLs/raw logs or uncategorized errors, elevate grounded AI explanation
-                    if s['detection'].get('classification') == 'unknown' or any(not e.get('simulated') for e in s['evidence']):
-                        diag['root_cause'] = f"{ai_notes['root_cause_explanation']} (Verified against retrieved evidence via {provider.name}.)"
+                        f"Advisory interpretation ({provider.name}) [{', '.join(refs)}] {ai_notes['root_cause_explanation']}")
                 for idx, hyp_txt in enumerate(ai_notes.get('additional_hypotheses', [])):
                     s['hypotheses'].append({
                         'hypothesis_id': f'hyp-ai-{idx + 1}',
@@ -594,11 +620,12 @@ def diagnose(s: State) -> State:
                     },
                 )
         except Exception as exc:
+            provider.provider_errors.append(f'Analysis unavailable or rejected ({type(exc).__name__})')
             _trace(
                 s,
                 'provider_error',
                 'analyze_error_with_llm',
-                f'{provider.name} post-evidence error analysis failed; deterministic diagnosis retained: {str(redact(str(exc)))[:180]}',
+                f'{provider.name} post-evidence error analysis failed; deterministic diagnosis retained: {type(exc).__name__}',
                 tool_or_source=provider.name,
                 operation='post_evidence_error_analysis',
             )
@@ -625,18 +652,12 @@ def diagnose(s: State) -> State:
 def recommend(s: State) -> State:
     assert_no_execution_allowed('review')
     diag_model = Diagnosis.model_validate(s['diagnosis'])
-    rem = build_remediation_recommendation(s['signal'], s['detection'], s['diagnosis'], s['evidence'])
+    rem = build_remediation_recommendation(s['signal'], s['detection'], s['diagnosis'], scoped(s))
     ai_notes = s.get('ai_analysis') or {}
-    if s['detection'].get('outcome') == 'incident':
-        if ai_notes.get('recommended_action'):
-            if s['detection'].get('classification') == 'unknown' or any(not e.get('simulated') for e in s['evidence']):
-                if rem.action not in rem.alternative_options:
-                    rem.alternative_options.insert(0, rem.action)
-                rem.action = ai_notes['recommended_action']
-            elif ai_notes['recommended_action'] not in rem.alternative_options:
-                rem.alternative_options.append(f"AI ({get_provider().name}) suggestion: {ai_notes['recommended_action']}")
-        if ai_notes.get('remediation_justification'):
-            rem.justification = f"{rem.justification} [AI note: {ai_notes['remediation_justification']}]"
+    if (s['detection']['outcome'] == 'incident' and ai_notes.get('recommended_action')
+            and set(ai_notes['supporting_evidence_ids']) <= set(diag_model.supporting_evidence_ids)
+            and not diag_model.contradicting_evidence_ids):
+        rem.alternative_options.append(f"Model suggestion [{', '.join(ai_notes['supporting_evidence_ids'])}] {ai_notes['recommended_action']}")
     s['remediation'] = rem.model_dump(mode='json')
     _trace(
         s,
@@ -673,7 +694,7 @@ def assess_risk_node(s: State) -> State:
 
 def plan_validation_rollback_node(s: State) -> State:
     rem = RemediationRecommendation.model_validate(s['remediation'])
-    val, rb = build_validation_and_rollback(s['detection'], rem, s['evidence'])
+    val, rb = build_validation_and_rollback(s['detection'], rem, scoped(s))
     ai_notes = s.get('ai_analysis') or {}
     for chk in ai_notes.get('validation_checks', []):
         if chk not in val.post_remediation_verification_steps:
@@ -696,6 +717,11 @@ def build_approval_package_node(s: State) -> State:
     pkg = assemble_approval_package(
         incident_id=s['incident_id'],
         detection=s['detection'],
+        initial_signal={
+            **signal_summary(s['signal']),
+            **{key: s['bundle'][key] for key in ('environment', 'business_context', 'alerts')
+               if s['bundle'].get(key)},
+        },
         diagnosis=Diagnosis.model_validate(s['diagnosis']),
         evidence=s['evidence'],
         hypotheses=s['hypotheses'],
@@ -772,24 +798,39 @@ def run_investigation(
     raw_logs: Optional[str] = None,
     investigation_notes: Optional[str] = None,
     follow_up_of: Optional[str] = None,
+    platform: bool = False,
+    simulated: bool = False,
 ) -> InvestigationResult:
     assert_no_execution_allowed('investigate')
+    t0, cpu0 = time.monotonic(), time.process_time()
     if isinstance(signal, Signal):
         signal = signal.model_dump(mode='json')
     if isinstance(bundle, IncidentBundle):
         bundle = bundle.model_dump(mode='json')
 
-    resolved_url = target_url or (bundle or {}).get('target_url') or (signal.get('context') or {}).get('target_url')
+    if bundle is not None:
+        bundle = IncidentBundle.model_validate(bundle).model_dump(mode='json')
+        validate_document('incident-bundle', bundle)
+    if platform and (bundle or scenario_id or target_url or raw_logs):
+        raise ValueError('Platform lookup accepts a signal only')
+    # Untrusted evidence cannot direct network requests.
+    resolved_url = target_url
     if resolved_url:
         validate_public_http_url(str(resolved_url))
 
-    if scenario_id:
+    if platform:
+        if not signal.get('component') or signal['component'] == 'unknown':
+            raise ValueError('Platform lookup needs a component')
+        sc = {'platform': True, 'evidence': []}
+        data_mode = 'demo'
+        bundle = {}
+    elif scenario_id:
         sc = get_agent_bundle_for_scenario(scenario_id)
         bundle = sc['bundle']
         signal = {
             **signal,
             'title': signal.get('title') or sc['title'],
-            'component': signal.get('component') or sc['component'],
+            'component': sc['component'],
             'description': signal.get('description') or sc['description'],
             'observed_at': signal.get('observed_at') or sc['observed_at'],
         }
@@ -803,6 +844,7 @@ def run_investigation(
             clean_bundle.setdefault('component', host)
         sc = {
             'id': None,
+            'simulated': simulated,
             'title': clean_bundle.get('title', 'Submitted incident bundle'),
             'component': clean_bundle.get('component') or clean_bundle.get('service') or 'unknown',
             'observed_at': clean_bundle.get('observed_at') or datetime.now(timezone.utc).isoformat(),
@@ -820,7 +862,7 @@ def run_investigation(
             'observed_at': sc['observed_at'],
             'context': {**(signal.get('context') or {}), **({'target_url': resolved_url} if resolved_url else {})},
         }
-        data_mode = 'live'
+        data_mode = 'demo' if simulated else 'submitted'
     else:
         # Support Level 1 Signal with optional inline context.logs/metrics/events, raw_logs, or target_url
         clean_sig = strip_answer_keys(signal)
@@ -864,6 +906,8 @@ def run_investigation(
                 'baseline': clean_sig.get('baseline'),
                 'timestamp': inline_bundle['observed_at'],
             })
+        inline_bundle = IncidentBundle.model_validate(inline_bundle).model_dump(mode='json')
+        validate_document('incident-bundle', inline_bundle)
         records = bundle_to_evidence_records(inline_bundle)
         sc = {'id': None, 'title': inline_bundle['title'], 'evidence': records, 'target_url': resolved_url}
         signal = {
@@ -880,12 +924,15 @@ def run_investigation(
     if investigation_notes:
         signal['investigation_notes'] = str(redact(investigation_notes))[:500]
 
-    start = datetime.now(timezone.utc)
-    provider = get_provider()
-    if hasattr(provider, 'reset_counters'):
-        provider.reset_counters()
-
-    result = GRAPH.invoke({'signal': signal, 'scenario': sc, 'bundle': bundle or {}})
+    provider = copy.deepcopy(get_provider())
+    provider.reset_counters()
+    for client in getattr(provider, 'providers', [provider]):
+        client.deadline = t0 + MAX_INVESTIGATION_SECONDS
+    token = _provider.set(provider)
+    try:
+        result = GRAPH.invoke({'signal': signal, 'scenario': sc, 'bundle': bundle or {}, 'started_monotonic': t0})
+    finally:
+        _provider.reset(token)
     result['trace'].append(
         TraceEvent(
             event_type='decision',
@@ -897,7 +944,7 @@ def run_investigation(
         ).model_dump(mode='json')
     )
 
-    return InvestigationResult(
+    final = InvestigationResult(
         incident_id=result['incident_id'],
         data_mode=data_mode,
         bundle_checksum=result.get('bundle_checksum'),
@@ -942,7 +989,30 @@ def run_investigation(
             'provider_runs': getattr(provider, 'provider_runs', []),
             'model_perspectives': (result.get('ai_analysis') or {}).get('model_perspectives', []),
             'tool_call_count': result['calls'],
-            'duration_seconds': round((datetime.now(timezone.utc) - start).total_seconds(), 3),
+            'duration_seconds': round(time.monotonic() - t0, 5),
+            'process_cpu_seconds': round(time.process_time() - cpu0, 5),
+            'process_peak_rss_mib': peak_rss(),
+            'external_api_requests': provider.api_requests + sum(t.get('tool_or_source') == 'probe_live_endpoint' and t['event_type'] == 'tool_call' for t in result['trace']),
+            'model_attempts': provider.attempts,
+            'provider_errors': provider.provider_errors,
+            'source_mode': 'platform' if platform else 'scenario' if scenario_id else 'probe' if target_url else 'submitted',
         },
         trace=[TraceEvent.model_validate(t) for t in result['trace']],
     )
+
+    package = final.approval_package
+    package.investigation_trace = result['trace']
+    package.usage = final.usage
+    package.safety = final.safety
+    package.follow_up_of = follow_up_of
+    validate_approval_package_schema(package.model_dump(mode='json'))
+    return final
+
+
+def peak_rss():
+    try:
+        import resource
+        rss = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+        return round(rss / (1024 ** 2 if sys.platform == 'darwin' else 1024), 2)
+    except ImportError:
+        return None

@@ -1,24 +1,669 @@
 {
-  "package_version": "2.0.0",
-  "generated_at": "2026-12-27T17:50:59.049928Z",
-  "incident_id": "inc-31655688",
+  "initial_signal": {
+    "title": "Orders ingest pipeline stalled at extract stage",
+    "component": "orders-ingest",
+    "observed_at": "2026-12-19T12:00:00Z",
+    "description": "Scheduled orders ingestion job failed after repeated upstream read timeouts; throughput dropped to zero.",
+    "source": "api"
+  },
+  "detection": {
+    "is_incident": true,
+    "evidence_ids": [
+      "ev-48f494c541",
+      "ev-53379fdfb3",
+      "ev-9afe060111",
+      "ev-2bdd4a387b",
+      "ev-ca7dd86c38"
+    ],
+    "outcome": "incident",
+    "classification": "data_pipeline",
+    "severity": "high",
+    "first_affected_component": "orders-ingest",
+    "symptom": "Scheduled orders ingestion job failed after repeated upstream read timeouts; throughput dropped to zero.",
+    "business_impact": "Delayed hourly order synchronization to downstream warehouse.",
+    "sla_impact": "30m freshness SLA",
+    "rationale": "High severity based on staging, production outage cues=False, high-impact cues=True, SLA context=30m freshness SLA. Corroborated 5 abnormal telemetry signal(s) across retrieved sources.",
+    "origin_component": "orders-ingest"
+  },
+  "causal_chain": [
+    "Signal at orders-ingest: Scheduled orders ingestion job failed after repeated upstream read timeouts; throughput dropped to zero.",
+    "[ev-2bdd4a387b] 2026-12-19T11:44:00Z · orders-ingest · Latest run status: FAILED; task stopped at extract stage; retry count (3/3) exceeded.",
+    "[ev-9afe060111] 2026-12-19T11:46:00Z · orders-source-db · Upstream extract read latency spiked from 380ms to 16200ms, exceeding 15s worker socket timeout.",
+    "[ev-48f494c541] 2026-12-19T11:48:00Z · orders-ingest · Worker exited after upstream read timeout (15000ms exceeded); run_id=run-demo-42, stage=extract.",
+    "[ev-53379fdfb3] 2026-12-19T11:52:00Z · orders-ingest · Successful row throughput fell to 0 while queue depth rose to 4820 above 20 baseline.",
+    "[ev-ca7dd86c38] 2026-12-19T11:56:00Z · orders-ingest · Previous run succeeded at 11:00Z; failure began after upstream source DB latency increased at 11:43Z.",
+    "[ev-097e61e77e] orders-source-db → orders-ingest (upstream data source, also abnormal).",
+    "[ev-76bd01e544] orders-ingest → orders-warehouse (downstream sink, exposure only)."
+  ],
+  "supporting_evidence_ids": [
+    "ev-48f494c541",
+    "ev-53379fdfb3",
+    "ev-9afe060111",
+    "ev-2bdd4a387b",
+    "ev-ca7dd86c38"
+  ],
+  "contradicting_evidence_ids": [],
+  "investigation_trace": [
+    {
+      "timestamp": "2026-12-28T17:41:23.604302Z",
+      "event_type": "decision",
+      "step": "ingest_signal",
+      "summary": "Signal and telemetry bundle validated, redacted, and checksummed (72fd508bf16c); source content treated as untrusted data. Detected 1 duplicate alert(s).",
+      "evidence_ids": [],
+      "tool_or_source": "input_validator",
+      "operation": "validate_and_redact",
+      "confidence_before": null,
+      "confidence_after": null,
+      "hypotheses_updated": [],
+      "missing_evidence": [],
+      "metadata": {
+        "bundle_checksum": "72fd508bf16c90e3e8a22b915272b5d909434ca04be31a3d8b1367ad531abfe9",
+        "deduplication": {
+          "total_alerts": 2,
+          "unique_alerts": 1,
+          "duplicate_count": 1,
+          "duplicate_fingerprints": [
+            "orders-ingest:throughput_zero"
+          ],
+          "correlated_groups": [
+            [
+              "orders-ingest"
+            ]
+          ],
+          "independent_components": [],
+          "correlation_classification": "duplicate_alert_storm",
+          "correlation_summary": "1 duplicate alert(s) collapsed into 1 unique alert on orders-ingest."
+        }
+      }
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.604633Z",
+      "event_type": "decision",
+      "step": "detect_anomaly",
+      "summary": "Initial signal intake recorded (1 unique alert(s)); awaiting read-only evidence collection.",
+      "evidence_ids": [],
+      "tool_or_source": "anomaly_detector",
+      "operation": "initial_triage",
+      "confidence_before": null,
+      "confidence_after": null,
+      "hypotheses_updated": [],
+      "missing_evidence": [],
+      "metadata": {
+        "deduplication": {
+          "total_alerts": 2,
+          "unique_alerts": 1,
+          "duplicate_count": 1,
+          "duplicate_fingerprints": [
+            "orders-ingest:throughput_zero"
+          ],
+          "correlated_groups": [
+            [
+              "orders-ingest"
+            ]
+          ],
+          "independent_components": [],
+          "correlation_classification": "duplicate_alert_storm",
+          "correlation_summary": "1 duplicate alert(s) collapsed into 1 unique alert on orders-ingest."
+        }
+      }
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.604799Z",
+      "event_type": "hypothesis",
+      "step": "generate_hypotheses",
+      "summary": "3 candidate root-cause hypotheses opened from observed symptoms.",
+      "evidence_ids": [],
+      "tool_or_source": "mock",
+      "operation": "open_hypotheses",
+      "confidence_before": null,
+      "confidence_after": null,
+      "hypotheses_updated": [
+        "hyp-1",
+        "hyp-2",
+        "hyp-3"
+      ],
+      "missing_evidence": [],
+      "metadata": {}
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.604936Z",
+      "event_type": "decision",
+      "step": "plan_investigation",
+      "summary": "Planned bounded read-only Pass 1 tools (inspect_logs, query_alerts_and_metrics, inspect_execution_history) for open hypotheses hyp-1, hyp-2, hyp-3.",
+      "evidence_ids": [],
+      "tool_or_source": "investigation_planner",
+      "operation": "select_readonly_tools",
+      "confidence_before": null,
+      "confidence_after": null,
+      "hypotheses_updated": [],
+      "missing_evidence": [],
+      "metadata": {
+        "planned_tools": [
+          "inspect_logs",
+          "query_alerts_and_metrics",
+          "inspect_execution_history"
+        ],
+        "open_hypotheses": [
+          "hyp-1",
+          "hyp-2",
+          "hyp-3"
+        ],
+        "budget": {
+          "max_calls": 10,
+          "max_loops": 2,
+          "max_seconds": 60
+        }
+      }
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.605177Z",
+      "event_type": "tool_call",
+      "step": "collect_evidence",
+      "summary": "inspect_logs returned 1 records from bundle.",
+      "evidence_ids": [
+        "ev-48f494c541"
+      ],
+      "tool_or_source": "inspect_logs",
+      "operation": "read_telemetry_logs",
+      "confidence_before": null,
+      "confidence_after": null,
+      "hypotheses_updated": [],
+      "missing_evidence": [],
+      "metadata": {
+        "adapter": "bundle",
+        "tool": "inspect_logs",
+        "stage": "telemetry",
+        "operation": "read",
+        "scope": []
+      }
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.605441Z",
+      "event_type": "tool_call",
+      "step": "collect_evidence",
+      "summary": "query_alerts_and_metrics returned 3 records from bundle.",
+      "evidence_ids": [
+        "ev-53379fdfb3",
+        "ev-9afe060111",
+        "ev-2bdd4a387b"
+      ],
+      "tool_or_source": "query_alerts_and_metrics",
+      "operation": "read_metrics_and_runs",
+      "confidence_before": null,
+      "confidence_after": null,
+      "hypotheses_updated": [],
+      "missing_evidence": [],
+      "metadata": {
+        "adapter": "bundle",
+        "tool": "query_alerts_and_metrics",
+        "stage": "telemetry",
+        "operation": "read",
+        "scope": []
+      }
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.605521Z",
+      "event_type": "tool_call",
+      "step": "collect_evidence",
+      "summary": "inspect_execution_history returned 1 records from bundle.",
+      "evidence_ids": [
+        "ev-ca7dd86c38"
+      ],
+      "tool_or_source": "inspect_execution_history",
+      "operation": "read_execution_and_change_history",
+      "confidence_before": null,
+      "confidence_after": null,
+      "hypotheses_updated": [],
+      "missing_evidence": [],
+      "metadata": {
+        "adapter": "bundle",
+        "tool": "inspect_execution_history",
+        "stage": "telemetry",
+        "operation": "read",
+        "scope": []
+      }
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.605871Z",
+      "event_type": "correlation",
+      "step": "correlate_evidence",
+      "summary": "Correlated 5 record(s); triage=incident, domain=data_pipeline, severity=high.",
+      "evidence_ids": [
+        "ev-48f494c541",
+        "ev-53379fdfb3",
+        "ev-9afe060111",
+        "ev-2bdd4a387b",
+        "ev-ca7dd86c38"
+      ],
+      "tool_or_source": "correlation_engine",
+      "operation": "correlate_and_score",
+      "confidence_before": 0,
+      "confidence_after": 70,
+      "hypotheses_updated": [
+        "hyp-1:supported",
+        "hyp-2:rejected",
+        "hyp-3:rejected"
+      ],
+      "missing_evidence": [],
+      "metadata": {
+        "domain_scores": {
+          "data_pipeline": 26.0,
+          "schema_contract": 0.0,
+          "sql_transformation": 0.0,
+          "gcp_service": 0,
+          "service_degradation": 0.0,
+          "auth_connectivity": 0.0,
+          "infrastructure_config": 0.0,
+          "api_dependency": 0.0,
+          "data_quality": 0.0,
+          "application_code": 0.0
+        }
+      }
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.606108Z",
+      "event_type": "dependency",
+      "step": "trace_dependencies",
+      "summary": "Dependency blast radius: 0 upstream of orders-ingest, 0 downstream of orders-ingest. 1 show abnormal evidence. 0 potentially affected..",
+      "evidence_ids": [],
+      "tool_or_source": "dependency_mapper",
+      "operation": "map_blast_radius",
+      "confidence_before": null,
+      "confidence_after": null,
+      "hypotheses_updated": [],
+      "missing_evidence": [],
+      "metadata": {}
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.606244Z",
+      "event_type": "decision",
+      "step": "evaluate_hypotheses",
+      "summary": "Loop 1 evaluated 3 hypotheses. Hypotheses require deeper artifact verification; queuing adaptive tools: inspect_dependencies, inspect_configs_and_code.",
+      "evidence_ids": [],
+      "tool_or_source": "hypothesis_evaluator",
+      "operation": "evaluate_and_route",
+      "confidence_before": null,
+      "confidence_after": null,
+      "hypotheses_updated": [
+        "hyp-1:supported",
+        "hyp-2:rejected",
+        "hyp-3:rejected"
+      ],
+      "missing_evidence": [],
+      "metadata": {
+        "loops": 1,
+        "tool_calls": 3,
+        "next_tools": [
+          "inspect_dependencies",
+          "inspect_configs_and_code"
+        ],
+        "evaluations": [
+          {
+            "hypothesis_id": "hyp-1",
+            "statement": "Data pipeline failure affecting orders-ingest",
+            "status": "supported",
+            "supporting_evidence_ids": [
+              "ev-48f494c541",
+              "ev-53379fdfb3",
+              "ev-2bdd4a387b",
+              "ev-ca7dd86c38"
+            ],
+            "contradicting_evidence_ids": []
+          },
+          {
+            "hypothesis_id": "hyp-2",
+            "statement": "Transient telemetry spike or false alarm without sustained service degradation",
+            "status": "rejected",
+            "supporting_evidence_ids": [],
+            "contradicting_evidence_ids": [
+              "ev-48f494c541",
+              "ev-53379fdfb3",
+              "ev-9afe060111",
+              "ev-2bdd4a387b",
+              "ev-ca7dd86c38"
+            ]
+          },
+          {
+            "hypothesis_id": "hyp-3",
+            "statement": "Recent runtime configuration or infrastructure resource modification",
+            "status": "rejected",
+            "supporting_evidence_ids": [],
+            "contradicting_evidence_ids": [
+              "ev-48f494c541",
+              "ev-53379fdfb3"
+            ]
+          }
+        ],
+        "elapsed_seconds": 0.005
+      }
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.606614Z",
+      "event_type": "tool_call",
+      "step": "collect_evidence",
+      "summary": "inspect_dependencies returned 2 records from bundle.",
+      "evidence_ids": [
+        "ev-097e61e77e",
+        "ev-76bd01e544"
+      ],
+      "tool_or_source": "inspect_dependencies",
+      "operation": "read_dependency_topology",
+      "confidence_before": null,
+      "confidence_after": null,
+      "hypotheses_updated": [],
+      "missing_evidence": [],
+      "metadata": {
+        "adapter": "bundle",
+        "tool": "inspect_dependencies",
+        "stage": "artifacts",
+        "operation": "read",
+        "scope": []
+      }
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.606804Z",
+      "event_type": "tool_call",
+      "step": "collect_evidence",
+      "summary": "inspect_configs_and_code returned 1 records from bundle.",
+      "evidence_ids": [
+        "ev-9362f82da3"
+      ],
+      "tool_or_source": "inspect_configs_and_code",
+      "operation": "read_config_and_code_artifacts",
+      "confidence_before": null,
+      "confidence_after": null,
+      "hypotheses_updated": [],
+      "missing_evidence": [],
+      "metadata": {
+        "adapter": "bundle",
+        "tool": "inspect_configs_and_code",
+        "stage": "artifacts",
+        "operation": "read",
+        "scope": []
+      }
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.607075Z",
+      "event_type": "correlation",
+      "step": "correlate_evidence",
+      "summary": "Correlated 8 record(s); triage=incident, domain=data_pipeline, severity=high.",
+      "evidence_ids": [
+        "ev-48f494c541",
+        "ev-53379fdfb3",
+        "ev-9afe060111",
+        "ev-2bdd4a387b",
+        "ev-ca7dd86c38",
+        "ev-097e61e77e",
+        "ev-76bd01e544",
+        "ev-9362f82da3"
+      ],
+      "tool_or_source": "correlation_engine",
+      "operation": "correlate_and_score",
+      "confidence_before": 70,
+      "confidence_after": 70,
+      "hypotheses_updated": [
+        "hyp-1:supported",
+        "hyp-2:rejected",
+        "hyp-3:rejected"
+      ],
+      "missing_evidence": [],
+      "metadata": {
+        "domain_scores": {
+          "data_pipeline": 27.5,
+          "schema_contract": 0.0,
+          "sql_transformation": 0.0,
+          "gcp_service": 0,
+          "service_degradation": 0.0,
+          "auth_connectivity": 0.0,
+          "infrastructure_config": 0.0,
+          "api_dependency": 0.0,
+          "data_quality": 0.0,
+          "application_code": 0.0
+        }
+      }
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.607303Z",
+      "event_type": "dependency",
+      "step": "trace_dependencies",
+      "summary": "Dependency blast radius: 1 upstream of orders-ingest, 1 downstream of orders-ingest. 2 show abnormal evidence. 1 potentially affected..",
+      "evidence_ids": [
+        "ev-097e61e77e",
+        "ev-76bd01e544"
+      ],
+      "tool_or_source": "dependency_mapper",
+      "operation": "map_blast_radius",
+      "confidence_before": null,
+      "confidence_after": null,
+      "hypotheses_updated": [],
+      "missing_evidence": [],
+      "metadata": {}
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.607423Z",
+      "event_type": "decision",
+      "step": "evaluate_hypotheses",
+      "summary": "Loop 2 evaluated 3 hypotheses. Sufficient evidence evaluated or investigation budget reached; proceeding to root-cause diagnosis.",
+      "evidence_ids": [],
+      "tool_or_source": "hypothesis_evaluator",
+      "operation": "evaluate_and_route",
+      "confidence_before": null,
+      "confidence_after": null,
+      "hypotheses_updated": [
+        "hyp-1:supported",
+        "hyp-2:rejected",
+        "hyp-3:rejected"
+      ],
+      "missing_evidence": [],
+      "metadata": {
+        "loops": 2,
+        "tool_calls": 5,
+        "next_tools": [],
+        "evaluations": [
+          {
+            "hypothesis_id": "hyp-1",
+            "statement": "Data pipeline failure affecting orders-ingest",
+            "status": "supported",
+            "supporting_evidence_ids": [
+              "ev-48f494c541",
+              "ev-53379fdfb3",
+              "ev-2bdd4a387b",
+              "ev-ca7dd86c38",
+              "ev-097e61e77e",
+              "ev-76bd01e544"
+            ],
+            "contradicting_evidence_ids": []
+          },
+          {
+            "hypothesis_id": "hyp-2",
+            "statement": "Transient telemetry spike or false alarm without sustained service degradation",
+            "status": "rejected",
+            "supporting_evidence_ids": [],
+            "contradicting_evidence_ids": [
+              "ev-48f494c541",
+              "ev-53379fdfb3",
+              "ev-9afe060111",
+              "ev-2bdd4a387b",
+              "ev-ca7dd86c38"
+            ]
+          },
+          {
+            "hypothesis_id": "hyp-3",
+            "statement": "Recent runtime configuration or infrastructure resource modification",
+            "status": "rejected",
+            "supporting_evidence_ids": [],
+            "contradicting_evidence_ids": [
+              "ev-48f494c541",
+              "ev-53379fdfb3"
+            ]
+          }
+        ],
+        "elapsed_seconds": 0.006
+      }
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.607730Z",
+      "event_type": "diagnosis",
+      "step": "diagnose_root_cause",
+      "summary": "Data pipeline failure on orders-ingest. Worker exited after upstream read timeout (15000ms exceeded); run_id=run-demo-42, stage=extract. [ev-48f494c541]",
+      "evidence_ids": [
+        "ev-48f494c541",
+        "ev-53379fdfb3",
+        "ev-9afe060111",
+        "ev-2bdd4a387b",
+        "ev-ca7dd86c38"
+      ],
+      "tool_or_source": "diagnostic_synthesizer",
+      "operation": "diagnose_and_calibrate",
+      "confidence_before": 70,
+      "confidence_after": 70,
+      "hypotheses_updated": [],
+      "missing_evidence": [
+        "Live telemetry (website URL probe or live service logs) was not supplied; only synthetic bundle records were used."
+      ],
+      "metadata": {
+        "confidence_score": 70,
+        "confidence_band": "medium"
+      }
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.608261Z",
+      "event_type": "recommendation",
+      "step": "recommend_remediation",
+      "summary": "Generated unexecuted remediation recommendation: Increase upstream extract read timeout and enable bounded exponential backoff in pipelines/orders_ingest/config.yaml, after verifying upstream DB query health.",
+      "evidence_ids": [
+        "ev-48f494c541",
+        "ev-53379fdfb3",
+        "ev-9afe060111",
+        "ev-2bdd4a387b",
+        "ev-ca7dd86c38"
+      ],
+      "tool_or_source": "remediation_planner",
+      "operation": "draft_proposal_readonly",
+      "confidence_before": null,
+      "confidence_after": null,
+      "hypotheses_updated": [],
+      "missing_evidence": [],
+      "metadata": {
+        "recommendation_id": "rem-c8c5297b",
+        "execution_allowed": false
+      }
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.608469Z",
+      "event_type": "risk_assessment",
+      "step": "assess_risk",
+      "summary": "Risk assessed as High; probability: Low to medium (qualitative estimate).",
+      "evidence_ids": [],
+      "tool_or_source": "risk_assessor",
+      "operation": "compute_risk_and_impact",
+      "confidence_before": null,
+      "confidence_after": null,
+      "hypotheses_updated": [],
+      "missing_evidence": [
+        "Live telemetry (website URL probe or live service logs) was not supplied; only synthetic bundle records were used."
+      ],
+      "metadata": {
+        "risk_level": "High"
+      }
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.608705Z",
+      "event_type": "planning",
+      "step": "plan_validation_rollback",
+      "summary": "Generated 4 proposed validation check(s) and 3 rollback step(s); none executed.",
+      "evidence_ids": [],
+      "tool_or_source": "validation_rollback_planner",
+      "operation": "draft_verification_and_rollback",
+      "confidence_before": null,
+      "confidence_after": null,
+      "hypotheses_updated": [],
+      "missing_evidence": [],
+      "metadata": {}
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.626245Z",
+      "event_type": "approval_gate",
+      "step": "generate_approval_package",
+      "summary": "Validated Level 2 JSON & human-readable approval package ready at Human Approval Gate. Execution status: NOT_EXECUTED.",
+      "evidence_ids": [],
+      "tool_or_source": "approval_package_builder",
+      "operation": "assemble_and_validate_package",
+      "confidence_before": null,
+      "confidence_after": null,
+      "hypotheses_updated": [],
+      "missing_evidence": [],
+      "metadata": {
+        "execution_status": "NOT_EXECUTED",
+        "approval_status": "PENDING"
+      }
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.626574Z",
+      "event_type": "decision",
+      "step": "provider_selection",
+      "summary": "Configured provider: mock; deterministic local inference remains available.",
+      "evidence_ids": [],
+      "tool_or_source": "mock",
+      "operation": "record_provider_usage",
+      "confidence_before": null,
+      "confidence_after": null,
+      "hypotheses_updated": [],
+      "missing_evidence": [],
+      "metadata": {
+        "provider": "mock",
+        "model": "deterministic-local-v2"
+      }
+    }
+  ],
+  "usage": {
+    "provider": "mock",
+    "model": "deterministic-local-v2",
+    "temperature": 0.0,
+    "seed": null,
+    "prompt_versions": {},
+    "model_invocations": 0,
+    "prompt_tokens": 0,
+    "completion_tokens": 0,
+    "token_count_method": "none",
+    "provider_runs": [],
+    "model_perspectives": [],
+    "tool_call_count": 5,
+    "duration_seconds": 0.02507,
+    "process_cpu_seconds": 0.02458,
+    "process_peak_rss_mib": 84.3,
+    "external_api_requests": 0,
+    "model_attempts": [],
+    "provider_errors": [],
+    "source_mode": "scenario"
+  },
+  "safety": {
+    "read_only": true,
+    "secret_redaction_applied": true,
+    "prompt_injection_detected": false,
+    "changes_applied": false,
+    "execution_status": "NOT_EXECUTED"
+  },
+  "follow_up_of": null,
+  "package_version": "2.1.0",
+  "generated_at": "2026-12-28T17:41:23.608937Z",
+  "incident_id": "inc-ec788d6e5b01",
   "incident_summary": "Scheduled orders ingestion job failed after repeated upstream read timeouts; throughput dropped to zero. (component: orders-ingest, outcome: incident)",
   "failure_class": "data_pipeline",
   "severity": "high",
   "outcome": "incident",
-  "root_cause": "Data pipeline failure on orders-ingest: Latest run status: FAILED; task stopped at extract stage; retry count (3/3) exceeded.",
+  "root_cause": "Data pipeline failure on orders-ingest. Worker exited after upstream read timeout (15000ms exceeded); run_id=run-demo-42, stage=extract. [ev-48f494c541]",
   "confidence": 70,
   "confidence_band": "medium",
   "confidence_justification": [
-    "8 supporting record(s); mean evidence-strength rating 0.78.",
+    "5 supporting record(s); mean evidence-strength rating 0.76.",
     "1 independent source cluster(s) corroborate the claim.",
     "Evidence consistency is 100%; 0 contradictory record(s).",
     "Synthetic bundle evidence caps confidence at 70; live telemetry corroboration is absent."
   ],
   "affected_components": [
     "orders-ingest",
-    "orders-source-db",
-    "orders-warehouse"
+    "orders-source-db"
   ],
   "incident_timeline": [
     {
@@ -27,7 +672,7 @@
       "type": "configuration_snapshot",
       "resource": "orders-ingest",
       "summary": "Extractor configuration shows read_timeout_seconds=15, batch_size=50000, max_retries=3 without exponential backoff.",
-      "evidence_id": "ev-ae9bd1c1bd"
+      "evidence_id": "ev-9362f82da3"
     },
     {
       "timestamp": "2026-12-19T11:44:00Z",
@@ -35,7 +680,7 @@
       "type": "pipeline_run",
       "resource": "orders-ingest",
       "summary": "Latest run status: FAILED; task stopped at extract stage; retry count (3/3) exceeded.",
-      "evidence_id": "ev-5219c24219"
+      "evidence_id": "ev-2bdd4a387b"
     },
     {
       "timestamp": "2026-12-19T11:45:00Z",
@@ -43,7 +688,7 @@
       "type": "service_map",
       "resource": "orders-source-db",
       "summary": "orders-ingest extracts batches from orders-source-db",
-      "evidence_id": "ev-f334a05296"
+      "evidence_id": "ev-097e61e77e"
     },
     {
       "timestamp": "2026-12-19T11:45:00Z",
@@ -51,7 +696,7 @@
       "type": "service_map",
       "resource": "orders-ingest",
       "summary": "orders-ingest publishes curated tables to orders-warehouse",
-      "evidence_id": "ev-d7ac890fef"
+      "evidence_id": "ev-76bd01e544"
     },
     {
       "timestamp": "2026-12-19T11:46:00Z",
@@ -59,7 +704,7 @@
       "type": "metric",
       "resource": "orders-source-db",
       "summary": "Upstream extract read latency spiked from 380ms to 16200ms, exceeding 15s worker socket timeout.",
-      "evidence_id": "ev-6faeaf192b"
+      "evidence_id": "ev-9afe060111"
     },
     {
       "timestamp": "2026-12-19T11:48:00Z",
@@ -67,7 +712,7 @@
       "type": "application_log",
       "resource": "orders-ingest",
       "summary": "Worker exited after upstream read timeout (15000ms exceeded); run_id=run-demo-42, stage=extract.",
-      "evidence_id": "ev-3795ec6138"
+      "evidence_id": "ev-48f494c541"
     },
     {
       "timestamp": "2026-12-19T11:52:00Z",
@@ -75,7 +720,7 @@
       "type": "metric",
       "resource": "orders-ingest",
       "summary": "Successful row throughput fell to 0 while queue depth rose to 4820 above 20 baseline.",
-      "evidence_id": "ev-dba1919f85"
+      "evidence_id": "ev-53379fdfb3"
     },
     {
       "timestamp": "2026-12-19T11:56:00Z",
@@ -83,7 +728,7 @@
       "type": "execution_history",
       "resource": "orders-ingest",
       "summary": "Previous run succeeded at 11:00Z; failure began after upstream source DB latency increased at 11:43Z.",
-      "evidence_id": "ev-343a533732"
+      "evidence_id": "ev-ca7dd86c38"
     }
   ],
   "dependency_and_blast_radius": {
@@ -97,16 +742,16 @@
       {
         "id": "orders-source-db",
         "label": "orders-source-db",
-        "affected": false,
+        "affected": true,
         "role": "upstream",
-        "relationship_evidence_id": "ev-f334a05296"
+        "relationship_evidence_id": "ev-097e61e77e"
       },
       {
         "id": "orders-warehouse",
         "label": "orders-warehouse",
         "affected": false,
         "role": "downstream",
-        "relationship_evidence_id": "ev-d7ac890fef"
+        "relationship_evidence_id": "ev-76bd01e544"
       }
     ],
     "edges": [
@@ -114,13 +759,13 @@
         "source": "orders-source-db",
         "target": "orders-ingest",
         "label": "upstream data source",
-        "evidence_id": "ev-f334a05296"
+        "evidence_id": "ev-097e61e77e"
       },
       {
         "source": "orders-ingest",
         "target": "orders-warehouse",
         "label": "downstream sink",
-        "evidence_id": "ev-d7ac890fef"
+        "evidence_id": "ev-76bd01e544"
       }
     ],
     "upstream": [
@@ -129,18 +774,25 @@
     "downstream": [
       "orders-warehouse"
     ],
-    "blast_radius": "1 upstream dependency(ies); 1 downstream consumer(s)"
+    "origin": "orders-ingest",
+    "exposed": [
+      "orders-warehouse"
+    ],
+    "at_risk": [
+      "orders-warehouse"
+    ],
+    "blast_radius": "1 upstream of orders-ingest, 1 downstream of orders-ingest. 2 show abnormal evidence. 1 potentially affected."
   },
   "evidence": [
     {
-      "evidence_id": "ev-3795ec6138",
+      "evidence_id": "ev-48f494c541",
       "source_name": "logs",
       "source_type": "application_log",
       "resource_ref": "orders-ingest",
       "event_timestamp": "2026-12-19T11:48:00Z",
-      "retrieved_at": "2026-12-27T17:50:59.047175Z",
+      "retrieved_at": "2026-12-28T17:41:23.605163Z",
       "excerpt": "Worker exited after upstream read timeout (15000ms exceeded); run_id=run-demo-42, stage=extract.",
-      "content_hash": "55951b2313c57c04e3c159a247c623a32f391d3ba2b7077ad3be42b52bd1c4d7",
+      "content_hash": "80e6243eac73aa5bc17d2ae4416617f007266ecf6c15000ff0a6883adfc7d161",
       "source_reference": null,
       "redaction_status": "checked",
       "simulated": true,
@@ -148,12 +800,12 @@
       "stage": "telemetry"
     },
     {
-      "evidence_id": "ev-dba1919f85",
+      "evidence_id": "ev-53379fdfb3",
       "source_name": "metrics",
       "source_type": "metric",
       "resource_ref": "orders-ingest",
       "event_timestamp": "2026-12-19T11:52:00Z",
-      "retrieved_at": "2026-12-27T17:50:59.047231Z",
+      "retrieved_at": "2026-12-28T17:41:23.605280Z",
       "excerpt": {
         "summary": "Successful row throughput fell to 0 while queue depth rose to 4820 above 20 baseline.",
         "name": "rows_ingested_per_min",
@@ -161,7 +813,7 @@
         "baseline": 1240,
         "unit": "rows/min"
       },
-      "content_hash": "51f8761d3e49a7c4b7f7b889fbed4061676bb01e6cbc47b5516091efd4154d4b",
+      "content_hash": "20ee9b1f98c18139db66844bef4b53933126987812e4d7959c6315c78097d8c7",
       "source_reference": null,
       "redaction_status": "checked",
       "simulated": true,
@@ -169,12 +821,12 @@
       "stage": "telemetry"
     },
     {
-      "evidence_id": "ev-6faeaf192b",
+      "evidence_id": "ev-9afe060111",
       "source_name": "metrics",
       "source_type": "metric",
       "resource_ref": "orders-source-db",
       "event_timestamp": "2026-12-19T11:46:00Z",
-      "retrieved_at": "2026-12-27T17:50:59.047311Z",
+      "retrieved_at": "2026-12-28T17:41:23.605369Z",
       "excerpt": {
         "summary": "Upstream extract read latency spiked from 380ms to 16200ms, exceeding 15s worker socket timeout.",
         "name": "upstream_query_latency_ms",
@@ -182,7 +834,7 @@
         "baseline": 380,
         "unit": "ms"
       },
-      "content_hash": "a021c742c017708ddc8036c6ac38eb81b0c1e457eb959c099dc4cb98589b3afb",
+      "content_hash": "11893c9096314383c0d9a28377e1d37caa177469b23c04b16aa76e442dafa9bf",
       "source_reference": null,
       "redaction_status": "checked",
       "simulated": true,
@@ -190,14 +842,14 @@
       "stage": "telemetry"
     },
     {
-      "evidence_id": "ev-5219c24219",
+      "evidence_id": "ev-2bdd4a387b",
       "source_name": "execution",
       "source_type": "pipeline_run",
       "resource_ref": "orders-ingest",
       "event_timestamp": "2026-12-19T11:44:00Z",
-      "retrieved_at": "2026-12-27T17:50:59.047342Z",
+      "retrieved_at": "2026-12-28T17:41:23.605428Z",
       "excerpt": "Latest run status: FAILED; task stopped at extract stage; retry count (3/3) exceeded.",
-      "content_hash": "18475949d5c028d59aa43644729bde0719b85526c692e1e70cb4187e7a4a2a93",
+      "content_hash": "d22e324c99be91f93f205d2eebc6321b5d4cd36faab51881d05237157b1d02b3",
       "source_reference": null,
       "redaction_status": "checked",
       "simulated": true,
@@ -205,14 +857,14 @@
       "stage": "telemetry"
     },
     {
-      "evidence_id": "ev-343a533732",
+      "evidence_id": "ev-ca7dd86c38",
       "source_name": "history",
       "source_type": "execution_history",
       "resource_ref": "orders-ingest",
       "event_timestamp": "2026-12-19T11:56:00Z",
-      "retrieved_at": "2026-12-27T17:50:59.047375Z",
+      "retrieved_at": "2026-12-28T17:41:23.605514Z",
       "excerpt": "Previous run succeeded at 11:00Z; failure began after upstream source DB latency increased at 11:43Z.",
-      "content_hash": "338eed724d04e66fb2dc42e004e5ca2ebb7d517f341ca8e8f440f8e8d319f0fb",
+      "content_hash": "9eb9a3b2c9c00290812b097d51da449bf24cbdee215c91e56f76f7148df20188",
       "source_reference": null,
       "redaction_status": "checked",
       "simulated": true,
@@ -220,19 +872,19 @@
       "stage": "telemetry"
     },
     {
-      "evidence_id": "ev-f334a05296",
+      "evidence_id": "ev-097e61e77e",
       "source_name": "dependency",
       "source_type": "service_map",
       "resource_ref": "orders-source-db",
       "event_timestamp": "2026-12-19T11:45:00Z",
-      "retrieved_at": "2026-12-27T17:50:59.048148Z",
+      "retrieved_at": "2026-12-28T17:41:23.606522Z",
       "excerpt": {
         "summary": "orders-ingest extracts batches from orders-source-db",
         "source": "orders-source-db",
         "target": "orders-ingest",
         "relationship": "upstream data source"
       },
-      "content_hash": "e6cb9dd75a2a7830719fde33338532abff1a19dfec39ff8e7ea564e97acfcf12",
+      "content_hash": "64f3a4c120e723a5ce633ce6b8481f5fc9c712fa75498aabeef410f242bd7926",
       "source_reference": null,
       "redaction_status": "checked",
       "simulated": true,
@@ -240,19 +892,19 @@
       "stage": "artifacts"
     },
     {
-      "evidence_id": "ev-d7ac890fef",
+      "evidence_id": "ev-76bd01e544",
       "source_name": "dependency",
       "source_type": "service_map",
       "resource_ref": "orders-ingest",
       "event_timestamp": "2026-12-19T11:45:00Z",
-      "retrieved_at": "2026-12-27T17:50:59.048192Z",
+      "retrieved_at": "2026-12-28T17:41:23.606604Z",
       "excerpt": {
         "summary": "orders-ingest publishes curated tables to orders-warehouse",
         "source": "orders-ingest",
         "target": "orders-warehouse",
         "relationship": "downstream sink"
       },
-      "content_hash": "d3abc2182c863774f39b8c6f2eeab0d3f54dd9f9735040752f0ed1cfc363f703",
+      "content_hash": "66fcea4f22c38307b5041124609494931c8cad40d20a2d6d441016c9cff2dbf0",
       "source_reference": null,
       "redaction_status": "checked",
       "simulated": true,
@@ -260,12 +912,12 @@
       "stage": "artifacts"
     },
     {
-      "evidence_id": "ev-ae9bd1c1bd",
+      "evidence_id": "ev-9362f82da3",
       "source_name": "repository_artifact",
       "source_type": "configuration_snapshot",
       "resource_ref": "orders-ingest",
       "event_timestamp": "2026-12-19T11:40:00Z",
-      "retrieved_at": "2026-12-27T17:50:59.048285Z",
+      "retrieved_at": "2026-12-28T17:41:23.606796Z",
       "excerpt": {
         "summary": "Extractor configuration shows read_timeout_seconds=15, batch_size=50000, max_retries=3 without exponential backoff.",
         "path": "pipelines/orders_ingest/config.yaml",
@@ -274,7 +926,7 @@
         "previous_snippet": null,
         "commit_sha": null
       },
-      "content_hash": "a06e6551e0edc4c60f6a9b5058f73f2c7fa2017d86accdc332c275c4edb696c2",
+      "content_hash": "231bb2f77f3a9e39993c054e603f9bb1edcd6538ec420e11c52178bbd5bd8eaa",
       "source_reference": "pipelines/orders_ingest/config.yaml",
       "redaction_status": "checked",
       "simulated": true,
@@ -289,15 +941,15 @@
       "failure_domain": "data_pipeline",
       "status": "supported",
       "supporting_evidence_ids": [
-        "ev-3795ec6138",
-        "ev-dba1919f85",
-        "ev-5219c24219",
-        "ev-343a533732",
-        "ev-f334a05296",
-        "ev-d7ac890fef"
+        "ev-48f494c541",
+        "ev-53379fdfb3",
+        "ev-2bdd4a387b",
+        "ev-ca7dd86c38",
+        "ev-097e61e77e",
+        "ev-76bd01e544"
       ],
       "contradicting_evidence_ids": [],
-      "rationale": "Supported by 6 domain-aligned record(s) (domain score 34.8).",
+      "rationale": "Supported by 6 domain-aligned record(s) (domain score 27.5).",
       "confidence_impact": "Primary supported root-cause hypothesis"
     },
     {
@@ -307,14 +959,13 @@
       "status": "rejected",
       "supporting_evidence_ids": [],
       "contradicting_evidence_ids": [
-        "ev-3795ec6138",
-        "ev-dba1919f85",
-        "ev-6faeaf192b",
-        "ev-5219c24219",
-        "ev-343a533732",
-        "ev-ae9bd1c1bd"
+        "ev-48f494c541",
+        "ev-53379fdfb3",
+        "ev-9afe060111",
+        "ev-2bdd4a387b",
+        "ev-ca7dd86c38"
       ],
-      "rationale": "Rejected: 6 corroborated error/anomaly record(s) contradict a transient false alarm.",
+      "rationale": "Rejected: 5 corroborated error/anomaly record(s) contradict a transient false alarm.",
       "confidence_impact": "Rejected by error evidence"
     },
     {
@@ -324,8 +975,8 @@
       "status": "rejected",
       "supporting_evidence_ids": [],
       "contradicting_evidence_ids": [
-        "ev-3795ec6138",
-        "ev-dba1919f85"
+        "ev-48f494c541",
+        "ev-53379fdfb3"
       ],
       "rationale": "Rejected: retrieved logs, metrics, and change artifacts do not implicate this failure domain.",
       "confidence_impact": "Low alignment with retrieved evidence"
@@ -335,7 +986,7 @@
     "Live telemetry (website URL probe or live service logs) was not supplied; only synthetic bundle records were used."
   ],
   "recommended_remediation": {
-    "recommendation_id": "rem-1b877d96",
+    "recommendation_id": "rem-c8c5297b",
     "action": "Increase upstream extract read timeout and enable bounded exponential backoff in pipelines/orders_ingest/config.yaml, after verifying upstream DB query health.",
     "affected_files_or_services": [
       "orders-ingest",
@@ -363,11 +1014,11 @@
   },
   "risk_assessment": {
     "risk_level": "High",
-    "probability": "Low-to-Medium (15\u201330% heuristic estimate \u2014 uncalibrated)",
+    "probability": "Low to medium (qualitative estimate)",
     "probability_rationale": "Derived qualitatively from confidence=70/100, 0 contradiction(s), and 3 connected component(s). Not calibrated against historical remediation outcomes.",
     "operational_impact": [
       "Primary affected service: orders-ingest.",
-      "Blast radius scope: 1 upstream dependency(ies); 1 downstream consumer(s).",
+      "Blast radius scope: 1 upstream of orders-ingest, 1 downstream of orders-ingest. 2 show abnormal evidence. 1 potentially affected..",
       "Recommended change target(s): orders-ingest, pipelines/orders_ingest/config.yaml."
     ],
     "affected_services_and_dependencies": [
@@ -384,7 +1035,7 @@
     "assumptions": [
       "Remediation will be reviewed and manually executed by an authorized engineer outside TraceRoot AI.",
       "Staging/canary verification will precede production rollout where applicable.",
-      "Diagnosis relied partially or wholly on bundle/demo telemetry without live production confirmation."
+      "Verify the simulated findings with production telemetry before planning a change."
     ],
     "unavailable_information": [
       "Live telemetry (website URL probe or live service logs) was not supplied; only synthetic bundle records were used."
@@ -425,14 +1076,14 @@
       "Zero new data-quality or schema contract rejections."
     ],
     "post_remediation_verification_steps": [
-      "Observe orders-ingest metrics and logs for 15\u201330 minutes after human-applied change.",
+      "Observe orders-ingest metrics and logs for 15–30 minutes after human-applied change.",
       "Confirm downstream consumers clear any accumulated backlog cleanly."
     ]
   },
   "rollback_plan": [
     "Trigger: Error rate on orders-ingest increases or fails to recover within 10 minutes of change.",
     "Trigger: New regressions appear in downstream consumers or resource exhaustion recurs.",
-    "Restore: Unavailable in retrieved evidence \u2014 operator must export current config/commit hash prior to applying change.",
+    "Restore: Unavailable in retrieved evidence — operator must export current config/commit hash prior to applying change.",
     "Restore previous configuration or code revision for orders-ingest, pipelines/orders_ingest/config.yaml.",
     "Perform controlled reload/rollout if required by deployment target."
   ],
@@ -441,7 +1092,7 @@
       "Error rate on orders-ingest increases or fails to recover within 10 minutes of change.",
       "New regressions appear in downstream consumers or resource exhaustion recurs."
     ],
-    "previous_version_or_config": "Unavailable in retrieved evidence \u2014 operator must export current config/commit hash prior to applying change.",
+    "previous_version_or_config": "Unavailable in retrieved evidence — operator must export current config/commit hash prior to applying change.",
     "rollback_steps": [
       "Restore previous configuration or code revision for orders-ingest, pipelines/orders_ingest/config.yaml.",
       "Perform controlled reload/rollout if required by deployment target.",

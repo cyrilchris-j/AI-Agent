@@ -197,7 +197,7 @@ describe('TraceRoot dashboard', () => {
           ok: true,
           json: async () => ({
             incident_id: 'inc-demo-100',
-            approval: { status: 'APPROVED', reviewer: 'Cyril Christopher', reviewer_role: 'lead_sre' },
+            approval: { status: 'APPROVED', reviewer: 'Demo reviewer', reviewer_role: 'lead_sre' },
             execution_status: 'NOT_EXECUTED',
             message: "Decision 'APPROVED' recorded. Remediation remains NOT_EXECUTED.",
           }),

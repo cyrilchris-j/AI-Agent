@@ -1,0 +1,3 @@
+[
+  {"timestamp":"2026-12-27T07:56:00Z","artifact_type":"sql_artifact","resource":"lane-rollup","path":"warehouse/marts/lanes.sql","commit_sha":"8fad21","summary":"Revision 8fad21 selects hub_id but retains GROUP BY lane_id.","current_snippet":"SELECT s.lane_id, s.hub_id, COUNT(*) AS parcels FROM scans s GROUP BY s.lane_id;","previous_snippet":"SELECT s.lane_id, COUNT(*) AS parcels FROM scans s GROUP BY s.lane_id;"}
+]

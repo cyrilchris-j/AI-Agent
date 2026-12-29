@@ -34,15 +34,15 @@ def make_evidence(
     stage: str = 'telemetry',
 ) -> Evidence:
     safe = redact(excerpt)
-    injected = injection_detected(safe)
+    injected = injection_detected([safe, name, stype, resource, ref])
     return Evidence(
         evidence_id='ev-' + uuid4().hex[:10],
-        source_name=name,
-        source_type=stype,
+        source_name=redact(name),
+        source_type=redact(stype),
         resource_ref=str(redact(resource)),
         event_timestamp=timestamp,
         excerpt=safe,
-        content_hash=digest(safe),
+        content_hash=digest([redact(name), redact(stype), redact(resource), timestamp, redact(ref), safe]),
         source_reference=str(redact(ref)) if ref else None,
         redaction_status='checked',
         simulated=simulated,
@@ -80,7 +80,10 @@ class LocalBundleAdapter(SourceAdapter):
             item_stage = item.get('stage', 'telemetry')
             if stage != 'all' and item_stage != stage:
                 continue
-            when = _parse_ts(item.get('timestamp'), signal.observed_at)
+            try:
+                when = _parse_ts(item.get('timestamp'), signal.observed_at) if item.get('timestamp') else None
+            except (ValueError, TypeError, AttributeError):
+                when = None
             excerpt: Any = item.get('excerpt', '')
             if item.get('artifact_detail'):
                 excerpt = {
@@ -104,7 +107,7 @@ class LocalBundleAdapter(SourceAdapter):
                     item.get('resource', signal.component),
                     excerpt,
                     when,
-                    bool(self.scenario.get('id')),
+                    bool(self.scenario.get('id') or self.scenario.get('simulated')),
                     item.get('ref'),
                     stage=item_stage,
                 )

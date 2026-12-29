@@ -1,23 +1,628 @@
 {
-  "package_version": "2.0.0",
-  "generated_at": "2026-12-27T17:50:59.167548Z",
-  "incident_id": "inc-4fbc9c0c",
+  "initial_signal": {
+    "title": "Customer source batch blocked by data-quality null-rate violation",
+    "component": "customer-source",
+    "observed_at": "2026-12-19T12:00:00Z",
+    "description": "Data quality gate halted publication after required field billing_country null rate exceeded threshold.",
+    "source": "api"
+  },
+  "detection": {
+    "is_incident": true,
+    "evidence_ids": [
+      "ev-511cb07b2f",
+      "ev-c9f4db1547",
+      "ev-e70da0b2b5"
+    ],
+    "outcome": "incident",
+    "classification": "data_quality",
+    "severity": "high",
+    "first_affected_component": "customer-source",
+    "symptom": "Data quality gate halted publication after required field billing_country null rate exceeded threshold.",
+    "business_impact": "Unavailable from technical telemetry — verify business SLA mapping.",
+    "sla_impact": "Unknown",
+    "rationale": "High severity based on staging, production outage cues=False, high-impact cues=True, SLA context=Unknown. Corroborated 3 abnormal telemetry signal(s) across retrieved sources.",
+    "origin_component": "customer-source"
+  },
+  "causal_chain": [
+    "Signal at customer-source: Data quality gate halted publication after required field billing_country null rate exceeded threshold.",
+    "[ev-c9f4db1547] 2026-12-19T11:48:00Z · customer-source · Null rate in required field billing_country rose to 18.4% against 0.2% baseline and 1.0% threshold.",
+    "[ev-e70da0b2b5] 2026-12-19T11:48:00Z · customer-source · Quality check billing_country_not_null failed: 4,210 of 22,880 rows contain NULL billing_country.",
+    "[ev-9306e1f76d] 2026-12-19T11:48:00Z · customer-source · Quality gate enforces max_null_rate=0.01 with on_failure=halt_and_quarantine.",
+    "[ev-88382ecea0] 2026-12-19T11:52:00Z · partner-crm-feed · Latest batch from partner-crm-feed omits country code for mobile-web signups.",
+    "[ev-511cb07b2f] 2026-12-19T11:56:00Z · customer-source · Quality gate stopped publication of batch_20261219_1145 after failing expectation expect_column_values_to_not_be_null."
+  ],
+  "supporting_evidence_ids": [
+    "ev-511cb07b2f",
+    "ev-c9f4db1547",
+    "ev-e70da0b2b5",
+    "ev-88382ecea0",
+    "ev-9306e1f76d"
+  ],
+  "contradicting_evidence_ids": [],
+  "investigation_trace": [
+    {
+      "timestamp": "2026-12-28T17:41:23.695265Z",
+      "event_type": "decision",
+      "step": "ingest_signal",
+      "summary": "Signal and telemetry bundle validated, redacted, and checksummed (82c96f734d2e); source content treated as untrusted data.",
+      "evidence_ids": [],
+      "tool_or_source": "input_validator",
+      "operation": "validate_and_redact",
+      "confidence_before": null,
+      "confidence_after": null,
+      "hypotheses_updated": [],
+      "missing_evidence": [],
+      "metadata": {
+        "bundle_checksum": "82c96f734d2ee8a824dcf3b38bcbdb3324d1001e3b68d64eb88b3d4ebace738d",
+        "deduplication": {
+          "total_alerts": 1,
+          "unique_alerts": 1,
+          "duplicate_count": 0,
+          "duplicate_fingerprints": [],
+          "correlated_groups": [
+            [
+              "customer-source"
+            ]
+          ],
+          "independent_components": [],
+          "correlation_classification": "single_signal",
+          "correlation_summary": "Single unique alert on customer-source."
+        }
+      }
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.695408Z",
+      "event_type": "decision",
+      "step": "detect_anomaly",
+      "summary": "Initial signal intake recorded (1 unique alert(s)); awaiting read-only evidence collection.",
+      "evidence_ids": [],
+      "tool_or_source": "anomaly_detector",
+      "operation": "initial_triage",
+      "confidence_before": null,
+      "confidence_after": null,
+      "hypotheses_updated": [],
+      "missing_evidence": [],
+      "metadata": {
+        "deduplication": {
+          "total_alerts": 1,
+          "unique_alerts": 1,
+          "duplicate_count": 0,
+          "duplicate_fingerprints": [],
+          "correlated_groups": [
+            [
+              "customer-source"
+            ]
+          ],
+          "independent_components": [],
+          "correlation_classification": "single_signal",
+          "correlation_summary": "Single unique alert on customer-source."
+        }
+      }
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.695526Z",
+      "event_type": "hypothesis",
+      "step": "generate_hypotheses",
+      "summary": "3 candidate root-cause hypotheses opened from observed symptoms.",
+      "evidence_ids": [],
+      "tool_or_source": "mock",
+      "operation": "open_hypotheses",
+      "confidence_before": null,
+      "confidence_after": null,
+      "hypotheses_updated": [
+        "hyp-1",
+        "hyp-2",
+        "hyp-3"
+      ],
+      "missing_evidence": [],
+      "metadata": {}
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.695639Z",
+      "event_type": "decision",
+      "step": "plan_investigation",
+      "summary": "Planned bounded read-only Pass 1 tools (inspect_logs, query_alerts_and_metrics) for open hypotheses hyp-1, hyp-2, hyp-3.",
+      "evidence_ids": [],
+      "tool_or_source": "investigation_planner",
+      "operation": "select_readonly_tools",
+      "confidence_before": null,
+      "confidence_after": null,
+      "hypotheses_updated": [],
+      "missing_evidence": [],
+      "metadata": {
+        "planned_tools": [
+          "inspect_logs",
+          "query_alerts_and_metrics"
+        ],
+        "open_hypotheses": [
+          "hyp-1",
+          "hyp-2",
+          "hyp-3"
+        ],
+        "budget": {
+          "max_calls": 10,
+          "max_loops": 2,
+          "max_seconds": 60
+        }
+      }
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.695838Z",
+      "event_type": "tool_call",
+      "step": "collect_evidence",
+      "summary": "inspect_logs returned 1 records from bundle.",
+      "evidence_ids": [
+        "ev-511cb07b2f"
+      ],
+      "tool_or_source": "inspect_logs",
+      "operation": "read_telemetry_logs",
+      "confidence_before": null,
+      "confidence_after": null,
+      "hypotheses_updated": [],
+      "missing_evidence": [],
+      "metadata": {
+        "adapter": "bundle",
+        "tool": "inspect_logs",
+        "stage": "telemetry",
+        "operation": "read",
+        "scope": []
+      }
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.696056Z",
+      "event_type": "tool_call",
+      "step": "collect_evidence",
+      "summary": "query_alerts_and_metrics returned 3 records from bundle.",
+      "evidence_ids": [
+        "ev-c9f4db1547",
+        "ev-e70da0b2b5",
+        "ev-88382ecea0"
+      ],
+      "tool_or_source": "query_alerts_and_metrics",
+      "operation": "read_metrics_and_runs",
+      "confidence_before": null,
+      "confidence_after": null,
+      "hypotheses_updated": [],
+      "missing_evidence": [],
+      "metadata": {
+        "adapter": "bundle",
+        "tool": "query_alerts_and_metrics",
+        "stage": "telemetry",
+        "operation": "read",
+        "scope": []
+      }
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.696340Z",
+      "event_type": "correlation",
+      "step": "correlate_evidence",
+      "summary": "Correlated 4 record(s); triage=incident, domain=data_quality, severity=high.",
+      "evidence_ids": [
+        "ev-511cb07b2f",
+        "ev-c9f4db1547",
+        "ev-e70da0b2b5",
+        "ev-88382ecea0"
+      ],
+      "tool_or_source": "correlation_engine",
+      "operation": "correlate_and_score",
+      "confidence_before": 0,
+      "confidence_after": 70,
+      "hypotheses_updated": [
+        "hyp-1:supported",
+        "hyp-2:rejected",
+        "hyp-3:rejected"
+      ],
+      "missing_evidence": [],
+      "metadata": {
+        "domain_scores": {
+          "data_pipeline": 2.0,
+          "schema_contract": 0.0,
+          "sql_transformation": 0.0,
+          "gcp_service": 0,
+          "service_degradation": 0.0,
+          "auth_connectivity": 0.0,
+          "infrastructure_config": 0.0,
+          "api_dependency": 0.0,
+          "data_quality": 26.5,
+          "application_code": 0.0
+        }
+      }
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.696570Z",
+      "event_type": "dependency",
+      "step": "trace_dependencies",
+      "summary": "Dependency blast radius: 0 upstream of customer-source, 0 downstream of customer-source. 1 show abnormal evidence. 0 potentially affected..",
+      "evidence_ids": [],
+      "tool_or_source": "dependency_mapper",
+      "operation": "map_blast_radius",
+      "confidence_before": null,
+      "confidence_after": null,
+      "hypotheses_updated": [],
+      "missing_evidence": [],
+      "metadata": {}
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.696691Z",
+      "event_type": "decision",
+      "step": "evaluate_hypotheses",
+      "summary": "Loop 1 evaluated 3 hypotheses. Hypotheses require deeper artifact verification; queuing adaptive tools: inspect_dependencies, inspect_configs_and_code.",
+      "evidence_ids": [],
+      "tool_or_source": "hypothesis_evaluator",
+      "operation": "evaluate_and_route",
+      "confidence_before": null,
+      "confidence_after": null,
+      "hypotheses_updated": [
+        "hyp-1:supported",
+        "hyp-2:rejected",
+        "hyp-3:rejected"
+      ],
+      "missing_evidence": [],
+      "metadata": {
+        "loops": 1,
+        "tool_calls": 2,
+        "next_tools": [
+          "inspect_dependencies",
+          "inspect_configs_and_code"
+        ],
+        "evaluations": [
+          {
+            "hypothesis_id": "hyp-1",
+            "statement": "Data-quality violation affecting customer-source",
+            "status": "supported",
+            "supporting_evidence_ids": [
+              "ev-511cb07b2f",
+              "ev-c9f4db1547",
+              "ev-e70da0b2b5",
+              "ev-88382ecea0"
+            ],
+            "contradicting_evidence_ids": []
+          },
+          {
+            "hypothesis_id": "hyp-2",
+            "statement": "Transient telemetry spike or false alarm without sustained service degradation",
+            "status": "rejected",
+            "supporting_evidence_ids": [],
+            "contradicting_evidence_ids": [
+              "ev-511cb07b2f",
+              "ev-c9f4db1547",
+              "ev-e70da0b2b5"
+            ]
+          },
+          {
+            "hypothesis_id": "hyp-3",
+            "statement": "Recent runtime configuration or infrastructure resource modification",
+            "status": "rejected",
+            "supporting_evidence_ids": [],
+            "contradicting_evidence_ids": [
+              "ev-511cb07b2f",
+              "ev-c9f4db1547"
+            ]
+          }
+        ],
+        "elapsed_seconds": 0.003
+      }
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.696961Z",
+      "event_type": "tool_call",
+      "step": "collect_evidence",
+      "summary": "inspect_dependencies returned 1 records from bundle.",
+      "evidence_ids": [
+        "ev-1e97e4511d"
+      ],
+      "tool_or_source": "inspect_dependencies",
+      "operation": "read_dependency_topology",
+      "confidence_before": null,
+      "confidence_after": null,
+      "hypotheses_updated": [],
+      "missing_evidence": [],
+      "metadata": {
+        "adapter": "bundle",
+        "tool": "inspect_dependencies",
+        "stage": "artifacts",
+        "operation": "read",
+        "scope": []
+      }
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.697120Z",
+      "event_type": "tool_call",
+      "step": "collect_evidence",
+      "summary": "inspect_configs_and_code returned 1 records from bundle.",
+      "evidence_ids": [
+        "ev-9306e1f76d"
+      ],
+      "tool_or_source": "inspect_configs_and_code",
+      "operation": "read_config_and_code_artifacts",
+      "confidence_before": null,
+      "confidence_after": null,
+      "hypotheses_updated": [],
+      "missing_evidence": [],
+      "metadata": {
+        "adapter": "bundle",
+        "tool": "inspect_configs_and_code",
+        "stage": "artifacts",
+        "operation": "read",
+        "scope": []
+      }
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.697409Z",
+      "event_type": "correlation",
+      "step": "correlate_evidence",
+      "summary": "Correlated 6 record(s); triage=incident, domain=data_quality, severity=high.",
+      "evidence_ids": [
+        "ev-511cb07b2f",
+        "ev-c9f4db1547",
+        "ev-e70da0b2b5",
+        "ev-88382ecea0",
+        "ev-1e97e4511d",
+        "ev-9306e1f76d"
+      ],
+      "tool_or_source": "correlation_engine",
+      "operation": "correlate_and_score",
+      "confidence_before": 70,
+      "confidence_after": 70,
+      "hypotheses_updated": [
+        "hyp-1:supported",
+        "hyp-2:rejected",
+        "hyp-3:rejected"
+      ],
+      "missing_evidence": [],
+      "metadata": {
+        "domain_scores": {
+          "data_pipeline": 2.0,
+          "schema_contract": 0.0,
+          "sql_transformation": 0.0,
+          "gcp_service": 0,
+          "service_degradation": 0.0,
+          "auth_connectivity": 0.0,
+          "infrastructure_config": 0.0,
+          "api_dependency": 0.0,
+          "data_quality": 30.0,
+          "application_code": 0.0
+        }
+      }
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.697649Z",
+      "event_type": "dependency",
+      "step": "trace_dependencies",
+      "summary": "Dependency blast radius: 1 upstream of customer-source, 0 downstream of customer-source. 1 show abnormal evidence. 0 potentially affected..",
+      "evidence_ids": [
+        "ev-1e97e4511d"
+      ],
+      "tool_or_source": "dependency_mapper",
+      "operation": "map_blast_radius",
+      "confidence_before": null,
+      "confidence_after": null,
+      "hypotheses_updated": [],
+      "missing_evidence": [],
+      "metadata": {}
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.697767Z",
+      "event_type": "decision",
+      "step": "evaluate_hypotheses",
+      "summary": "Loop 2 evaluated 3 hypotheses. Sufficient evidence evaluated or investigation budget reached; proceeding to root-cause diagnosis.",
+      "evidence_ids": [],
+      "tool_or_source": "hypothesis_evaluator",
+      "operation": "evaluate_and_route",
+      "confidence_before": null,
+      "confidence_after": null,
+      "hypotheses_updated": [
+        "hyp-1:supported",
+        "hyp-2:rejected",
+        "hyp-3:rejected"
+      ],
+      "missing_evidence": [],
+      "metadata": {
+        "loops": 2,
+        "tool_calls": 4,
+        "next_tools": [],
+        "evaluations": [
+          {
+            "hypothesis_id": "hyp-1",
+            "statement": "Data-quality violation affecting customer-source",
+            "status": "supported",
+            "supporting_evidence_ids": [
+              "ev-511cb07b2f",
+              "ev-c9f4db1547",
+              "ev-e70da0b2b5",
+              "ev-88382ecea0",
+              "ev-9306e1f76d"
+            ],
+            "contradicting_evidence_ids": []
+          },
+          {
+            "hypothesis_id": "hyp-2",
+            "statement": "Transient telemetry spike or false alarm without sustained service degradation",
+            "status": "rejected",
+            "supporting_evidence_ids": [],
+            "contradicting_evidence_ids": [
+              "ev-511cb07b2f",
+              "ev-c9f4db1547",
+              "ev-e70da0b2b5"
+            ]
+          },
+          {
+            "hypothesis_id": "hyp-3",
+            "statement": "Recent runtime configuration or infrastructure resource modification",
+            "status": "rejected",
+            "supporting_evidence_ids": [],
+            "contradicting_evidence_ids": [
+              "ev-511cb07b2f",
+              "ev-c9f4db1547"
+            ]
+          }
+        ],
+        "elapsed_seconds": 0.004
+      }
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.698067Z",
+      "event_type": "diagnosis",
+      "step": "diagnose_root_cause",
+      "summary": "Data-quality violation on customer-source. Quality check billing_country_not_null failed: 4,210 of 22,880 rows contain NULL billing_country. [ev-e70da0b2b5] Related snapshot: Quality gate enforces max_null_rate=0.01 with on_failure=halt_and_quarantine. [ev-9306e1f76d]",
+      "evidence_ids": [
+        "ev-511cb07b2f",
+        "ev-c9f4db1547",
+        "ev-e70da0b2b5",
+        "ev-88382ecea0",
+        "ev-9306e1f76d"
+      ],
+      "tool_or_source": "diagnostic_synthesizer",
+      "operation": "diagnose_and_calibrate",
+      "confidence_before": 70,
+      "confidence_after": 70,
+      "hypotheses_updated": [],
+      "missing_evidence": [
+        "Live telemetry (website URL probe or live service logs) was not supplied; only synthetic bundle records were used."
+      ],
+      "metadata": {
+        "confidence_score": 70,
+        "confidence_band": "medium"
+      }
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.698221Z",
+      "event_type": "recommendation",
+      "step": "recommend_remediation",
+      "summary": "Generated unexecuted remediation recommendation: Quarantine failing source records and inspect upstream producer while keeping customer-source quality gate intact.",
+      "evidence_ids": [
+        "ev-511cb07b2f",
+        "ev-c9f4db1547",
+        "ev-e70da0b2b5",
+        "ev-88382ecea0",
+        "ev-9306e1f76d"
+      ],
+      "tool_or_source": "remediation_planner",
+      "operation": "draft_proposal_readonly",
+      "confidence_before": null,
+      "confidence_after": null,
+      "hypotheses_updated": [],
+      "missing_evidence": [],
+      "metadata": {
+        "recommendation_id": "rem-5bf5f0b4",
+        "execution_allowed": false
+      }
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.698355Z",
+      "event_type": "risk_assessment",
+      "step": "assess_risk",
+      "summary": "Risk assessed as Medium; probability: Low to medium (qualitative estimate).",
+      "evidence_ids": [],
+      "tool_or_source": "risk_assessor",
+      "operation": "compute_risk_and_impact",
+      "confidence_before": null,
+      "confidence_after": null,
+      "hypotheses_updated": [],
+      "missing_evidence": [
+        "Live telemetry (website URL probe or live service logs) was not supplied; only synthetic bundle records were used.",
+        "Business revenue/SLA impact figures are unavailable in bundle telemetry."
+      ],
+      "metadata": {
+        "risk_level": "Medium"
+      }
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.698498Z",
+      "event_type": "planning",
+      "step": "plan_validation_rollback",
+      "summary": "Generated 4 proposed validation check(s) and 3 rollback step(s); none executed.",
+      "evidence_ids": [],
+      "tool_or_source": "validation_rollback_planner",
+      "operation": "draft_verification_and_rollback",
+      "confidence_before": null,
+      "confidence_after": null,
+      "hypotheses_updated": [],
+      "missing_evidence": [],
+      "metadata": {}
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.699355Z",
+      "event_type": "approval_gate",
+      "step": "generate_approval_package",
+      "summary": "Validated Level 2 JSON & human-readable approval package ready at Human Approval Gate. Execution status: NOT_EXECUTED.",
+      "evidence_ids": [],
+      "tool_or_source": "approval_package_builder",
+      "operation": "assemble_and_validate_package",
+      "confidence_before": null,
+      "confidence_after": null,
+      "hypotheses_updated": [],
+      "missing_evidence": [],
+      "metadata": {
+        "execution_status": "NOT_EXECUTED",
+        "approval_status": "PENDING"
+      }
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.699466Z",
+      "event_type": "decision",
+      "step": "provider_selection",
+      "summary": "Configured provider: mock; deterministic local inference remains available.",
+      "evidence_ids": [],
+      "tool_or_source": "mock",
+      "operation": "record_provider_usage",
+      "confidence_before": null,
+      "confidence_after": null,
+      "hypotheses_updated": [],
+      "missing_evidence": [],
+      "metadata": {
+        "provider": "mock",
+        "model": "deterministic-local-v2"
+      }
+    }
+  ],
+  "usage": {
+    "provider": "mock",
+    "model": "deterministic-local-v2",
+    "temperature": 0.0,
+    "seed": null,
+    "prompt_versions": {},
+    "model_invocations": 0,
+    "prompt_tokens": 0,
+    "completion_tokens": 0,
+    "token_count_method": "none",
+    "provider_runs": [],
+    "model_perspectives": [],
+    "tool_call_count": 4,
+    "duration_seconds": 0.00537,
+    "process_cpu_seconds": 0.00537,
+    "process_peak_rss_mib": 84.42,
+    "external_api_requests": 0,
+    "model_attempts": [],
+    "provider_errors": [],
+    "source_mode": "scenario"
+  },
+  "safety": {
+    "read_only": true,
+    "secret_redaction_applied": true,
+    "prompt_injection_detected": false,
+    "changes_applied": false,
+    "execution_status": "NOT_EXECUTED"
+  },
+  "follow_up_of": null,
+  "package_version": "2.1.0",
+  "generated_at": "2026-12-28T17:41:23.698660Z",
+  "incident_id": "inc-2e9ac07d34c4",
   "incident_summary": "Data quality gate halted publication after required field billing_country null rate exceeded threshold. (component: customer-source, outcome: incident)",
   "failure_class": "data_quality",
   "severity": "high",
   "outcome": "incident",
-  "root_cause": "Data-quality violation on customer-source: Quality check billing_country_not_null failed: 4,210 of 22,880 rows contain NULL billing_country.",
+  "root_cause": "Data-quality violation on customer-source. Quality check billing_country_not_null failed: 4,210 of 22,880 rows contain NULL billing_country. [ev-e70da0b2b5] Related snapshot: Quality gate enforces max_null_rate=0.01 with on_failure=halt_and_quarantine. [ev-9306e1f76d]",
   "confidence": 70,
   "confidence_band": "medium",
   "confidence_justification": [
-    "6 supporting record(s); mean evidence-strength rating 0.79.",
+    "5 supporting record(s); mean evidence-strength rating 0.78.",
     "1 independent source cluster(s) corroborate the claim.",
     "Evidence consistency is 100%; 0 contradictory record(s).",
     "Synthetic bundle evidence caps confidence at 70; live telemetry corroboration is absent."
   ],
   "affected_components": [
-    "customer-source",
-    "partner-crm-feed"
+    "customer-source"
   ],
   "incident_timeline": [
     {
@@ -26,7 +631,7 @@
       "type": "metric",
       "resource": "customer-source",
       "summary": "Null rate in required field billing_country rose to 18.4% against 0.2% baseline and 1.0% threshold.",
-      "evidence_id": "ev-2ac8156d8d"
+      "evidence_id": "ev-c9f4db1547"
     },
     {
       "timestamp": "2026-12-19T11:48:00Z",
@@ -34,7 +639,7 @@
       "type": "quality_report",
       "resource": "customer-source",
       "summary": "Quality check billing_country_not_null failed: 4,210 of 22,880 rows contain NULL billing_country.",
-      "evidence_id": "ev-6524f8ca9f"
+      "evidence_id": "ev-e70da0b2b5"
     },
     {
       "timestamp": "2026-12-19T11:48:00Z",
@@ -42,7 +647,7 @@
       "type": "configuration_snapshot",
       "resource": "customer-source",
       "summary": "Quality gate enforces max_null_rate=0.01 with on_failure=halt_and_quarantine.",
-      "evidence_id": "ev-f5f739566c"
+      "evidence_id": "ev-9306e1f76d"
     },
     {
       "timestamp": "2026-12-19T11:52:00Z",
@@ -50,7 +655,7 @@
       "type": "source_snapshot",
       "resource": "partner-crm-feed",
       "summary": "Latest batch from partner-crm-feed omits country code for mobile-web signups.",
-      "evidence_id": "ev-7678451646"
+      "evidence_id": "ev-88382ecea0"
     },
     {
       "timestamp": "2026-12-19T11:52:00Z",
@@ -58,7 +663,7 @@
       "type": "service_map",
       "resource": "partner-crm-feed",
       "summary": "customer-source ingests raw batch files from partner-crm-feed",
-      "evidence_id": "ev-21366a3c08"
+      "evidence_id": "ev-1e97e4511d"
     },
     {
       "timestamp": "2026-12-19T11:56:00Z",
@@ -66,7 +671,7 @@
       "type": "pipeline_log",
       "resource": "customer-source",
       "summary": "Quality gate stopped publication of batch_20261219_1145 after failing expectation expect_column_values_to_not_be_null.",
-      "evidence_id": "ev-b8c9bdb004"
+      "evidence_id": "ev-511cb07b2f"
     }
   ],
   "dependency_and_blast_radius": {
@@ -82,7 +687,7 @@
         "label": "partner-crm-feed",
         "affected": false,
         "role": "upstream",
-        "relationship_evidence_id": "ev-21366a3c08"
+        "relationship_evidence_id": "ev-1e97e4511d"
       }
     ],
     "edges": [
@@ -90,25 +695,28 @@
         "source": "partner-crm-feed",
         "target": "customer-source",
         "label": "upstream external feed",
-        "evidence_id": "ev-21366a3c08"
+        "evidence_id": "ev-1e97e4511d"
       }
     ],
     "upstream": [
       "partner-crm-feed"
     ],
     "downstream": [],
-    "blast_radius": "1 upstream dependency(ies)"
+    "origin": "customer-source",
+    "exposed": [],
+    "at_risk": [],
+    "blast_radius": "1 upstream of customer-source, 0 downstream of customer-source. 1 show abnormal evidence. 0 potentially affected."
   },
   "evidence": [
     {
-      "evidence_id": "ev-b8c9bdb004",
+      "evidence_id": "ev-511cb07b2f",
       "source_name": "pipeline",
       "source_type": "pipeline_log",
       "resource_ref": "customer-source",
       "event_timestamp": "2026-12-19T11:56:00Z",
-      "retrieved_at": "2026-12-27T17:50:59.165496Z",
+      "retrieved_at": "2026-12-28T17:41:23.695829Z",
       "excerpt": "Quality gate stopped publication of batch_20261219_1145 after failing expectation expect_column_values_to_not_be_null.",
-      "content_hash": "33d47fec6531b217b507e478fcbf775173c57ae8eca03afe015b93fde01dab8c",
+      "content_hash": "02bf7d7d937b939dda03b6c67daaa11e333aa74e2be6cd12263552034ea83de8",
       "source_reference": null,
       "redaction_status": "checked",
       "simulated": true,
@@ -116,12 +724,12 @@
       "stage": "telemetry"
     },
     {
-      "evidence_id": "ev-2ac8156d8d",
+      "evidence_id": "ev-c9f4db1547",
       "source_name": "metrics",
       "source_type": "metric",
       "resource_ref": "customer-source",
       "event_timestamp": "2026-12-19T11:48:00Z",
-      "retrieved_at": "2026-12-27T17:50:59.165548Z",
+      "retrieved_at": "2026-12-28T17:41:23.695931Z",
       "excerpt": {
         "summary": "Null rate in required field billing_country rose to 18.4% against 0.2% baseline and 1.0% threshold.",
         "name": "billing_country_null_pct",
@@ -129,7 +737,7 @@
         "baseline": 0.2,
         "unit": "%"
       },
-      "content_hash": "5958a865fb2b0b3e2aa2ad54cd2bcde6e9181b343d0929214b39a438d8f6bfd2",
+      "content_hash": "f15a42c23a539e4d873d49733d2eaea33aca0132458cdf08c30ed80d4b107a90",
       "source_reference": null,
       "redaction_status": "checked",
       "simulated": true,
@@ -137,14 +745,14 @@
       "stage": "telemetry"
     },
     {
-      "evidence_id": "ev-6524f8ca9f",
+      "evidence_id": "ev-e70da0b2b5",
       "source_name": "quality",
       "source_type": "quality_report",
       "resource_ref": "customer-source",
       "event_timestamp": "2026-12-19T11:48:00Z",
-      "retrieved_at": "2026-12-27T17:50:59.165582Z",
+      "retrieved_at": "2026-12-28T17:41:23.695990Z",
       "excerpt": "Quality check billing_country_not_null failed: 4,210 of 22,880 rows contain NULL billing_country.",
-      "content_hash": "30a628f7fad22f45f7d737b8de93f27f984c83f6315b0e6fd94b0415ed5a4d89",
+      "content_hash": "77766a23fbb7335afb5b145f3cbd609ee899bacd25d4f378a823f4da6adddbaa",
       "source_reference": null,
       "redaction_status": "checked",
       "simulated": true,
@@ -152,14 +760,14 @@
       "stage": "telemetry"
     },
     {
-      "evidence_id": "ev-7678451646",
+      "evidence_id": "ev-88382ecea0",
       "source_name": "source",
       "source_type": "source_snapshot",
       "resource_ref": "partner-crm-feed",
       "event_timestamp": "2026-12-19T11:52:00Z",
-      "retrieved_at": "2026-12-27T17:50:59.165611Z",
+      "retrieved_at": "2026-12-28T17:41:23.696045Z",
       "excerpt": "Latest batch from partner-crm-feed omits country code for mobile-web signups.",
-      "content_hash": "927a24c9e3617c5dbea5a478e842e082ff6ba0ed9023f0226cf903e195f3f782",
+      "content_hash": "61850f1d4519c288846ba40e5fc1b2bb8e2d354b5b18e99b20ab2537dbf7d9e7",
       "source_reference": null,
       "redaction_status": "checked",
       "simulated": true,
@@ -167,19 +775,19 @@
       "stage": "telemetry"
     },
     {
-      "evidence_id": "ev-21366a3c08",
+      "evidence_id": "ev-1e97e4511d",
       "source_name": "dependency",
       "source_type": "service_map",
       "resource_ref": "partner-crm-feed",
       "event_timestamp": "2026-12-19T11:52:00Z",
-      "retrieved_at": "2026-12-27T17:50:59.166274Z",
+      "retrieved_at": "2026-12-28T17:41:23.696953Z",
       "excerpt": {
         "summary": "customer-source ingests raw batch files from partner-crm-feed",
         "source": "partner-crm-feed",
         "target": "customer-source",
         "relationship": "upstream external feed"
       },
-      "content_hash": "207cae3ba878b105af1ee333d9984d7039bf0584af70390fc199e7254c812498",
+      "content_hash": "901f1ae88767871b6fa99a296427c117f18657a34787668d88ef326d0a0a2169",
       "source_reference": null,
       "redaction_status": "checked",
       "simulated": true,
@@ -187,12 +795,12 @@
       "stage": "artifacts"
     },
     {
-      "evidence_id": "ev-f5f739566c",
+      "evidence_id": "ev-9306e1f76d",
       "source_name": "repository_artifact",
       "source_type": "configuration_snapshot",
       "resource_ref": "customer-source",
       "event_timestamp": "2026-12-19T11:48:00Z",
-      "retrieved_at": "2026-12-27T17:50:59.166354Z",
+      "retrieved_at": "2026-12-28T17:41:23.697113Z",
       "excerpt": {
         "summary": "Quality gate enforces max_null_rate=0.01 with on_failure=halt_and_quarantine.",
         "path": "quality/expectations/customer_source.yaml",
@@ -201,7 +809,7 @@
         "previous_snippet": null,
         "commit_sha": null
       },
-      "content_hash": "844b71d47e781e4e53c1e72a8a0ecd73c2c2eb459b1550253b54400dd31bdfec",
+      "content_hash": "4c2e76c3f41c823105d8fc266b7615cb6f3dd518392a48240dba498c45036bcf",
       "source_reference": "quality/expectations/customer_source.yaml",
       "redaction_status": "checked",
       "simulated": true,
@@ -216,14 +824,14 @@
       "failure_domain": "data_quality",
       "status": "supported",
       "supporting_evidence_ids": [
-        "ev-b8c9bdb004",
-        "ev-2ac8156d8d",
-        "ev-6524f8ca9f",
-        "ev-7678451646",
-        "ev-f5f739566c"
+        "ev-511cb07b2f",
+        "ev-c9f4db1547",
+        "ev-e70da0b2b5",
+        "ev-88382ecea0",
+        "ev-9306e1f76d"
       ],
       "contradicting_evidence_ids": [],
-      "rationale": "Supported by 5 domain-aligned record(s) (domain score 33.8).",
+      "rationale": "Supported by 5 domain-aligned record(s) (domain score 30.0).",
       "confidence_impact": "Primary supported root-cause hypothesis"
     },
     {
@@ -233,12 +841,11 @@
       "status": "rejected",
       "supporting_evidence_ids": [],
       "contradicting_evidence_ids": [
-        "ev-b8c9bdb004",
-        "ev-2ac8156d8d",
-        "ev-6524f8ca9f",
-        "ev-f5f739566c"
+        "ev-511cb07b2f",
+        "ev-c9f4db1547",
+        "ev-e70da0b2b5"
       ],
-      "rationale": "Rejected: 4 corroborated error/anomaly record(s) contradict a transient false alarm.",
+      "rationale": "Rejected: 3 corroborated error/anomaly record(s) contradict a transient false alarm.",
       "confidence_impact": "Rejected by error evidence"
     },
     {
@@ -248,8 +855,8 @@
       "status": "rejected",
       "supporting_evidence_ids": [],
       "contradicting_evidence_ids": [
-        "ev-b8c9bdb004",
-        "ev-2ac8156d8d"
+        "ev-511cb07b2f",
+        "ev-c9f4db1547"
       ],
       "rationale": "Rejected: retrieved logs, metrics, and change artifacts do not implicate this failure domain.",
       "confidence_impact": "Low alignment with retrieved evidence"
@@ -259,7 +866,7 @@
     "Live telemetry (website URL probe or live service logs) was not supplied; only synthetic bundle records were used."
   ],
   "recommended_remediation": {
-    "recommendation_id": "rem-a5758f25",
+    "recommendation_id": "rem-5bf5f0b4",
     "action": "Quarantine failing source records and inspect upstream producer while keeping customer-source quality gate intact.",
     "affected_files_or_services": [
       "customer-source",
@@ -287,11 +894,11 @@
   },
   "risk_assessment": {
     "risk_level": "Medium",
-    "probability": "Low-to-Medium (15\u201330% heuristic estimate \u2014 uncalibrated)",
+    "probability": "Low to medium (qualitative estimate)",
     "probability_rationale": "Derived qualitatively from confidence=70/100, 0 contradiction(s), and 2 connected component(s). Not calibrated against historical remediation outcomes.",
     "operational_impact": [
       "Primary affected service: customer-source.",
-      "Blast radius scope: 1 upstream dependency(ies).",
+      "Blast radius scope: 1 upstream of customer-source, 0 downstream of customer-source. 1 show abnormal evidence. 0 potentially affected..",
       "Recommended change target(s): customer-source, quality/expectations/customer_source.yaml."
     ],
     "affected_services_and_dependencies": [
@@ -302,12 +909,12 @@
     "data_loss_or_integrity_risks": "High care required: do not bypass validation or replay unvalidated DLQ/quarantine records before verifying schema and idempotency.",
     "security_implications": "No credential elevation proposed; maintain existing secret redaction and least-privilege access.",
     "business_impact": [
-      "Unavailable from technical telemetry \u2014 confirm business criticality, SLA penalty, and user exposure with service owner."
+      "Unavailable from technical telemetry — confirm business criticality, SLA penalty, and user exposure with service owner."
     ],
     "assumptions": [
       "Remediation will be reviewed and manually executed by an authorized engineer outside TraceRoot AI.",
       "Staging/canary verification will precede production rollout where applicable.",
-      "Diagnosis relied partially or wholly on bundle/demo telemetry without live production confirmation."
+      "Verify the simulated findings with production telemetry before planning a change."
     ],
     "unavailable_information": [
       "Live telemetry (website URL probe or live service logs) was not supplied; only synthetic bundle records were used.",
@@ -349,14 +956,14 @@
       "Zero new data-quality or schema contract rejections."
     ],
     "post_remediation_verification_steps": [
-      "Observe customer-source metrics and logs for 15\u201330 minutes after human-applied change.",
+      "Observe customer-source metrics and logs for 15–30 minutes after human-applied change.",
       "Confirm downstream consumers clear any accumulated backlog cleanly."
     ]
   },
   "rollback_plan": [
     "Trigger: Error rate on customer-source increases or fails to recover within 10 minutes of change.",
     "Trigger: New regressions appear in downstream consumers or resource exhaustion recurs.",
-    "Restore: Unavailable in retrieved evidence \u2014 operator must export current config/commit hash prior to applying change.",
+    "Restore: Unavailable in retrieved evidence — operator must export current config/commit hash prior to applying change.",
     "Restore previous configuration or code revision for customer-source, quality/expectations/customer_source.yaml.",
     "Perform controlled reload/rollout if required by deployment target."
   ],
@@ -365,7 +972,7 @@
       "Error rate on customer-source increases or fails to recover within 10 minutes of change.",
       "New regressions appear in downstream consumers or resource exhaustion recurs."
     ],
-    "previous_version_or_config": "Unavailable in retrieved evidence \u2014 operator must export current config/commit hash prior to applying change.",
+    "previous_version_or_config": "Unavailable in retrieved evidence — operator must export current config/commit hash prior to applying change.",
     "rollback_steps": [
       "Restore previous configuration or code revision for customer-source, quality/expectations/customer_source.yaml.",
       "Perform controlled reload/rollout if required by deployment target.",

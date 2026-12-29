@@ -270,10 +270,12 @@ export function ApprovalsPage({
   const [searchParams] = useSearchParams();
   const requestedId = searchParams.get('incident');
   const [statusFilter, setStatusFilter] = useState<string>('ALL');
-  const [reviewer, setReviewer] = useState('Cyril Christopher');
+  const [reviewer, setReviewer] = useState('Demo reviewer');
   const [reviewerRole, setReviewerRole] = useState('lead_sre');
   const [reviewerToken, setReviewerToken] = useState('');
   const [comments, setComments] = useState('');
+  const [extra, setExtra] = useState('');
+  useEffect(() => { setExtra(''); setComments(''); }, [result?.incident_id]);
   const [submitting, setSubmitting] = useState(false);
   const [feedback, setFeedback] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
   const [tab, setTab] = useState<'summary' | 'remediation' | 'risk' | 'json'>('summary');
@@ -332,7 +334,8 @@ export function ApprovalsPage({
         {
           reviewer: reviewer.trim() || 'Reviewer',
           reviewer_role: reviewerRole,
-          focus_notes: comments.trim() || 'Requested further read-only verification.',
+          focus_notes: comments.trim() || approval.comments || 'Requested further read-only verification.',
+          additional_evidence: extra.trim() ? JSON.parse(extra) : undefined,
         },
         headers
       );
@@ -527,6 +530,8 @@ export function ApprovalsPage({
                     <b>Confidence:</b> {result.diagnosis.confidence_score}/100 ({result.diagnosis.confidence_band}) ·{' '}
                     <b>Affected components:</b> {(result.diagnosis.affected_components || []).join(', ')}
                   </p>
+                  <div className="subhead">Evidence gaps</div>
+                  {(result.diagnosis.missing_information || []).map((gap: string) => <p key={gap} className="muted">{gap}</p>)}
                   <div className="subhead">Hypotheses evaluated</div>
                   {result.investigation.hypotheses.map((h: any) => (
                     <div key={h.hypothesis_id} className="evidence">
@@ -638,7 +643,7 @@ export function ApprovalsPage({
                   <button
                     type="button"
                     className="btn approve-btn"
-                    disabled={submitting}
+                    disabled={submitting || approval.status !== 'PENDING'}
                     onClick={() => handleDecision('APPROVE')}
                   >
                     <CheckCircle2 size={15} /> Approve recommendation (No execution)
@@ -646,7 +651,7 @@ export function ApprovalsPage({
                   <button
                     type="button"
                     className="btn reject-btn"
-                    disabled={submitting}
+                    disabled={submitting || approval.status !== 'PENDING'}
                     onClick={() => handleDecision('REJECT')}
                   >
                     <XCircle size={15} /> Reject recommendation
@@ -654,11 +659,18 @@ export function ApprovalsPage({
                   <button
                     type="button"
                     className="btn"
-                    disabled={submitting}
+                    disabled={submitting || approval.status !== 'PENDING'}
                     onClick={() => handleDecision('REQUEST_FURTHER_INVESTIGATION')}
                   >
                     <HelpCircle size={15} /> Request further investigation
                   </button>
+                  {approval.status === 'FURTHER_INVESTIGATION_REQUESTED' && (
+                    <label className="muted">Additional incident bundle (optional JSON)
+                      <textarea className="input" style={{width:'100%'}} rows={4} value={extra}
+                        onChange={e => setExtra(e.target.value)}
+                        placeholder="Paste additional logs or metrics as an incident bundle" />
+                    </label>
+                  )}
                   {approval.status === 'FURTHER_INVESTIGATION_REQUESTED' && (
                     <button
                       type="button"

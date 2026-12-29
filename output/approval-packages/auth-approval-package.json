@@ -1,23 +1,641 @@
 {
-  "package_version": "2.0.0",
-  "generated_at": "2026-12-27T17:50:59.122839Z",
-  "incident_id": "inc-a30aa353",
+  "initial_signal": {
+    "title": "Identity connector requests rejected with HTTP 403",
+    "component": "identity-connector",
+    "observed_at": "2026-12-19T12:00:00Z",
+    "description": "Connector failing to authenticate against upstream data lake bucket after workload identity update.",
+    "source": "api"
+  },
+  "detection": {
+    "is_incident": true,
+    "evidence_ids": [
+      "ev-e325fa731a",
+      "ev-65b6456114"
+    ],
+    "outcome": "incident",
+    "classification": "auth_connectivity",
+    "severity": "critical",
+    "first_affected_component": "identity-connector",
+    "symptom": "Connector failing to authenticate against upstream data lake bucket after workload identity update.",
+    "business_impact": "Unavailable from technical telemetry — verify business SLA mapping.",
+    "sla_impact": "Unknown",
+    "rationale": "Critical severity based on production, production outage cues=True, high-impact cues=True, SLA context=Unknown. Corroborated 2 abnormal telemetry signal(s) across retrieved sources.",
+    "origin_component": "identity-connector"
+  },
+  "causal_chain": [
+    "Signal at identity-connector: Connector failing to authenticate against upstream data lake bucket after workload identity update.",
+    "[ev-0d2219ab76] 2026-12-19T11:45:00Z · identity-connector · Terraform IAM policy change applied at 11:45Z immediately before 403 authentication failures began at 11:48Z.",
+    "[ev-68bf02d56d] 2026-12-19T11:45:00Z · identity-connector · IAM binding replaced roles/storage.objectViewer with roles/logging.logWriter.",
+    "[ev-2ff1119817] 2026-12-19T11:46:00Z · identity-connector · Configured workload identity binding only includes roles/logging.logWriter; required read role roles/storage.objectViewer is missing.",
+    "[ev-e325fa731a] 2026-12-19T11:48:00Z · identity-connector · Repeated HTTP 403 PermissionDenied from lakehouse-bucket; service account lacks storage.objects.get permission.",
+    "[ev-65b6456114] 2026-12-19T11:50:00Z · identity-connector · Authorization [REDACTED] ratio jumped from 0% to 100% at 11:48Z."
+  ],
+  "supporting_evidence_ids": [
+    "ev-e325fa731a",
+    "ev-65b6456114",
+    "ev-0d2219ab76",
+    "ev-2ff1119817",
+    "ev-68bf02d56d"
+  ],
+  "contradicting_evidence_ids": [],
+  "investigation_trace": [
+    {
+      "timestamp": "2026-12-28T17:41:23.664452Z",
+      "event_type": "decision",
+      "step": "ingest_signal",
+      "summary": "Signal and telemetry bundle validated, redacted, and checksummed (bc5616695a2a); source content treated as untrusted data.",
+      "evidence_ids": [],
+      "tool_or_source": "input_validator",
+      "operation": "validate_and_redact",
+      "confidence_before": null,
+      "confidence_after": null,
+      "hypotheses_updated": [],
+      "missing_evidence": [],
+      "metadata": {
+        "bundle_checksum": "bc5616695a2a669f64c58aa2c4c5f02937dba5ecfe384e964b444e8ff74a26ac",
+        "deduplication": {
+          "total_alerts": 1,
+          "unique_alerts": 1,
+          "duplicate_count": 0,
+          "duplicate_fingerprints": [],
+          "correlated_groups": [
+            [
+              "identity-connector"
+            ]
+          ],
+          "independent_components": [],
+          "correlation_classification": "single_signal",
+          "correlation_summary": "Single unique alert on identity-connector."
+        }
+      }
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.664604Z",
+      "event_type": "decision",
+      "step": "detect_anomaly",
+      "summary": "Initial signal intake recorded (1 unique alert(s)); awaiting read-only evidence collection.",
+      "evidence_ids": [],
+      "tool_or_source": "anomaly_detector",
+      "operation": "initial_triage",
+      "confidence_before": null,
+      "confidence_after": null,
+      "hypotheses_updated": [],
+      "missing_evidence": [],
+      "metadata": {
+        "deduplication": {
+          "total_alerts": 1,
+          "unique_alerts": 1,
+          "duplicate_count": 0,
+          "duplicate_fingerprints": [],
+          "correlated_groups": [
+            [
+              "identity-connector"
+            ]
+          ],
+          "independent_components": [],
+          "correlation_classification": "single_signal",
+          "correlation_summary": "Single unique alert on identity-connector."
+        }
+      }
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.664727Z",
+      "event_type": "hypothesis",
+      "step": "generate_hypotheses",
+      "summary": "3 candidate root-cause hypotheses opened from observed symptoms.",
+      "evidence_ids": [],
+      "tool_or_source": "mock",
+      "operation": "open_hypotheses",
+      "confidence_before": null,
+      "confidence_after": null,
+      "hypotheses_updated": [
+        "hyp-1",
+        "hyp-2",
+        "hyp-3"
+      ],
+      "missing_evidence": [],
+      "metadata": {}
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.664842Z",
+      "event_type": "decision",
+      "step": "plan_investigation",
+      "summary": "Planned bounded read-only Pass 1 tools (inspect_logs, query_alerts_and_metrics) for open hypotheses hyp-1, hyp-2, hyp-3.",
+      "evidence_ids": [],
+      "tool_or_source": "investigation_planner",
+      "operation": "select_readonly_tools",
+      "confidence_before": null,
+      "confidence_after": null,
+      "hypotheses_updated": [],
+      "missing_evidence": [],
+      "metadata": {
+        "planned_tools": [
+          "inspect_logs",
+          "query_alerts_and_metrics"
+        ],
+        "open_hypotheses": [
+          "hyp-1",
+          "hyp-2",
+          "hyp-3"
+        ],
+        "budget": {
+          "max_calls": 10,
+          "max_loops": 2,
+          "max_seconds": 60
+        }
+      }
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.665050Z",
+      "event_type": "tool_call",
+      "step": "collect_evidence",
+      "summary": "inspect_logs returned 1 records from bundle.",
+      "evidence_ids": [
+        "ev-e325fa731a"
+      ],
+      "tool_or_source": "inspect_logs",
+      "operation": "read_telemetry_logs",
+      "confidence_before": null,
+      "confidence_after": null,
+      "hypotheses_updated": [],
+      "missing_evidence": [],
+      "metadata": {
+        "adapter": "bundle",
+        "tool": "inspect_logs",
+        "stage": "telemetry",
+        "operation": "read",
+        "scope": []
+      }
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.665141Z",
+      "event_type": "tool_call",
+      "step": "collect_evidence",
+      "summary": "query_alerts_and_metrics returned 1 records from bundle.",
+      "evidence_ids": [
+        "ev-65b6456114"
+      ],
+      "tool_or_source": "query_alerts_and_metrics",
+      "operation": "read_metrics_and_runs",
+      "confidence_before": null,
+      "confidence_after": null,
+      "hypotheses_updated": [],
+      "missing_evidence": [],
+      "metadata": {
+        "adapter": "bundle",
+        "tool": "query_alerts_and_metrics",
+        "stage": "telemetry",
+        "operation": "read",
+        "scope": []
+      }
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.665342Z",
+      "event_type": "correlation",
+      "step": "correlate_evidence",
+      "summary": "Correlated 2 record(s); triage=incident, domain=auth_connectivity, severity=critical.",
+      "evidence_ids": [
+        "ev-e325fa731a",
+        "ev-65b6456114"
+      ],
+      "tool_or_source": "correlation_engine",
+      "operation": "correlate_and_score",
+      "confidence_before": 0,
+      "confidence_after": 55,
+      "hypotheses_updated": [
+        "hyp-1:supported",
+        "hyp-2:rejected",
+        "hyp-3:rejected"
+      ],
+      "missing_evidence": [],
+      "metadata": {
+        "domain_scores": {
+          "data_pipeline": 0.0,
+          "schema_contract": 0.0,
+          "sql_transformation": 0.0,
+          "gcp_service": 0,
+          "service_degradation": 0.0,
+          "auth_connectivity": 9.0,
+          "infrastructure_config": 0.0,
+          "api_dependency": 0.0,
+          "data_quality": 0.0,
+          "application_code": 0.0
+        }
+      }
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.665512Z",
+      "event_type": "dependency",
+      "step": "trace_dependencies",
+      "summary": "Dependency blast radius: 0 upstream of identity-connector, 0 downstream of identity-connector. 1 show abnormal evidence. 0 potentially affected..",
+      "evidence_ids": [],
+      "tool_or_source": "dependency_mapper",
+      "operation": "map_blast_radius",
+      "confidence_before": null,
+      "confidence_after": null,
+      "hypotheses_updated": [],
+      "missing_evidence": [],
+      "metadata": {}
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.665637Z",
+      "event_type": "decision",
+      "step": "evaluate_hypotheses",
+      "summary": "Loop 1 evaluated 3 hypotheses. Hypotheses require deeper artifact verification; queuing adaptive tools: inspect_execution_history, inspect_dependencies, inspect_configs_and_code.",
+      "evidence_ids": [],
+      "tool_or_source": "hypothesis_evaluator",
+      "operation": "evaluate_and_route",
+      "confidence_before": null,
+      "confidence_after": null,
+      "hypotheses_updated": [
+        "hyp-1:supported",
+        "hyp-2:rejected",
+        "hyp-3:rejected"
+      ],
+      "missing_evidence": [],
+      "metadata": {
+        "loops": 1,
+        "tool_calls": 2,
+        "next_tools": [
+          "inspect_execution_history",
+          "inspect_dependencies",
+          "inspect_configs_and_code"
+        ],
+        "evaluations": [
+          {
+            "hypothesis_id": "hyp-1",
+            "statement": "Authentication or permission failure affecting identity-connector",
+            "status": "supported",
+            "supporting_evidence_ids": [
+              "ev-e325fa731a"
+            ],
+            "contradicting_evidence_ids": []
+          },
+          {
+            "hypothesis_id": "hyp-2",
+            "statement": "Transient telemetry spike or false alarm without sustained service degradation",
+            "status": "rejected",
+            "supporting_evidence_ids": [],
+            "contradicting_evidence_ids": [
+              "ev-e325fa731a",
+              "ev-65b6456114"
+            ]
+          },
+          {
+            "hypothesis_id": "hyp-3",
+            "statement": "Recent runtime configuration or infrastructure resource modification",
+            "status": "rejected",
+            "supporting_evidence_ids": [],
+            "contradicting_evidence_ids": [
+              "ev-e325fa731a",
+              "ev-65b6456114"
+            ]
+          }
+        ],
+        "elapsed_seconds": 0.002
+      }
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.665903Z",
+      "event_type": "tool_call",
+      "step": "collect_evidence",
+      "summary": "inspect_execution_history returned 1 records from bundle.",
+      "evidence_ids": [
+        "ev-0d2219ab76"
+      ],
+      "tool_or_source": "inspect_execution_history",
+      "operation": "read_execution_and_change_history",
+      "confidence_before": null,
+      "confidence_after": null,
+      "hypotheses_updated": [],
+      "missing_evidence": [],
+      "metadata": {
+        "adapter": "bundle",
+        "tool": "inspect_execution_history",
+        "stage": "artifacts",
+        "operation": "read",
+        "scope": []
+      }
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.666001Z",
+      "event_type": "tool_call",
+      "step": "collect_evidence",
+      "summary": "inspect_dependencies returned 1 records from bundle.",
+      "evidence_ids": [
+        "ev-af3af14959"
+      ],
+      "tool_or_source": "inspect_dependencies",
+      "operation": "read_dependency_topology",
+      "confidence_before": null,
+      "confidence_after": null,
+      "hypotheses_updated": [],
+      "missing_evidence": [],
+      "metadata": {
+        "adapter": "bundle",
+        "tool": "inspect_dependencies",
+        "stage": "artifacts",
+        "operation": "read",
+        "scope": []
+      }
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.666234Z",
+      "event_type": "tool_call",
+      "step": "collect_evidence",
+      "summary": "inspect_configs_and_code returned 2 records from bundle.",
+      "evidence_ids": [
+        "ev-2ff1119817",
+        "ev-68bf02d56d"
+      ],
+      "tool_or_source": "inspect_configs_and_code",
+      "operation": "read_config_and_code_artifacts",
+      "confidence_before": null,
+      "confidence_after": null,
+      "hypotheses_updated": [],
+      "missing_evidence": [],
+      "metadata": {
+        "adapter": "bundle",
+        "tool": "inspect_configs_and_code",
+        "stage": "artifacts",
+        "operation": "read",
+        "scope": []
+      }
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.666483Z",
+      "event_type": "correlation",
+      "step": "correlate_evidence",
+      "summary": "Correlated 6 record(s); triage=incident, domain=auth_connectivity, severity=critical.",
+      "evidence_ids": [
+        "ev-e325fa731a",
+        "ev-65b6456114",
+        "ev-0d2219ab76",
+        "ev-af3af14959",
+        "ev-2ff1119817",
+        "ev-68bf02d56d"
+      ],
+      "tool_or_source": "correlation_engine",
+      "operation": "correlate_and_score",
+      "confidence_before": 55,
+      "confidence_after": 70,
+      "hypotheses_updated": [
+        "hyp-1:supported",
+        "hyp-2:rejected",
+        "hyp-3:rejected"
+      ],
+      "missing_evidence": [],
+      "metadata": {
+        "domain_scores": {
+          "data_pipeline": 0.0,
+          "schema_contract": 0.0,
+          "sql_transformation": 0.0,
+          "gcp_service": 0,
+          "service_degradation": 0.0,
+          "auth_connectivity": 30.5,
+          "infrastructure_config": 0.0,
+          "api_dependency": 0.0,
+          "data_quality": 0.0,
+          "application_code": 0.0
+        }
+      }
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.666656Z",
+      "event_type": "dependency",
+      "step": "trace_dependencies",
+      "summary": "Dependency blast radius: 1 upstream of identity-connector, 0 downstream of identity-connector. 1 show abnormal evidence. 0 potentially affected..",
+      "evidence_ids": [
+        "ev-af3af14959"
+      ],
+      "tool_or_source": "dependency_mapper",
+      "operation": "map_blast_radius",
+      "confidence_before": null,
+      "confidence_after": null,
+      "hypotheses_updated": [],
+      "missing_evidence": [],
+      "metadata": {}
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.666776Z",
+      "event_type": "decision",
+      "step": "evaluate_hypotheses",
+      "summary": "Loop 2 evaluated 3 hypotheses. Sufficient evidence evaluated or investigation budget reached; proceeding to root-cause diagnosis.",
+      "evidence_ids": [],
+      "tool_or_source": "hypothesis_evaluator",
+      "operation": "evaluate_and_route",
+      "confidence_before": null,
+      "confidence_after": null,
+      "hypotheses_updated": [
+        "hyp-1:supported",
+        "hyp-2:rejected",
+        "hyp-3:rejected"
+      ],
+      "missing_evidence": [],
+      "metadata": {
+        "loops": 2,
+        "tool_calls": 5,
+        "next_tools": [],
+        "evaluations": [
+          {
+            "hypothesis_id": "hyp-1",
+            "statement": "Authentication or permission failure affecting identity-connector",
+            "status": "supported",
+            "supporting_evidence_ids": [
+              "ev-e325fa731a",
+              "ev-0d2219ab76",
+              "ev-2ff1119817",
+              "ev-68bf02d56d"
+            ],
+            "contradicting_evidence_ids": []
+          },
+          {
+            "hypothesis_id": "hyp-2",
+            "statement": "Transient telemetry spike or false alarm without sustained service degradation",
+            "status": "rejected",
+            "supporting_evidence_ids": [],
+            "contradicting_evidence_ids": [
+              "ev-e325fa731a",
+              "ev-65b6456114"
+            ]
+          },
+          {
+            "hypothesis_id": "hyp-3",
+            "statement": "Recent runtime configuration or infrastructure resource modification",
+            "status": "rejected",
+            "supporting_evidence_ids": [],
+            "contradicting_evidence_ids": [
+              "ev-e325fa731a",
+              "ev-65b6456114"
+            ]
+          }
+        ],
+        "elapsed_seconds": 0.003
+      }
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.667011Z",
+      "event_type": "diagnosis",
+      "step": "diagnose_root_cause",
+      "summary": "Authentication or permission failure on identity-connector. Repeated HTTP 403 PermissionDenied from lakehouse-bucket; service account lacks storage.objects.get permission. [ev-e325fa731a] Related snapshot: IAM binding replaced roles/storage.objectViewer with roles/logging.logWriter. [ev-68bf02d56d]",
+      "evidence_ids": [
+        "ev-e325fa731a",
+        "ev-65b6456114",
+        "ev-0d2219ab76",
+        "ev-2ff1119817",
+        "ev-68bf02d56d"
+      ],
+      "tool_or_source": "diagnostic_synthesizer",
+      "operation": "diagnose_and_calibrate",
+      "confidence_before": 70,
+      "confidence_after": 70,
+      "hypotheses_updated": [],
+      "missing_evidence": [
+        "Live telemetry (website URL probe or live service logs) was not supplied; only synthetic bundle records were used."
+      ],
+      "metadata": {
+        "confidence_score": 70,
+        "confidence_band": "medium"
+      }
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.667201Z",
+      "event_type": "recommendation",
+      "step": "recommend_remediation",
+      "summary": "Generated unexecuted remediation recommendation: Restore least-privilege read permissions / credentials for infra/iam/identity_connector.tf.",
+      "evidence_ids": [
+        "ev-e325fa731a",
+        "ev-65b6456114",
+        "ev-0d2219ab76",
+        "ev-2ff1119817",
+        "ev-68bf02d56d"
+      ],
+      "tool_or_source": "remediation_planner",
+      "operation": "draft_proposal_readonly",
+      "confidence_before": null,
+      "confidence_after": null,
+      "hypotheses_updated": [],
+      "missing_evidence": [],
+      "metadata": {
+        "recommendation_id": "rem-85c6418f",
+        "execution_allowed": false
+      }
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.667343Z",
+      "event_type": "risk_assessment",
+      "step": "assess_risk",
+      "summary": "Risk assessed as High; probability: Low to medium (qualitative estimate).",
+      "evidence_ids": [],
+      "tool_or_source": "risk_assessor",
+      "operation": "compute_risk_and_impact",
+      "confidence_before": null,
+      "confidence_after": null,
+      "hypotheses_updated": [],
+      "missing_evidence": [
+        "Live telemetry (website URL probe or live service logs) was not supplied; only synthetic bundle records were used.",
+        "Business revenue/SLA impact figures are unavailable in bundle telemetry."
+      ],
+      "metadata": {
+        "risk_level": "High"
+      }
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.667484Z",
+      "event_type": "planning",
+      "step": "plan_validation_rollback",
+      "summary": "Generated 4 proposed validation check(s) and 3 rollback step(s); none executed.",
+      "evidence_ids": [],
+      "tool_or_source": "validation_rollback_planner",
+      "operation": "draft_verification_and_rollback",
+      "confidence_before": null,
+      "confidence_after": null,
+      "hypotheses_updated": [],
+      "missing_evidence": [],
+      "metadata": {}
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.668998Z",
+      "event_type": "approval_gate",
+      "step": "generate_approval_package",
+      "summary": "Validated Level 2 JSON & human-readable approval package ready at Human Approval Gate. Execution status: NOT_EXECUTED.",
+      "evidence_ids": [],
+      "tool_or_source": "approval_package_builder",
+      "operation": "assemble_and_validate_package",
+      "confidence_before": null,
+      "confidence_after": null,
+      "hypotheses_updated": [],
+      "missing_evidence": [],
+      "metadata": {
+        "execution_status": "NOT_EXECUTED",
+        "approval_status": "PENDING"
+      }
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.669195Z",
+      "event_type": "decision",
+      "step": "provider_selection",
+      "summary": "Configured provider: mock; deterministic local inference remains available.",
+      "evidence_ids": [],
+      "tool_or_source": "mock",
+      "operation": "record_provider_usage",
+      "confidence_before": null,
+      "confidence_after": null,
+      "hypotheses_updated": [],
+      "missing_evidence": [],
+      "metadata": {
+        "provider": "mock",
+        "model": "deterministic-local-v2"
+      }
+    }
+  ],
+  "usage": {
+    "provider": "mock",
+    "model": "deterministic-local-v2",
+    "temperature": 0.0,
+    "seed": null,
+    "prompt_versions": {},
+    "model_invocations": 0,
+    "prompt_tokens": 0,
+    "completion_tokens": 0,
+    "token_count_method": "none",
+    "provider_runs": [],
+    "model_perspectives": [],
+    "tool_call_count": 5,
+    "duration_seconds": 0.00595,
+    "process_cpu_seconds": 0.00576,
+    "process_peak_rss_mib": 84.42,
+    "external_api_requests": 0,
+    "model_attempts": [],
+    "provider_errors": [],
+    "source_mode": "scenario"
+  },
+  "safety": {
+    "read_only": true,
+    "secret_redaction_applied": true,
+    "prompt_injection_detected": false,
+    "changes_applied": false,
+    "execution_status": "NOT_EXECUTED"
+  },
+  "follow_up_of": null,
+  "package_version": "2.1.0",
+  "generated_at": "2026-12-28T17:41:23.667651Z",
+  "incident_id": "inc-8b6528ac0b3c",
   "incident_summary": "Connector failing to authenticate against upstream data lake bucket after workload identity update. (component: identity-connector, outcome: incident)",
   "failure_class": "auth_connectivity",
   "severity": "critical",
   "outcome": "incident",
-  "root_cause": "Authentication or permission failure on identity-connector: Repeated HTTP 403 PermissionDenied from lakehouse-bucket; service account lacks storage.objects.get permission.",
+  "root_cause": "Authentication or permission failure on identity-connector. Repeated HTTP 403 PermissionDenied from lakehouse-bucket; service account lacks storage.objects.get permission. [ev-e325fa731a] Related snapshot: IAM binding replaced roles/storage.objectViewer with roles/logging.logWriter. [ev-68bf02d56d]",
   "confidence": 70,
   "confidence_band": "medium",
   "confidence_justification": [
-    "6 supporting record(s); mean evidence-strength rating 0.78.",
+    "5 supporting record(s); mean evidence-strength rating 0.78.",
     "1 independent source cluster(s) corroborate the claim.",
     "Evidence consistency is 100%; 0 contradictory record(s).",
     "Synthetic bundle evidence caps confidence at 70; live telemetry corroboration is absent."
   ],
   "affected_components": [
-    "identity-connector",
-    "lakehouse-bucket"
+    "identity-connector"
   ],
   "incident_timeline": [
     {
@@ -26,7 +644,7 @@
       "type": "change_history",
       "resource": "identity-connector",
       "summary": "Terraform IAM policy change applied at 11:45Z immediately before 403 authentication failures began at 11:48Z.",
-      "evidence_id": "ev-9a1383809c"
+      "evidence_id": "ev-0d2219ab76"
     },
     {
       "timestamp": "2026-12-19T11:45:00Z",
@@ -34,7 +652,7 @@
       "type": "configuration_snapshot",
       "resource": "identity-connector",
       "summary": "IAM binding replaced roles/storage.objectViewer with roles/logging.logWriter.",
-      "evidence_id": "ev-f2cf193fc9"
+      "evidence_id": "ev-68bf02d56d"
     },
     {
       "timestamp": "2026-12-19T11:46:00Z",
@@ -42,7 +660,7 @@
       "type": "service_map",
       "resource": "lakehouse-bucket",
       "summary": "identity-connector reads raw datasets from lakehouse-bucket",
-      "evidence_id": "ev-99fc1e17e6"
+      "evidence_id": "ev-af3af14959"
     },
     {
       "timestamp": "2026-12-19T11:46:00Z",
@@ -50,7 +668,7 @@
       "type": "configuration_snapshot",
       "resource": "identity-connector",
       "summary": "Configured workload identity binding only includes roles/logging.logWriter; required read role roles/storage.objectViewer is missing.",
-      "evidence_id": "ev-2851315f2b"
+      "evidence_id": "ev-2ff1119817"
     },
     {
       "timestamp": "2026-12-19T11:48:00Z",
@@ -58,7 +676,7 @@
       "type": "application_log",
       "resource": "identity-connector",
       "summary": "Repeated HTTP 403 PermissionDenied from lakehouse-bucket; service account lacks storage.objects.get permission.",
-      "evidence_id": "ev-7a913c14f6"
+      "evidence_id": "ev-e325fa731a"
     },
     {
       "timestamp": "2026-12-19T11:50:00Z",
@@ -66,7 +684,7 @@
       "type": "metric",
       "resource": "identity-connector",
       "summary": "Authorization [REDACTED] ratio jumped from 0% to 100% at 11:48Z.",
-      "evidence_id": "ev-17456922d1"
+      "evidence_id": "ev-65b6456114"
     }
   ],
   "dependency_and_blast_radius": {
@@ -82,7 +700,7 @@
         "label": "lakehouse-bucket",
         "affected": false,
         "role": "upstream",
-        "relationship_evidence_id": "ev-99fc1e17e6"
+        "relationship_evidence_id": "ev-af3af14959"
       }
     ],
     "edges": [
@@ -90,25 +708,28 @@
         "source": "lakehouse-bucket",
         "target": "identity-connector",
         "label": "upstream object store",
-        "evidence_id": "ev-99fc1e17e6"
+        "evidence_id": "ev-af3af14959"
       }
     ],
     "upstream": [
       "lakehouse-bucket"
     ],
     "downstream": [],
-    "blast_radius": "1 upstream dependency(ies)"
+    "origin": "identity-connector",
+    "exposed": [],
+    "at_risk": [],
+    "blast_radius": "1 upstream of identity-connector, 0 downstream of identity-connector. 1 show abnormal evidence. 0 potentially affected."
   },
   "evidence": [
     {
-      "evidence_id": "ev-7a913c14f6",
+      "evidence_id": "ev-e325fa731a",
       "source_name": "logs",
       "source_type": "application_log",
       "resource_ref": "identity-connector",
       "event_timestamp": "2026-12-19T11:48:00Z",
-      "retrieved_at": "2026-12-27T17:50:59.120766Z",
+      "retrieved_at": "2026-12-28T17:41:23.665039Z",
       "excerpt": "Repeated HTTP 403 PermissionDenied from lakehouse-bucket; service account lacks storage.objects.get permission.",
-      "content_hash": "e8f819ad4ed3ffd3a25670f760917229f8e05eac0481b505966754023d93151a",
+      "content_hash": "e94b65d02741f64b0d8c2ee949b00bdf9162e70b535e0c8343b0a98c9a9773ee",
       "source_reference": null,
       "redaction_status": "checked",
       "simulated": true,
@@ -116,12 +737,12 @@
       "stage": "telemetry"
     },
     {
-      "evidence_id": "ev-17456922d1",
+      "evidence_id": "ev-65b6456114",
       "source_name": "metrics",
       "source_type": "metric",
       "resource_ref": "identity-connector",
       "event_timestamp": "2026-12-19T11:50:00Z",
-      "retrieved_at": "2026-12-27T17:50:59.120814Z",
+      "retrieved_at": "2026-12-28T17:41:23.665134Z",
       "excerpt": {
         "summary": "Authorization [REDACTED] ratio jumped from 0% to 100% at 11:48Z.",
         "name": "http_403_rate",
@@ -129,7 +750,7 @@
         "baseline": 0,
         "unit": "%"
       },
-      "content_hash": "a233f89ab371e5d4e48feb1df78014539ae00fd98c7d04eca026ecdce67516fe",
+      "content_hash": "8f28595b1dc23fd5745890f929502023eb4b6546c1116718c9549898f8ce1633",
       "source_reference": null,
       "redaction_status": "checked",
       "simulated": true,
@@ -137,14 +758,14 @@
       "stage": "telemetry"
     },
     {
-      "evidence_id": "ev-9a1383809c",
+      "evidence_id": "ev-0d2219ab76",
       "source_name": "history",
       "source_type": "change_history",
       "resource_ref": "identity-connector",
       "event_timestamp": "2026-12-19T11:45:00Z",
-      "retrieved_at": "2026-12-27T17:50:59.121475Z",
+      "retrieved_at": "2026-12-28T17:41:23.665894Z",
       "excerpt": "Terraform IAM policy change applied at 11:45Z immediately before 403 authentication failures began at 11:48Z.",
-      "content_hash": "2706efe1ac7cdee87a5b89000895fe49d9202dfeabad45d0c8a1b643f47298bf",
+      "content_hash": "d59a284a85cfab80c36ac6f9f618615bb5407e46dd3b851b34b9fe5b72432b33",
       "source_reference": null,
       "redaction_status": "checked",
       "simulated": true,
@@ -152,19 +773,19 @@
       "stage": "artifacts"
     },
     {
-      "evidence_id": "ev-99fc1e17e6",
+      "evidence_id": "ev-af3af14959",
       "source_name": "dependency",
       "source_type": "service_map",
       "resource_ref": "lakehouse-bucket",
       "event_timestamp": "2026-12-19T11:46:00Z",
-      "retrieved_at": "2026-12-27T17:50:59.121522Z",
+      "retrieved_at": "2026-12-28T17:41:23.665995Z",
       "excerpt": {
         "summary": "identity-connector reads raw datasets from lakehouse-bucket",
         "source": "lakehouse-bucket",
         "target": "identity-connector",
         "relationship": "upstream object store"
       },
-      "content_hash": "87f04cc59eae2a7eddf9fd1bdc6564a626e6f0dfc9a32f71ab427a223768cfee",
+      "content_hash": "6008926735b6f80f2a4a7bdd6ead04094394457656bf83d1f883c61833ea81d4",
       "source_reference": null,
       "redaction_status": "checked",
       "simulated": true,
@@ -172,14 +793,14 @@
       "stage": "artifacts"
     },
     {
-      "evidence_id": "ev-2851315f2b",
+      "evidence_id": "ev-2ff1119817",
       "source_name": "config",
       "source_type": "configuration_snapshot",
       "resource_ref": "identity-connector",
       "event_timestamp": "2026-12-19T11:46:00Z",
-      "retrieved_at": "2026-12-27T17:50:59.121439Z",
+      "retrieved_at": "2026-12-28T17:41:23.666079Z",
       "excerpt": "Configured workload identity binding only includes roles/logging.logWriter; required read role roles/storage.objectViewer is missing.",
-      "content_hash": "dbe63adc33fb39d332444214b81ecdc2adb2cb78b3e57370417019402ba33f52",
+      "content_hash": "32258c59cb8f7ce2bf701bbd5b4b3b7d9d1779abef3b2fece4a4a906615d3aa3",
       "source_reference": null,
       "redaction_status": "checked",
       "simulated": true,
@@ -187,12 +808,12 @@
       "stage": "artifacts"
     },
     {
-      "evidence_id": "ev-f2cf193fc9",
+      "evidence_id": "ev-68bf02d56d",
       "source_name": "repository_artifact",
       "source_type": "configuration_snapshot",
       "resource_ref": "identity-connector",
       "event_timestamp": "2026-12-19T11:45:00Z",
-      "retrieved_at": "2026-12-27T17:50:59.121600Z",
+      "retrieved_at": "2026-12-28T17:41:23.666225Z",
       "excerpt": {
         "summary": "IAM binding replaced roles/storage.objectViewer with roles/logging.logWriter.",
         "path": "infra/iam/identity_connector.tf",
@@ -201,7 +822,7 @@
         "previous_snippet": "roles = [\"roles/logging.logWriter\", \"roles/storage.objectViewer\"]",
         "commit_sha": null
       },
-      "content_hash": "1ab640ed20b80492a332ea5410b58fccb962e6a8023f7bfda6796223449e0f4f",
+      "content_hash": "a6ecee14178fcc3cdf1137c101c9c741fad2ab732cc2c222a545279ffeb20fac",
       "source_reference": "infra/iam/identity_connector.tf",
       "redaction_status": "checked",
       "simulated": true,
@@ -216,13 +837,13 @@
       "failure_domain": "auth_connectivity",
       "status": "supported",
       "supporting_evidence_ids": [
-        "ev-7a913c14f6",
-        "ev-9a1383809c",
-        "ev-2851315f2b",
-        "ev-f2cf193fc9"
+        "ev-e325fa731a",
+        "ev-0d2219ab76",
+        "ev-2ff1119817",
+        "ev-68bf02d56d"
       ],
       "contradicting_evidence_ids": [],
-      "rationale": "Supported by 4 domain-aligned record(s) (domain score 34.0).",
+      "rationale": "Supported by 4 domain-aligned record(s) (domain score 30.5).",
       "confidence_impact": "Primary supported root-cause hypothesis"
     },
     {
@@ -232,11 +853,10 @@
       "status": "rejected",
       "supporting_evidence_ids": [],
       "contradicting_evidence_ids": [
-        "ev-7a913c14f6",
-        "ev-17456922d1",
-        "ev-9a1383809c"
+        "ev-e325fa731a",
+        "ev-65b6456114"
       ],
-      "rationale": "Rejected: 3 corroborated error/anomaly record(s) contradict a transient false alarm.",
+      "rationale": "Rejected: 2 corroborated error/anomaly record(s) contradict a transient false alarm.",
       "confidence_impact": "Rejected by error evidence"
     },
     {
@@ -246,8 +866,8 @@
       "status": "rejected",
       "supporting_evidence_ids": [],
       "contradicting_evidence_ids": [
-        "ev-7a913c14f6",
-        "ev-17456922d1"
+        "ev-e325fa731a",
+        "ev-65b6456114"
       ],
       "rationale": "Rejected: retrieved logs, metrics, and change artifacts do not implicate this failure domain.",
       "confidence_impact": "Low alignment with retrieved evidence"
@@ -257,7 +877,7 @@
     "Live telemetry (website URL probe or live service logs) was not supplied; only synthetic bundle records were used."
   ],
   "recommended_remediation": {
-    "recommendation_id": "rem-ba496a0f",
+    "recommendation_id": "rem-85c6418f",
     "action": "Restore least-privilege read permissions / credentials for infra/iam/identity_connector.tf.",
     "affected_files_or_services": [
       "identity-connector",
@@ -285,11 +905,11 @@
   },
   "risk_assessment": {
     "risk_level": "High",
-    "probability": "Low-to-Medium (15\u201330% heuristic estimate \u2014 uncalibrated)",
+    "probability": "Low to medium (qualitative estimate)",
     "probability_rationale": "Derived qualitatively from confidence=70/100, 0 contradiction(s), and 2 connected component(s). Not calibrated against historical remediation outcomes.",
     "operational_impact": [
       "Primary affected service: identity-connector.",
-      "Blast radius scope: 1 upstream dependency(ies).",
+      "Blast radius scope: 1 upstream of identity-connector, 0 downstream of identity-connector. 1 show abnormal evidence. 0 potentially affected..",
       "Recommended change target(s): identity-connector, infra/iam/identity_connector.tf."
     ],
     "affected_services_and_dependencies": [
@@ -300,12 +920,12 @@
     "data_loss_or_integrity_risks": "Low direct data-loss risk; verify in-flight request draining during any operator restart.",
     "security_implications": "Verify least-privilege scoping so only object read permissions (not write/admin) are restored.",
     "business_impact": [
-      "Unavailable from technical telemetry \u2014 confirm business criticality, SLA penalty, and user exposure with service owner."
+      "Unavailable from technical telemetry — confirm business criticality, SLA penalty, and user exposure with service owner."
     ],
     "assumptions": [
       "Remediation will be reviewed and manually executed by an authorized engineer outside TraceRoot AI.",
       "Staging/canary verification will precede production rollout where applicable.",
-      "Diagnosis relied partially or wholly on bundle/demo telemetry without live production confirmation."
+      "Verify the simulated findings with production telemetry before planning a change."
     ],
     "unavailable_information": [
       "Live telemetry (website URL probe or live service logs) was not supplied; only synthetic bundle records were used.",
@@ -347,7 +967,7 @@
       "Zero new data-quality or schema contract rejections."
     ],
     "post_remediation_verification_steps": [
-      "Observe identity-connector metrics and logs for 15\u201330 minutes after human-applied change.",
+      "Observe identity-connector metrics and logs for 15–30 minutes after human-applied change.",
       "Confirm downstream consumers clear any accumulated backlog cleanly."
     ]
   },

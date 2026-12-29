@@ -1,0 +1,669 @@
+{
+  "incident_id": "inc-f1f85a22edcd",
+  "generated_at": "2026-12-28T17:41:23.748625Z",
+  "bundle_checksum": "a7e48d1b2e724d50f3f780e275e5878d6d06e6a0d95a7f4711f9c82c26bd5fe3",
+  "execution_status": "NOT_EXECUTED",
+  "safety": {
+    "read_only": true,
+    "secret_redaction_applied": true,
+    "prompt_injection_detected": false,
+    "changes_applied": false,
+    "execution_status": "NOT_EXECUTED"
+  },
+  "usage": {
+    "provider": "mock",
+    "model": "deterministic-local-v2",
+    "temperature": 0.0,
+    "seed": null,
+    "prompt_versions": {},
+    "model_invocations": 0,
+    "prompt_tokens": 0,
+    "completion_tokens": 0,
+    "token_count_method": "none",
+    "provider_runs": [],
+    "model_perspectives": [],
+    "tool_call_count": 5,
+    "duration_seconds": 0.00956,
+    "process_cpu_seconds": 0.00745,
+    "process_peak_rss_mib": 84.55,
+    "external_api_requests": 0,
+    "model_attempts": [],
+    "provider_errors": [],
+    "source_mode": "platform"
+  },
+  "trace": [
+    {
+      "timestamp": "2026-12-28T17:41:23.739756Z",
+      "event_type": "decision",
+      "step": "ingest_signal",
+      "summary": "Signal and telemetry bundle validated, redacted, and checksummed (a7e48d1b2e72); source content treated as untrusted data.",
+      "evidence_ids": [],
+      "tool_or_source": "input_validator",
+      "operation": "validate_and_redact",
+      "confidence_before": null,
+      "confidence_after": null,
+      "hypotheses_updated": [],
+      "missing_evidence": [],
+      "metadata": {
+        "bundle_checksum": "a7e48d1b2e724d50f3f780e275e5878d6d06e6a0d95a7f4711f9c82c26bd5fe3",
+        "deduplication": {
+          "total_alerts": 1,
+          "unique_alerts": 1,
+          "duplicate_count": 0,
+          "duplicate_fingerprints": [],
+          "correlated_groups": [
+            [
+              "dispatch-board"
+            ]
+          ],
+          "independent_components": [],
+          "correlation_classification": "single_signal",
+          "correlation_summary": "Single abnormal signal on dispatch-board; no duplicate alert storm."
+        }
+      }
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.740514Z",
+      "event_type": "decision",
+      "step": "detect_anomaly",
+      "summary": "Initial signal intake recorded (1 unique alert(s)); awaiting read-only evidence collection.",
+      "evidence_ids": [],
+      "tool_or_source": "anomaly_detector",
+      "operation": "initial_triage",
+      "confidence_before": null,
+      "confidence_after": null,
+      "hypotheses_updated": [],
+      "missing_evidence": [],
+      "metadata": {
+        "deduplication": {
+          "total_alerts": 1,
+          "unique_alerts": 1,
+          "duplicate_count": 0,
+          "duplicate_fingerprints": [],
+          "correlated_groups": [
+            [
+              "dispatch-board"
+            ]
+          ],
+          "independent_components": [],
+          "correlation_classification": "single_signal",
+          "correlation_summary": "Single abnormal signal on dispatch-board; no duplicate alert storm."
+        }
+      }
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.740665Z",
+      "event_type": "hypothesis",
+      "step": "generate_hypotheses",
+      "summary": "3 candidate root-cause hypotheses opened from observed symptoms.",
+      "evidence_ids": [],
+      "tool_or_source": "mock",
+      "operation": "open_hypotheses",
+      "confidence_before": null,
+      "confidence_after": null,
+      "hypotheses_updated": [
+        "hyp-1",
+        "hyp-2",
+        "hyp-3"
+      ],
+      "missing_evidence": [],
+      "metadata": {}
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.740793Z",
+      "event_type": "decision",
+      "step": "plan_investigation",
+      "summary": "Planned bounded read-only Pass 1 tools (inspect_dependencies, inspect_logs, query_alerts_and_metrics) for open hypotheses hyp-1, hyp-2, hyp-3.",
+      "evidence_ids": [],
+      "tool_or_source": "investigation_planner",
+      "operation": "select_readonly_tools",
+      "confidence_before": null,
+      "confidence_after": null,
+      "hypotheses_updated": [],
+      "missing_evidence": [],
+      "metadata": {
+        "planned_tools": [
+          "inspect_dependencies",
+          "inspect_logs",
+          "query_alerts_and_metrics"
+        ],
+        "open_hypotheses": [
+          "hyp-1",
+          "hyp-2",
+          "hyp-3"
+        ],
+        "budget": {
+          "max_calls": 10,
+          "max_loops": 2,
+          "max_seconds": 60
+        }
+      }
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.742391Z",
+      "event_type": "tool_call",
+      "step": "collect_evidence",
+      "summary": "inspect_dependencies returned 4 records from platform snapshot.",
+      "evidence_ids": [
+        "ev-88651f074d",
+        "ev-1d9c48f134",
+        "ev-09cb985dd9",
+        "ev-ecde3c4d9a"
+      ],
+      "tool_or_source": "inspect_dependencies",
+      "operation": "read_dependency_topology",
+      "confidence_before": null,
+      "confidence_after": null,
+      "hypotheses_updated": [],
+      "missing_evidence": [],
+      "metadata": {
+        "adapter": "platform snapshot",
+        "tool": "inspect_dependencies",
+        "stage": "telemetry",
+        "operation": "read",
+        "scope": [
+          "dispatch-board",
+          "dispatch-mart",
+          "lane-rollup",
+          "parcel-events"
+        ]
+      }
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.743273Z",
+      "event_type": "tool_call",
+      "step": "collect_evidence",
+      "summary": "inspect_logs returned 3 records from platform snapshot.",
+      "evidence_ids": [
+        "ev-8e48860c72",
+        "ev-0a0ebc6abd",
+        "ev-306af06699"
+      ],
+      "tool_or_source": "inspect_logs",
+      "operation": "read_telemetry_logs",
+      "confidence_before": null,
+      "confidence_after": null,
+      "hypotheses_updated": [],
+      "missing_evidence": [],
+      "metadata": {
+        "adapter": "platform snapshot",
+        "tool": "inspect_logs",
+        "stage": "telemetry",
+        "operation": "read",
+        "scope": [
+          "dispatch-board",
+          "dispatch-mart",
+          "lane-rollup",
+          "parcel-events"
+        ]
+      }
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.743605Z",
+      "event_type": "tool_call",
+      "step": "collect_evidence",
+      "summary": "query_alerts_and_metrics returned 2 records from platform snapshot.",
+      "evidence_ids": [
+        "ev-519c38640b",
+        "ev-72fe240ab5"
+      ],
+      "tool_or_source": "query_alerts_and_metrics",
+      "operation": "read_metrics_and_runs",
+      "confidence_before": null,
+      "confidence_after": null,
+      "hypotheses_updated": [],
+      "missing_evidence": [],
+      "metadata": {
+        "adapter": "platform snapshot",
+        "tool": "query_alerts_and_metrics",
+        "stage": "telemetry",
+        "operation": "read",
+        "scope": [
+          "dispatch-board",
+          "dispatch-mart",
+          "lane-rollup",
+          "parcel-events"
+        ]
+      }
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.744069Z",
+      "event_type": "correlation",
+      "step": "correlate_evidence",
+      "summary": "Correlated 9 record(s); triage=incident, domain=sql_transformation, severity=high.",
+      "evidence_ids": [
+        "ev-88651f074d",
+        "ev-1d9c48f134",
+        "ev-09cb985dd9",
+        "ev-ecde3c4d9a",
+        "ev-8e48860c72",
+        "ev-0a0ebc6abd",
+        "ev-306af06699",
+        "ev-519c38640b",
+        "ev-72fe240ab5"
+      ],
+      "tool_or_source": "correlation_engine",
+      "operation": "correlate_and_score",
+      "confidence_before": 0,
+      "confidence_after": 70,
+      "hypotheses_updated": [
+        "hyp-1:rejected",
+        "hyp-2:rejected",
+        "hyp-3:rejected",
+        "hyp-4:supported"
+      ],
+      "missing_evidence": [],
+      "metadata": {
+        "domain_scores": {
+          "data_pipeline": 0.0,
+          "schema_contract": 0.0,
+          "sql_transformation": 11.0,
+          "gcp_service": 0,
+          "service_degradation": 0.0,
+          "auth_connectivity": 0.0,
+          "infrastructure_config": 0.0,
+          "api_dependency": 0.0,
+          "data_quality": 0.0,
+          "application_code": 0.0
+        }
+      }
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.744366Z",
+      "event_type": "dependency",
+      "step": "trace_dependencies",
+      "summary": "Dependency blast radius: 3 upstream of dispatch-board, 3 downstream of lane-rollup. 3 show abnormal evidence. 1 potentially affected..",
+      "evidence_ids": [
+        "ev-88651f074d",
+        "ev-1d9c48f134",
+        "ev-09cb985dd9",
+        "ev-ecde3c4d9a"
+      ],
+      "tool_or_source": "dependency_mapper",
+      "operation": "map_blast_radius",
+      "confidence_before": null,
+      "confidence_after": null,
+      "hypotheses_updated": [],
+      "missing_evidence": [],
+      "metadata": {}
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.744876Z",
+      "event_type": "decision",
+      "step": "evaluate_hypotheses",
+      "summary": "Loop 1 evaluated 4 hypotheses. Hypotheses require deeper artifact verification; queuing adaptive tools: inspect_configs_and_code, inspect_execution_history.",
+      "evidence_ids": [],
+      "tool_or_source": "hypothesis_evaluator",
+      "operation": "evaluate_and_route",
+      "confidence_before": null,
+      "confidence_after": null,
+      "hypotheses_updated": [
+        "hyp-1:rejected",
+        "hyp-2:rejected",
+        "hyp-3:rejected",
+        "hyp-4:supported"
+      ],
+      "missing_evidence": [],
+      "metadata": {
+        "loops": 1,
+        "tool_calls": 3,
+        "next_tools": [
+          "inspect_configs_and_code",
+          "inspect_execution_history"
+        ],
+        "evaluations": [
+          {
+            "hypothesis_id": "hyp-1",
+            "statement": "Infrastructure or runtime configuration change affecting dispatch-board",
+            "status": "rejected",
+            "supporting_evidence_ids": [],
+            "contradicting_evidence_ids": [
+              "ev-8e48860c72",
+              "ev-0a0ebc6abd"
+            ]
+          },
+          {
+            "hypothesis_id": "hyp-2",
+            "statement": "Application-code defect affecting dispatch-board",
+            "status": "rejected",
+            "supporting_evidence_ids": [],
+            "contradicting_evidence_ids": [
+              "ev-8e48860c72",
+              "ev-0a0ebc6abd"
+            ]
+          },
+          {
+            "hypothesis_id": "hyp-3",
+            "statement": "Transient telemetry spike or false alarm without sustained service degradation",
+            "status": "rejected",
+            "supporting_evidence_ids": [],
+            "contradicting_evidence_ids": [
+              "ev-8e48860c72",
+              "ev-0a0ebc6abd",
+              "ev-306af06699",
+              "ev-519c38640b",
+              "ev-72fe240ab5"
+            ]
+          },
+          {
+            "hypothesis_id": "hyp-4",
+            "statement": "SQL or transformation error affecting dispatch-board",
+            "status": "supported",
+            "supporting_evidence_ids": [
+              "ev-8e48860c72"
+            ],
+            "contradicting_evidence_ids": []
+          }
+        ],
+        "elapsed_seconds": 0.006
+      }
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.745424Z",
+      "event_type": "tool_call",
+      "step": "collect_evidence",
+      "summary": "inspect_configs_and_code returned 1 records from platform snapshot.",
+      "evidence_ids": [
+        "ev-bd1155aff0"
+      ],
+      "tool_or_source": "inspect_configs_and_code",
+      "operation": "read_config_and_code_artifacts",
+      "confidence_before": null,
+      "confidence_after": null,
+      "hypotheses_updated": [],
+      "missing_evidence": [],
+      "metadata": {
+        "adapter": "platform snapshot",
+        "tool": "inspect_configs_and_code",
+        "stage": "artifacts",
+        "operation": "read",
+        "scope": [
+          "dispatch-board",
+          "dispatch-mart",
+          "lane-rollup",
+          "parcel-events"
+        ]
+      }
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.745650Z",
+      "event_type": "tool_call",
+      "step": "collect_evidence",
+      "summary": "inspect_execution_history returned 2 records from platform snapshot.",
+      "evidence_ids": [
+        "ev-28d552aa0b",
+        "ev-545f4458cf"
+      ],
+      "tool_or_source": "inspect_execution_history",
+      "operation": "read_execution_and_change_history",
+      "confidence_before": null,
+      "confidence_after": null,
+      "hypotheses_updated": [],
+      "missing_evidence": [],
+      "metadata": {
+        "adapter": "platform snapshot",
+        "tool": "inspect_execution_history",
+        "stage": "artifacts",
+        "operation": "read",
+        "scope": [
+          "dispatch-board",
+          "dispatch-mart",
+          "lane-rollup",
+          "parcel-events"
+        ]
+      }
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.746023Z",
+      "event_type": "correlation",
+      "step": "correlate_evidence",
+      "summary": "Correlated 12 record(s); triage=incident, domain=sql_transformation, severity=high.",
+      "evidence_ids": [
+        "ev-88651f074d",
+        "ev-1d9c48f134",
+        "ev-09cb985dd9",
+        "ev-ecde3c4d9a",
+        "ev-8e48860c72",
+        "ev-0a0ebc6abd",
+        "ev-306af06699",
+        "ev-519c38640b",
+        "ev-72fe240ab5",
+        "ev-bd1155aff0",
+        "ev-28d552aa0b",
+        "ev-545f4458cf"
+      ],
+      "tool_or_source": "correlation_engine",
+      "operation": "correlate_and_score",
+      "confidence_before": 70,
+      "confidence_after": 70,
+      "hypotheses_updated": [
+        "hyp-1:rejected",
+        "hyp-2:rejected",
+        "hyp-3:rejected",
+        "hyp-4:supported"
+      ],
+      "missing_evidence": [],
+      "metadata": {
+        "domain_scores": {
+          "data_pipeline": 2.0,
+          "schema_contract": 0.0,
+          "sql_transformation": 18.0,
+          "gcp_service": 0,
+          "service_degradation": 0.0,
+          "auth_connectivity": 0.0,
+          "infrastructure_config": 0.0,
+          "api_dependency": 0.0,
+          "data_quality": 0.0,
+          "application_code": 0.0
+        }
+      }
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.746299Z",
+      "event_type": "dependency",
+      "step": "trace_dependencies",
+      "summary": "Dependency blast radius: 3 upstream of dispatch-board, 3 downstream of lane-rollup. 3 show abnormal evidence. 1 potentially affected..",
+      "evidence_ids": [
+        "ev-88651f074d",
+        "ev-1d9c48f134",
+        "ev-09cb985dd9",
+        "ev-ecde3c4d9a"
+      ],
+      "tool_or_source": "dependency_mapper",
+      "operation": "map_blast_radius",
+      "confidence_before": null,
+      "confidence_after": null,
+      "hypotheses_updated": [],
+      "missing_evidence": [],
+      "metadata": {}
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.746425Z",
+      "event_type": "decision",
+      "step": "evaluate_hypotheses",
+      "summary": "Loop 2 evaluated 4 hypotheses. Sufficient evidence evaluated or investigation budget reached; proceeding to root-cause diagnosis.",
+      "evidence_ids": [],
+      "tool_or_source": "hypothesis_evaluator",
+      "operation": "evaluate_and_route",
+      "confidence_before": null,
+      "confidence_after": null,
+      "hypotheses_updated": [
+        "hyp-1:rejected",
+        "hyp-2:rejected",
+        "hyp-3:rejected",
+        "hyp-4:supported"
+      ],
+      "missing_evidence": [],
+      "metadata": {
+        "loops": 2,
+        "tool_calls": 5,
+        "next_tools": [],
+        "evaluations": [
+          {
+            "hypothesis_id": "hyp-1",
+            "statement": "Infrastructure or runtime configuration change affecting dispatch-board",
+            "status": "rejected",
+            "supporting_evidence_ids": [],
+            "contradicting_evidence_ids": [
+              "ev-8e48860c72",
+              "ev-0a0ebc6abd"
+            ]
+          },
+          {
+            "hypothesis_id": "hyp-2",
+            "statement": "Application-code defect affecting dispatch-board",
+            "status": "rejected",
+            "supporting_evidence_ids": [],
+            "contradicting_evidence_ids": [
+              "ev-8e48860c72",
+              "ev-0a0ebc6abd"
+            ]
+          },
+          {
+            "hypothesis_id": "hyp-3",
+            "statement": "Transient telemetry spike or false alarm without sustained service degradation",
+            "status": "rejected",
+            "supporting_evidence_ids": [],
+            "contradicting_evidence_ids": [
+              "ev-8e48860c72",
+              "ev-0a0ebc6abd",
+              "ev-306af06699",
+              "ev-519c38640b",
+              "ev-72fe240ab5"
+            ]
+          },
+          {
+            "hypothesis_id": "hyp-4",
+            "statement": "SQL or transformation error affecting dispatch-board",
+            "status": "supported",
+            "supporting_evidence_ids": [
+              "ev-8e48860c72",
+              "ev-bd1155aff0"
+            ],
+            "contradicting_evidence_ids": []
+          }
+        ],
+        "elapsed_seconds": 0.007
+      }
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.746769Z",
+      "event_type": "diagnosis",
+      "step": "diagnose_root_cause",
+      "summary": "SQL or transformation error on lane-rollup. SQL compilation error. Column s.hub_id is neither grouped nor aggregated in the SELECT list. [ev-8e48860c72] Related snapshot: Revision 8fad21 selects hub_id but retains GROUP BY lane_id. [ev-bd1155aff0]",
+      "evidence_ids": [
+        "ev-8e48860c72",
+        "ev-0a0ebc6abd",
+        "ev-306af06699",
+        "ev-519c38640b",
+        "ev-72fe240ab5",
+        "ev-bd1155aff0"
+      ],
+      "tool_or_source": "diagnostic_synthesizer",
+      "operation": "diagnose_and_calibrate",
+      "confidence_before": 70,
+      "confidence_after": 70,
+      "hypotheses_updated": [],
+      "missing_evidence": [
+        "Live telemetry (website URL probe or live service logs) was not supplied; only synthetic bundle records were used.",
+        "Confirm the intended aggregation grain and expected control totals with the report owner."
+      ],
+      "metadata": {
+        "confidence_score": 70,
+        "confidence_band": "medium"
+      }
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.746997Z",
+      "event_type": "recommendation",
+      "step": "recommend_remediation",
+      "summary": "Generated unexecuted remediation recommendation: Fix SQL GROUP BY / compilation error in warehouse/marts/lanes.sql (or revert commit 8fad21).",
+      "evidence_ids": [
+        "ev-8e48860c72",
+        "ev-0a0ebc6abd",
+        "ev-306af06699",
+        "ev-519c38640b",
+        "ev-72fe240ab5",
+        "ev-bd1155aff0"
+      ],
+      "tool_or_source": "remediation_planner",
+      "operation": "draft_proposal_readonly",
+      "confidence_before": null,
+      "confidence_after": null,
+      "hypotheses_updated": [],
+      "missing_evidence": [],
+      "metadata": {
+        "recommendation_id": "rem-c40c2259",
+        "execution_allowed": false
+      }
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.747149Z",
+      "event_type": "risk_assessment",
+      "step": "assess_risk",
+      "summary": "Risk assessed as High; probability: Low to medium (qualitative estimate).",
+      "evidence_ids": [],
+      "tool_or_source": "risk_assessor",
+      "operation": "compute_risk_and_impact",
+      "confidence_before": null,
+      "confidence_after": null,
+      "hypotheses_updated": [],
+      "missing_evidence": [
+        "Live telemetry (website URL probe or live service logs) was not supplied; only synthetic bundle records were used.",
+        "Confirm the intended aggregation grain and expected control totals with the report owner.",
+        "Business revenue/SLA impact figures are unavailable in bundle telemetry."
+      ],
+      "metadata": {
+        "risk_level": "High"
+      }
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.747306Z",
+      "event_type": "planning",
+      "step": "plan_validation_rollback",
+      "summary": "Generated 4 proposed validation check(s) and 3 rollback step(s); none executed.",
+      "evidence_ids": [],
+      "tool_or_source": "validation_rollback_planner",
+      "operation": "draft_verification_and_rollback",
+      "confidence_before": null,
+      "confidence_after": null,
+      "hypotheses_updated": [],
+      "missing_evidence": [],
+      "metadata": {}
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.748401Z",
+      "event_type": "approval_gate",
+      "step": "generate_approval_package",
+      "summary": "Validated Level 2 JSON & human-readable approval package ready at Human Approval Gate. Execution status: NOT_EXECUTED.",
+      "evidence_ids": [],
+      "tool_or_source": "approval_package_builder",
+      "operation": "assemble_and_validate_package",
+      "confidence_before": null,
+      "confidence_after": null,
+      "hypotheses_updated": [],
+      "missing_evidence": [],
+      "metadata": {
+        "execution_status": "NOT_EXECUTED",
+        "approval_status": "PENDING"
+      }
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.748547Z",
+      "event_type": "decision",
+      "step": "provider_selection",
+      "summary": "Configured provider: mock; deterministic local inference remains available.",
+      "evidence_ids": [],
+      "tool_or_source": "mock",
+      "operation": "record_provider_usage",
+      "confidence_before": null,
+      "confidence_after": null,
+      "hypotheses_updated": [],
+      "missing_evidence": [],
+      "metadata": {
+        "provider": "mock",
+        "model": "deterministic-local-v2"
+      }
+    }
+  ]
+}

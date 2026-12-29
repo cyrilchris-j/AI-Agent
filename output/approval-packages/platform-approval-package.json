@@ -1,0 +1,1329 @@
+{
+  "initial_signal": {
+    "title": "Dispatch dashboard missed its freshness SLA",
+    "component": "dispatch-board",
+    "observed_at": "2026-12-27T08:30:00Z",
+    "description": "The last completed refresh was 42 minutes ago. The target is 15 minutes.",
+    "source": "api"
+  },
+  "detection": {
+    "is_incident": true,
+    "evidence_ids": [
+      "ev-8e48860c72",
+      "ev-0a0ebc6abd",
+      "ev-306af06699",
+      "ev-519c38640b",
+      "ev-72fe240ab5"
+    ],
+    "outcome": "incident",
+    "classification": "sql_transformation",
+    "severity": "high",
+    "first_affected_component": "dispatch-board",
+    "symptom": "The last completed refresh was 42 minutes ago. The target is 15 minutes.",
+    "business_impact": "Unavailable from technical telemetry — verify business SLA mapping.",
+    "sla_impact": "Unknown",
+    "rationale": "High severity based on unspecified environment, production outage cues=False, high-impact cues=True, SLA context=Unknown. Corroborated 5 abnormal telemetry signal(s) across retrieved sources.",
+    "origin_component": "lane-rollup"
+  },
+  "causal_chain": [
+    "Signal at dispatch-board: The last completed refresh was 42 minutes ago. The target is 15 minutes.",
+    "[ev-bd1155aff0] 2026-12-27T07:56:00Z · lane-rollup · Revision 8fad21 selects hub_id but retains GROUP BY lane_id.",
+    "[ev-8e48860c72] 2026-12-27T08:01:00Z · lane-rollup · SQL compilation error. Column s.hub_id is neither grouped nor aggregated in the SELECT list.",
+    "[ev-72fe240ab5] 2026-12-27T08:02:00Z · lane-rollup · Completed partitions fell to 0.",
+    "[ev-0a0ebc6abd] 2026-12-27T08:04:00Z · dispatch-mart · Partition publish stopped while waiting for lane-rollup.",
+    "[ev-306af06699] 2026-12-27T08:29:00Z · dispatch-board · Refresh failed. No new partition in dispatch-mart.",
+    "[ev-519c38640b] 2026-12-27T08:29:30Z · dispatch-board · Refresh age 42 min exceeds the 15 min freshness SLA.",
+    "[ev-1d9c48f134] lane-rollup → dispatch-mart (materializes lane totals, also abnormal).",
+    "[ev-09cb985dd9] dispatch-mart → dispatch-board (publishes the latest successful partition, also abnormal).",
+    "[ev-ecde3c4d9a] dispatch-mart → capacity-report (feeds hourly report, exposure only)."
+  ],
+  "supporting_evidence_ids": [
+    "ev-8e48860c72",
+    "ev-0a0ebc6abd",
+    "ev-306af06699",
+    "ev-519c38640b",
+    "ev-72fe240ab5",
+    "ev-bd1155aff0"
+  ],
+  "contradicting_evidence_ids": [],
+  "investigation_trace": [
+    {
+      "timestamp": "2026-12-28T17:41:23.739756Z",
+      "event_type": "decision",
+      "step": "ingest_signal",
+      "summary": "Signal and telemetry bundle validated, redacted, and checksummed (a7e48d1b2e72); source content treated as untrusted data.",
+      "evidence_ids": [],
+      "tool_or_source": "input_validator",
+      "operation": "validate_and_redact",
+      "confidence_before": null,
+      "confidence_after": null,
+      "hypotheses_updated": [],
+      "missing_evidence": [],
+      "metadata": {
+        "bundle_checksum": "a7e48d1b2e724d50f3f780e275e5878d6d06e6a0d95a7f4711f9c82c26bd5fe3",
+        "deduplication": {
+          "total_alerts": 1,
+          "unique_alerts": 1,
+          "duplicate_count": 0,
+          "duplicate_fingerprints": [],
+          "correlated_groups": [
+            [
+              "dispatch-board"
+            ]
+          ],
+          "independent_components": [],
+          "correlation_classification": "single_signal",
+          "correlation_summary": "Single abnormal signal on dispatch-board; no duplicate alert storm."
+        }
+      }
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.740514Z",
+      "event_type": "decision",
+      "step": "detect_anomaly",
+      "summary": "Initial signal intake recorded (1 unique alert(s)); awaiting read-only evidence collection.",
+      "evidence_ids": [],
+      "tool_or_source": "anomaly_detector",
+      "operation": "initial_triage",
+      "confidence_before": null,
+      "confidence_after": null,
+      "hypotheses_updated": [],
+      "missing_evidence": [],
+      "metadata": {
+        "deduplication": {
+          "total_alerts": 1,
+          "unique_alerts": 1,
+          "duplicate_count": 0,
+          "duplicate_fingerprints": [],
+          "correlated_groups": [
+            [
+              "dispatch-board"
+            ]
+          ],
+          "independent_components": [],
+          "correlation_classification": "single_signal",
+          "correlation_summary": "Single abnormal signal on dispatch-board; no duplicate alert storm."
+        }
+      }
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.740665Z",
+      "event_type": "hypothesis",
+      "step": "generate_hypotheses",
+      "summary": "3 candidate root-cause hypotheses opened from observed symptoms.",
+      "evidence_ids": [],
+      "tool_or_source": "mock",
+      "operation": "open_hypotheses",
+      "confidence_before": null,
+      "confidence_after": null,
+      "hypotheses_updated": [
+        "hyp-1",
+        "hyp-2",
+        "hyp-3"
+      ],
+      "missing_evidence": [],
+      "metadata": {}
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.740793Z",
+      "event_type": "decision",
+      "step": "plan_investigation",
+      "summary": "Planned bounded read-only Pass 1 tools (inspect_dependencies, inspect_logs, query_alerts_and_metrics) for open hypotheses hyp-1, hyp-2, hyp-3.",
+      "evidence_ids": [],
+      "tool_or_source": "investigation_planner",
+      "operation": "select_readonly_tools",
+      "confidence_before": null,
+      "confidence_after": null,
+      "hypotheses_updated": [],
+      "missing_evidence": [],
+      "metadata": {
+        "planned_tools": [
+          "inspect_dependencies",
+          "inspect_logs",
+          "query_alerts_and_metrics"
+        ],
+        "open_hypotheses": [
+          "hyp-1",
+          "hyp-2",
+          "hyp-3"
+        ],
+        "budget": {
+          "max_calls": 10,
+          "max_loops": 2,
+          "max_seconds": 60
+        }
+      }
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.742391Z",
+      "event_type": "tool_call",
+      "step": "collect_evidence",
+      "summary": "inspect_dependencies returned 4 records from platform snapshot.",
+      "evidence_ids": [
+        "ev-88651f074d",
+        "ev-1d9c48f134",
+        "ev-09cb985dd9",
+        "ev-ecde3c4d9a"
+      ],
+      "tool_or_source": "inspect_dependencies",
+      "operation": "read_dependency_topology",
+      "confidence_before": null,
+      "confidence_after": null,
+      "hypotheses_updated": [],
+      "missing_evidence": [],
+      "metadata": {
+        "adapter": "platform snapshot",
+        "tool": "inspect_dependencies",
+        "stage": "telemetry",
+        "operation": "read",
+        "scope": [
+          "dispatch-board",
+          "dispatch-mart",
+          "lane-rollup",
+          "parcel-events"
+        ]
+      }
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.743273Z",
+      "event_type": "tool_call",
+      "step": "collect_evidence",
+      "summary": "inspect_logs returned 3 records from platform snapshot.",
+      "evidence_ids": [
+        "ev-8e48860c72",
+        "ev-0a0ebc6abd",
+        "ev-306af06699"
+      ],
+      "tool_or_source": "inspect_logs",
+      "operation": "read_telemetry_logs",
+      "confidence_before": null,
+      "confidence_after": null,
+      "hypotheses_updated": [],
+      "missing_evidence": [],
+      "metadata": {
+        "adapter": "platform snapshot",
+        "tool": "inspect_logs",
+        "stage": "telemetry",
+        "operation": "read",
+        "scope": [
+          "dispatch-board",
+          "dispatch-mart",
+          "lane-rollup",
+          "parcel-events"
+        ]
+      }
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.743605Z",
+      "event_type": "tool_call",
+      "step": "collect_evidence",
+      "summary": "query_alerts_and_metrics returned 2 records from platform snapshot.",
+      "evidence_ids": [
+        "ev-519c38640b",
+        "ev-72fe240ab5"
+      ],
+      "tool_or_source": "query_alerts_and_metrics",
+      "operation": "read_metrics_and_runs",
+      "confidence_before": null,
+      "confidence_after": null,
+      "hypotheses_updated": [],
+      "missing_evidence": [],
+      "metadata": {
+        "adapter": "platform snapshot",
+        "tool": "query_alerts_and_metrics",
+        "stage": "telemetry",
+        "operation": "read",
+        "scope": [
+          "dispatch-board",
+          "dispatch-mart",
+          "lane-rollup",
+          "parcel-events"
+        ]
+      }
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.744069Z",
+      "event_type": "correlation",
+      "step": "correlate_evidence",
+      "summary": "Correlated 9 record(s); triage=incident, domain=sql_transformation, severity=high.",
+      "evidence_ids": [
+        "ev-88651f074d",
+        "ev-1d9c48f134",
+        "ev-09cb985dd9",
+        "ev-ecde3c4d9a",
+        "ev-8e48860c72",
+        "ev-0a0ebc6abd",
+        "ev-306af06699",
+        "ev-519c38640b",
+        "ev-72fe240ab5"
+      ],
+      "tool_or_source": "correlation_engine",
+      "operation": "correlate_and_score",
+      "confidence_before": 0,
+      "confidence_after": 70,
+      "hypotheses_updated": [
+        "hyp-1:rejected",
+        "hyp-2:rejected",
+        "hyp-3:rejected",
+        "hyp-4:supported"
+      ],
+      "missing_evidence": [],
+      "metadata": {
+        "domain_scores": {
+          "data_pipeline": 0.0,
+          "schema_contract": 0.0,
+          "sql_transformation": 11.0,
+          "gcp_service": 0,
+          "service_degradation": 0.0,
+          "auth_connectivity": 0.0,
+          "infrastructure_config": 0.0,
+          "api_dependency": 0.0,
+          "data_quality": 0.0,
+          "application_code": 0.0
+        }
+      }
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.744366Z",
+      "event_type": "dependency",
+      "step": "trace_dependencies",
+      "summary": "Dependency blast radius: 3 upstream of dispatch-board, 3 downstream of lane-rollup. 3 show abnormal evidence. 1 potentially affected..",
+      "evidence_ids": [
+        "ev-88651f074d",
+        "ev-1d9c48f134",
+        "ev-09cb985dd9",
+        "ev-ecde3c4d9a"
+      ],
+      "tool_or_source": "dependency_mapper",
+      "operation": "map_blast_radius",
+      "confidence_before": null,
+      "confidence_after": null,
+      "hypotheses_updated": [],
+      "missing_evidence": [],
+      "metadata": {}
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.744876Z",
+      "event_type": "decision",
+      "step": "evaluate_hypotheses",
+      "summary": "Loop 1 evaluated 4 hypotheses. Hypotheses require deeper artifact verification; queuing adaptive tools: inspect_configs_and_code, inspect_execution_history.",
+      "evidence_ids": [],
+      "tool_or_source": "hypothesis_evaluator",
+      "operation": "evaluate_and_route",
+      "confidence_before": null,
+      "confidence_after": null,
+      "hypotheses_updated": [
+        "hyp-1:rejected",
+        "hyp-2:rejected",
+        "hyp-3:rejected",
+        "hyp-4:supported"
+      ],
+      "missing_evidence": [],
+      "metadata": {
+        "loops": 1,
+        "tool_calls": 3,
+        "next_tools": [
+          "inspect_configs_and_code",
+          "inspect_execution_history"
+        ],
+        "evaluations": [
+          {
+            "hypothesis_id": "hyp-1",
+            "statement": "Infrastructure or runtime configuration change affecting dispatch-board",
+            "status": "rejected",
+            "supporting_evidence_ids": [],
+            "contradicting_evidence_ids": [
+              "ev-8e48860c72",
+              "ev-0a0ebc6abd"
+            ]
+          },
+          {
+            "hypothesis_id": "hyp-2",
+            "statement": "Application-code defect affecting dispatch-board",
+            "status": "rejected",
+            "supporting_evidence_ids": [],
+            "contradicting_evidence_ids": [
+              "ev-8e48860c72",
+              "ev-0a0ebc6abd"
+            ]
+          },
+          {
+            "hypothesis_id": "hyp-3",
+            "statement": "Transient telemetry spike or false alarm without sustained service degradation",
+            "status": "rejected",
+            "supporting_evidence_ids": [],
+            "contradicting_evidence_ids": [
+              "ev-8e48860c72",
+              "ev-0a0ebc6abd",
+              "ev-306af06699",
+              "ev-519c38640b",
+              "ev-72fe240ab5"
+            ]
+          },
+          {
+            "hypothesis_id": "hyp-4",
+            "statement": "SQL or transformation error affecting dispatch-board",
+            "status": "supported",
+            "supporting_evidence_ids": [
+              "ev-8e48860c72"
+            ],
+            "contradicting_evidence_ids": []
+          }
+        ],
+        "elapsed_seconds": 0.006
+      }
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.745424Z",
+      "event_type": "tool_call",
+      "step": "collect_evidence",
+      "summary": "inspect_configs_and_code returned 1 records from platform snapshot.",
+      "evidence_ids": [
+        "ev-bd1155aff0"
+      ],
+      "tool_or_source": "inspect_configs_and_code",
+      "operation": "read_config_and_code_artifacts",
+      "confidence_before": null,
+      "confidence_after": null,
+      "hypotheses_updated": [],
+      "missing_evidence": [],
+      "metadata": {
+        "adapter": "platform snapshot",
+        "tool": "inspect_configs_and_code",
+        "stage": "artifacts",
+        "operation": "read",
+        "scope": [
+          "dispatch-board",
+          "dispatch-mart",
+          "lane-rollup",
+          "parcel-events"
+        ]
+      }
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.745650Z",
+      "event_type": "tool_call",
+      "step": "collect_evidence",
+      "summary": "inspect_execution_history returned 2 records from platform snapshot.",
+      "evidence_ids": [
+        "ev-28d552aa0b",
+        "ev-545f4458cf"
+      ],
+      "tool_or_source": "inspect_execution_history",
+      "operation": "read_execution_and_change_history",
+      "confidence_before": null,
+      "confidence_after": null,
+      "hypotheses_updated": [],
+      "missing_evidence": [],
+      "metadata": {
+        "adapter": "platform snapshot",
+        "tool": "inspect_execution_history",
+        "stage": "artifacts",
+        "operation": "read",
+        "scope": [
+          "dispatch-board",
+          "dispatch-mart",
+          "lane-rollup",
+          "parcel-events"
+        ]
+      }
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.746023Z",
+      "event_type": "correlation",
+      "step": "correlate_evidence",
+      "summary": "Correlated 12 record(s); triage=incident, domain=sql_transformation, severity=high.",
+      "evidence_ids": [
+        "ev-88651f074d",
+        "ev-1d9c48f134",
+        "ev-09cb985dd9",
+        "ev-ecde3c4d9a",
+        "ev-8e48860c72",
+        "ev-0a0ebc6abd",
+        "ev-306af06699",
+        "ev-519c38640b",
+        "ev-72fe240ab5",
+        "ev-bd1155aff0",
+        "ev-28d552aa0b",
+        "ev-545f4458cf"
+      ],
+      "tool_or_source": "correlation_engine",
+      "operation": "correlate_and_score",
+      "confidence_before": 70,
+      "confidence_after": 70,
+      "hypotheses_updated": [
+        "hyp-1:rejected",
+        "hyp-2:rejected",
+        "hyp-3:rejected",
+        "hyp-4:supported"
+      ],
+      "missing_evidence": [],
+      "metadata": {
+        "domain_scores": {
+          "data_pipeline": 2.0,
+          "schema_contract": 0.0,
+          "sql_transformation": 18.0,
+          "gcp_service": 0,
+          "service_degradation": 0.0,
+          "auth_connectivity": 0.0,
+          "infrastructure_config": 0.0,
+          "api_dependency": 0.0,
+          "data_quality": 0.0,
+          "application_code": 0.0
+        }
+      }
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.746299Z",
+      "event_type": "dependency",
+      "step": "trace_dependencies",
+      "summary": "Dependency blast radius: 3 upstream of dispatch-board, 3 downstream of lane-rollup. 3 show abnormal evidence. 1 potentially affected..",
+      "evidence_ids": [
+        "ev-88651f074d",
+        "ev-1d9c48f134",
+        "ev-09cb985dd9",
+        "ev-ecde3c4d9a"
+      ],
+      "tool_or_source": "dependency_mapper",
+      "operation": "map_blast_radius",
+      "confidence_before": null,
+      "confidence_after": null,
+      "hypotheses_updated": [],
+      "missing_evidence": [],
+      "metadata": {}
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.746425Z",
+      "event_type": "decision",
+      "step": "evaluate_hypotheses",
+      "summary": "Loop 2 evaluated 4 hypotheses. Sufficient evidence evaluated or investigation budget reached; proceeding to root-cause diagnosis.",
+      "evidence_ids": [],
+      "tool_or_source": "hypothesis_evaluator",
+      "operation": "evaluate_and_route",
+      "confidence_before": null,
+      "confidence_after": null,
+      "hypotheses_updated": [
+        "hyp-1:rejected",
+        "hyp-2:rejected",
+        "hyp-3:rejected",
+        "hyp-4:supported"
+      ],
+      "missing_evidence": [],
+      "metadata": {
+        "loops": 2,
+        "tool_calls": 5,
+        "next_tools": [],
+        "evaluations": [
+          {
+            "hypothesis_id": "hyp-1",
+            "statement": "Infrastructure or runtime configuration change affecting dispatch-board",
+            "status": "rejected",
+            "supporting_evidence_ids": [],
+            "contradicting_evidence_ids": [
+              "ev-8e48860c72",
+              "ev-0a0ebc6abd"
+            ]
+          },
+          {
+            "hypothesis_id": "hyp-2",
+            "statement": "Application-code defect affecting dispatch-board",
+            "status": "rejected",
+            "supporting_evidence_ids": [],
+            "contradicting_evidence_ids": [
+              "ev-8e48860c72",
+              "ev-0a0ebc6abd"
+            ]
+          },
+          {
+            "hypothesis_id": "hyp-3",
+            "statement": "Transient telemetry spike or false alarm without sustained service degradation",
+            "status": "rejected",
+            "supporting_evidence_ids": [],
+            "contradicting_evidence_ids": [
+              "ev-8e48860c72",
+              "ev-0a0ebc6abd",
+              "ev-306af06699",
+              "ev-519c38640b",
+              "ev-72fe240ab5"
+            ]
+          },
+          {
+            "hypothesis_id": "hyp-4",
+            "statement": "SQL or transformation error affecting dispatch-board",
+            "status": "supported",
+            "supporting_evidence_ids": [
+              "ev-8e48860c72",
+              "ev-bd1155aff0"
+            ],
+            "contradicting_evidence_ids": []
+          }
+        ],
+        "elapsed_seconds": 0.007
+      }
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.746769Z",
+      "event_type": "diagnosis",
+      "step": "diagnose_root_cause",
+      "summary": "SQL or transformation error on lane-rollup. SQL compilation error. Column s.hub_id is neither grouped nor aggregated in the SELECT list. [ev-8e48860c72] Related snapshot: Revision 8fad21 selects hub_id but retains GROUP BY lane_id. [ev-bd1155aff0]",
+      "evidence_ids": [
+        "ev-8e48860c72",
+        "ev-0a0ebc6abd",
+        "ev-306af06699",
+        "ev-519c38640b",
+        "ev-72fe240ab5",
+        "ev-bd1155aff0"
+      ],
+      "tool_or_source": "diagnostic_synthesizer",
+      "operation": "diagnose_and_calibrate",
+      "confidence_before": 70,
+      "confidence_after": 70,
+      "hypotheses_updated": [],
+      "missing_evidence": [
+        "Live telemetry (website URL probe or live service logs) was not supplied; only synthetic bundle records were used.",
+        "Confirm the intended aggregation grain and expected control totals with the report owner."
+      ],
+      "metadata": {
+        "confidence_score": 70,
+        "confidence_band": "medium"
+      }
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.746997Z",
+      "event_type": "recommendation",
+      "step": "recommend_remediation",
+      "summary": "Generated unexecuted remediation recommendation: Fix SQL GROUP BY / compilation error in warehouse/marts/lanes.sql (or revert commit 8fad21).",
+      "evidence_ids": [
+        "ev-8e48860c72",
+        "ev-0a0ebc6abd",
+        "ev-306af06699",
+        "ev-519c38640b",
+        "ev-72fe240ab5",
+        "ev-bd1155aff0"
+      ],
+      "tool_or_source": "remediation_planner",
+      "operation": "draft_proposal_readonly",
+      "confidence_before": null,
+      "confidence_after": null,
+      "hypotheses_updated": [],
+      "missing_evidence": [],
+      "metadata": {
+        "recommendation_id": "rem-c40c2259",
+        "execution_allowed": false
+      }
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.747149Z",
+      "event_type": "risk_assessment",
+      "step": "assess_risk",
+      "summary": "Risk assessed as High; probability: Low to medium (qualitative estimate).",
+      "evidence_ids": [],
+      "tool_or_source": "risk_assessor",
+      "operation": "compute_risk_and_impact",
+      "confidence_before": null,
+      "confidence_after": null,
+      "hypotheses_updated": [],
+      "missing_evidence": [
+        "Live telemetry (website URL probe or live service logs) was not supplied; only synthetic bundle records were used.",
+        "Confirm the intended aggregation grain and expected control totals with the report owner.",
+        "Business revenue/SLA impact figures are unavailable in bundle telemetry."
+      ],
+      "metadata": {
+        "risk_level": "High"
+      }
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.747306Z",
+      "event_type": "planning",
+      "step": "plan_validation_rollback",
+      "summary": "Generated 4 proposed validation check(s) and 3 rollback step(s); none executed.",
+      "evidence_ids": [],
+      "tool_or_source": "validation_rollback_planner",
+      "operation": "draft_verification_and_rollback",
+      "confidence_before": null,
+      "confidence_after": null,
+      "hypotheses_updated": [],
+      "missing_evidence": [],
+      "metadata": {}
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.748401Z",
+      "event_type": "approval_gate",
+      "step": "generate_approval_package",
+      "summary": "Validated Level 2 JSON & human-readable approval package ready at Human Approval Gate. Execution status: NOT_EXECUTED.",
+      "evidence_ids": [],
+      "tool_or_source": "approval_package_builder",
+      "operation": "assemble_and_validate_package",
+      "confidence_before": null,
+      "confidence_after": null,
+      "hypotheses_updated": [],
+      "missing_evidence": [],
+      "metadata": {
+        "execution_status": "NOT_EXECUTED",
+        "approval_status": "PENDING"
+      }
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.748547Z",
+      "event_type": "decision",
+      "step": "provider_selection",
+      "summary": "Configured provider: mock; deterministic local inference remains available.",
+      "evidence_ids": [],
+      "tool_or_source": "mock",
+      "operation": "record_provider_usage",
+      "confidence_before": null,
+      "confidence_after": null,
+      "hypotheses_updated": [],
+      "missing_evidence": [],
+      "metadata": {
+        "provider": "mock",
+        "model": "deterministic-local-v2"
+      }
+    }
+  ],
+  "usage": {
+    "provider": "mock",
+    "model": "deterministic-local-v2",
+    "temperature": 0.0,
+    "seed": null,
+    "prompt_versions": {},
+    "model_invocations": 0,
+    "prompt_tokens": 0,
+    "completion_tokens": 0,
+    "token_count_method": "none",
+    "provider_runs": [],
+    "model_perspectives": [],
+    "tool_call_count": 5,
+    "duration_seconds": 0.00956,
+    "process_cpu_seconds": 0.00745,
+    "process_peak_rss_mib": 84.55,
+    "external_api_requests": 0,
+    "model_attempts": [],
+    "provider_errors": [],
+    "source_mode": "platform"
+  },
+  "safety": {
+    "read_only": true,
+    "secret_redaction_applied": true,
+    "prompt_injection_detected": false,
+    "changes_applied": false,
+    "execution_status": "NOT_EXECUTED"
+  },
+  "follow_up_of": null,
+  "package_version": "2.1.0",
+  "generated_at": "2026-12-28T17:41:23.747643Z",
+  "incident_id": "inc-f1f85a22edcd",
+  "incident_summary": "The last completed refresh was 42 minutes ago. The target is 15 minutes. (component: dispatch-board, outcome: incident)",
+  "failure_class": "sql_transformation",
+  "severity": "high",
+  "outcome": "incident",
+  "root_cause": "SQL or transformation error on lane-rollup. SQL compilation error. Column s.hub_id is neither grouped nor aggregated in the SELECT list. [ev-8e48860c72] Related snapshot: Revision 8fad21 selects hub_id but retains GROUP BY lane_id. [ev-bd1155aff0]",
+  "confidence": 70,
+  "confidence_band": "medium",
+  "confidence_justification": [
+    "6 supporting record(s); mean evidence-strength rating 0.77.",
+    "1 independent source cluster(s) corroborate the claim.",
+    "Evidence consistency is 100%; 0 contradictory record(s).",
+    "Synthetic bundle evidence caps confidence at 70; live telemetry corroboration is absent."
+  ],
+  "affected_components": [
+    "dispatch-board",
+    "lane-rollup",
+    "dispatch-mart"
+  ],
+  "incident_timeline": [
+    {
+      "timestamp": "2026-12-27T07:48:00Z",
+      "source": "scheduler",
+      "type": "execution_history",
+      "resource": "lane-rollup",
+      "summary": "Previous refresh completed in 84s.",
+      "evidence_id": "ev-545f4458cf"
+    },
+    {
+      "timestamp": "2026-12-27T07:56:00Z",
+      "source": "repository_artifact",
+      "type": "sql_artifact",
+      "resource": "lane-rollup",
+      "summary": "Revision 8fad21 selects hub_id but retains GROUP BY lane_id.",
+      "evidence_id": "ev-bd1155aff0"
+    },
+    {
+      "timestamp": "2026-12-27T07:56:00Z",
+      "source": "deployments",
+      "type": "change_history",
+      "resource": "lane-rollup",
+      "summary": "Revision 8fad21 introduced hub_id to the lane projection.",
+      "evidence_id": "ev-28d552aa0b"
+    },
+    {
+      "timestamp": "2026-12-27T08:01:00Z",
+      "source": "warehouse",
+      "type": "query_log",
+      "resource": "lane-rollup",
+      "summary": "SQL compilation error. Column s.hub_id is neither grouped nor aggregated in the SELECT list.",
+      "evidence_id": "ev-8e48860c72"
+    },
+    {
+      "timestamp": "2026-12-27T08:02:00Z",
+      "source": "metrics",
+      "type": "metric",
+      "resource": "lane-rollup",
+      "summary": "Completed partitions fell to 0.",
+      "evidence_id": "ev-72fe240ab5"
+    },
+    {
+      "timestamp": "2026-12-27T08:04:00Z",
+      "source": "scheduler",
+      "type": "application_log",
+      "resource": "dispatch-mart",
+      "summary": "Partition publish stopped while waiting for lane-rollup.",
+      "evidence_id": "ev-0a0ebc6abd"
+    },
+    {
+      "timestamp": "2026-12-27T08:29:00Z",
+      "source": "dashboard",
+      "type": "application_log",
+      "resource": "dispatch-board",
+      "summary": "Refresh failed. No new partition in dispatch-mart.",
+      "evidence_id": "ev-306af06699"
+    },
+    {
+      "timestamp": "2026-12-27T08:29:30Z",
+      "source": "metrics",
+      "type": "metric",
+      "resource": "dispatch-board",
+      "summary": "Refresh age 42 min exceeds the 15 min freshness SLA.",
+      "evidence_id": "ev-519c38640b"
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.742107Z",
+      "source": "dependency",
+      "type": "service_map",
+      "resource": "parcel-events",
+      "summary": "parcel-events -> lane-rollup (supplies scans)",
+      "evidence_id": "ev-88651f074d"
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.742191Z",
+      "source": "dependency",
+      "type": "service_map",
+      "resource": "lane-rollup",
+      "summary": "lane-rollup -> dispatch-mart (materializes lane totals)",
+      "evidence_id": "ev-1d9c48f134"
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.742278Z",
+      "source": "dependency",
+      "type": "service_map",
+      "resource": "dispatch-mart",
+      "summary": "dispatch-mart -> dispatch-board (publishes the latest successful partition)",
+      "evidence_id": "ev-09cb985dd9"
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.742351Z",
+      "source": "dependency",
+      "type": "service_map",
+      "resource": "dispatch-mart",
+      "summary": "dispatch-mart -> capacity-report (feeds hourly report)",
+      "evidence_id": "ev-ecde3c4d9a"
+    }
+  ],
+  "dependency_and_blast_radius": {
+    "nodes": [
+      {
+        "id": "dispatch-board",
+        "label": "dispatch-board",
+        "affected": true,
+        "role": "primary"
+      },
+      {
+        "id": "parcel-events",
+        "label": "parcel-events",
+        "affected": false,
+        "role": "upstream",
+        "relationship_evidence_id": "ev-88651f074d"
+      },
+      {
+        "id": "lane-rollup",
+        "label": "lane-rollup",
+        "affected": true,
+        "role": "upstream",
+        "relationship_evidence_id": "ev-88651f074d"
+      },
+      {
+        "id": "dispatch-mart",
+        "label": "dispatch-mart",
+        "affected": true,
+        "role": "upstream",
+        "relationship_evidence_id": "ev-1d9c48f134"
+      },
+      {
+        "id": "capacity-report",
+        "label": "capacity-report",
+        "affected": false,
+        "role": "downstream",
+        "relationship_evidence_id": "ev-ecde3c4d9a"
+      }
+    ],
+    "edges": [
+      {
+        "source": "parcel-events",
+        "target": "lane-rollup",
+        "label": "supplies scans",
+        "evidence_id": "ev-88651f074d"
+      },
+      {
+        "source": "lane-rollup",
+        "target": "dispatch-mart",
+        "label": "materializes lane totals",
+        "evidence_id": "ev-1d9c48f134"
+      },
+      {
+        "source": "dispatch-mart",
+        "target": "dispatch-board",
+        "label": "publishes the latest successful partition",
+        "evidence_id": "ev-09cb985dd9"
+      },
+      {
+        "source": "dispatch-mart",
+        "target": "capacity-report",
+        "label": "feeds hourly report",
+        "evidence_id": "ev-ecde3c4d9a"
+      }
+    ],
+    "upstream": [
+      "dispatch-mart",
+      "lane-rollup",
+      "parcel-events"
+    ],
+    "downstream": [],
+    "origin": "lane-rollup",
+    "exposed": [
+      "dispatch-mart",
+      "dispatch-board",
+      "capacity-report"
+    ],
+    "at_risk": [
+      "capacity-report"
+    ],
+    "blast_radius": "3 upstream of dispatch-board, 3 downstream of lane-rollup. 3 show abnormal evidence. 1 potentially affected."
+  },
+  "evidence": [
+    {
+      "evidence_id": "ev-88651f074d",
+      "source_name": "dependency",
+      "source_type": "service_map",
+      "resource_ref": "parcel-events",
+      "event_timestamp": null,
+      "retrieved_at": "2026-12-28T17:41:23.742107Z",
+      "excerpt": {
+        "summary": "parcel-events -> lane-rollup (supplies scans)",
+        "source": "parcel-events",
+        "target": "lane-rollup",
+        "relationship": "supplies scans"
+      },
+      "content_hash": "e76182a66762158f4631f4caaa3703bb0e4bc846c070520b2c2b2b735f39cdd1",
+      "source_reference": null,
+      "redaction_status": "checked",
+      "simulated": true,
+      "prompt_injection_detected": false,
+      "stage": "artifacts"
+    },
+    {
+      "evidence_id": "ev-1d9c48f134",
+      "source_name": "dependency",
+      "source_type": "service_map",
+      "resource_ref": "lane-rollup",
+      "event_timestamp": null,
+      "retrieved_at": "2026-12-28T17:41:23.742191Z",
+      "excerpt": {
+        "summary": "lane-rollup -> dispatch-mart (materializes lane totals)",
+        "source": "lane-rollup",
+        "target": "dispatch-mart",
+        "relationship": "materializes lane totals"
+      },
+      "content_hash": "b142e19e231029c43e79de856f67241e83886f054d064d6aa14941fa1d40d05b",
+      "source_reference": null,
+      "redaction_status": "checked",
+      "simulated": true,
+      "prompt_injection_detected": false,
+      "stage": "artifacts"
+    },
+    {
+      "evidence_id": "ev-09cb985dd9",
+      "source_name": "dependency",
+      "source_type": "service_map",
+      "resource_ref": "dispatch-mart",
+      "event_timestamp": null,
+      "retrieved_at": "2026-12-28T17:41:23.742278Z",
+      "excerpt": {
+        "summary": "dispatch-mart -> dispatch-board (publishes the latest successful partition)",
+        "source": "dispatch-mart",
+        "target": "dispatch-board",
+        "relationship": "publishes the latest successful partition"
+      },
+      "content_hash": "90f07c5a3ca4e410669d8fe896ddd754e0e17232a09c227b0daa656f7d5c7b73",
+      "source_reference": null,
+      "redaction_status": "checked",
+      "simulated": true,
+      "prompt_injection_detected": false,
+      "stage": "artifacts"
+    },
+    {
+      "evidence_id": "ev-ecde3c4d9a",
+      "source_name": "dependency",
+      "source_type": "service_map",
+      "resource_ref": "dispatch-mart",
+      "event_timestamp": null,
+      "retrieved_at": "2026-12-28T17:41:23.742351Z",
+      "excerpt": {
+        "summary": "dispatch-mart -> capacity-report (feeds hourly report)",
+        "source": "dispatch-mart",
+        "target": "capacity-report",
+        "relationship": "feeds hourly report"
+      },
+      "content_hash": "f1a4677b77e5d6f20eaad1af620f73dd1fde63d01a141a0d2c3c7537a0e99bba",
+      "source_reference": null,
+      "redaction_status": "checked",
+      "simulated": true,
+      "prompt_injection_detected": false,
+      "stage": "artifacts"
+    },
+    {
+      "evidence_id": "ev-8e48860c72",
+      "source_name": "warehouse",
+      "source_type": "query_log",
+      "resource_ref": "lane-rollup",
+      "event_timestamp": "2026-12-27T08:01:00Z",
+      "retrieved_at": "2026-12-28T17:41:23.743142Z",
+      "excerpt": "SQL compilation error. Column s.hub_id is neither grouped nor aggregated in the SELECT list.",
+      "content_hash": "bdd0097170f2596f73638a182c25081ce3b576bcf140e4a656cfafde64233a22",
+      "source_reference": null,
+      "redaction_status": "checked",
+      "simulated": true,
+      "prompt_injection_detected": false,
+      "stage": "telemetry"
+    },
+    {
+      "evidence_id": "ev-0a0ebc6abd",
+      "source_name": "scheduler",
+      "source_type": "application_log",
+      "resource_ref": "dispatch-mart",
+      "event_timestamp": "2026-12-27T08:04:00Z",
+      "retrieved_at": "2026-12-28T17:41:23.743198Z",
+      "excerpt": "Partition publish stopped while waiting for lane-rollup.",
+      "content_hash": "413197d901e066666ea3e0338289b1f2eccf9afb5fb8e9c672b9140eaae70611",
+      "source_reference": null,
+      "redaction_status": "checked",
+      "simulated": true,
+      "prompt_injection_detected": false,
+      "stage": "telemetry"
+    },
+    {
+      "evidence_id": "ev-306af06699",
+      "source_name": "dashboard",
+      "source_type": "application_log",
+      "resource_ref": "dispatch-board",
+      "event_timestamp": "2026-12-27T08:29:00Z",
+      "retrieved_at": "2026-12-28T17:41:23.743248Z",
+      "excerpt": "Refresh failed. No new partition in dispatch-mart.",
+      "content_hash": "fc967e02ee57011dc89e1f85e213e3957255a4e798ff59dd606ea176afc081c9",
+      "source_reference": null,
+      "redaction_status": "checked",
+      "simulated": true,
+      "prompt_injection_detected": false,
+      "stage": "telemetry"
+    },
+    {
+      "evidence_id": "ev-519c38640b",
+      "source_name": "metrics",
+      "source_type": "metric",
+      "resource_ref": "dispatch-board",
+      "event_timestamp": "2026-12-27T08:29:30Z",
+      "retrieved_at": "2026-12-28T17:41:23.743527Z",
+      "excerpt": {
+        "summary": "Refresh age 42 min exceeds the 15 min freshness SLA.",
+        "name": "freshness_minutes",
+        "value": 42,
+        "baseline": 10,
+        "unit": null
+      },
+      "content_hash": "5091d5ccc9941a30aad164b0370159753d705ed8aee293460198117d20b873d2",
+      "source_reference": null,
+      "redaction_status": "checked",
+      "simulated": true,
+      "prompt_injection_detected": false,
+      "stage": "telemetry"
+    },
+    {
+      "evidence_id": "ev-72fe240ab5",
+      "source_name": "metrics",
+      "source_type": "metric",
+      "resource_ref": "lane-rollup",
+      "event_timestamp": "2026-12-27T08:02:00Z",
+      "retrieved_at": "2026-12-28T17:41:23.743589Z",
+      "excerpt": {
+        "summary": "Completed partitions fell to 0.",
+        "name": "published_partitions",
+        "value": 0,
+        "baseline": 1,
+        "unit": null
+      },
+      "content_hash": "d8753faa1a98f30bc107a76666050a67444d5aac630d3b4be55bab565644096c",
+      "source_reference": null,
+      "redaction_status": "checked",
+      "simulated": true,
+      "prompt_injection_detected": false,
+      "stage": "telemetry"
+    },
+    {
+      "evidence_id": "ev-bd1155aff0",
+      "source_name": "repository_artifact",
+      "source_type": "sql_artifact",
+      "resource_ref": "lane-rollup",
+      "event_timestamp": "2026-12-27T07:56:00Z",
+      "retrieved_at": "2026-12-28T17:41:23.745411Z",
+      "excerpt": {
+        "summary": "Revision 8fad21 selects hub_id but retains GROUP BY lane_id.",
+        "path": "warehouse/marts/lanes.sql",
+        "artifact_type": "sql_artifact",
+        "current_snippet": "SELECT s.lane_id, s.hub_id, COUNT(*) AS parcels FROM scans s GROUP BY s.lane_id;",
+        "previous_snippet": "SELECT s.lane_id, COUNT(*) AS parcels FROM scans s GROUP BY s.lane_id;",
+        "commit_sha": "8fad21"
+      },
+      "content_hash": "74e9f8f2935b9cab1ce49efde1c18fa6827be3f908b256114ebecce8687dcd23",
+      "source_reference": "warehouse/marts/lanes.sql",
+      "redaction_status": "checked",
+      "simulated": true,
+      "prompt_injection_detected": false,
+      "stage": "artifacts"
+    },
+    {
+      "evidence_id": "ev-28d552aa0b",
+      "source_name": "deployments",
+      "source_type": "change_history",
+      "resource_ref": "lane-rollup",
+      "event_timestamp": "2026-12-27T07:56:00Z",
+      "retrieved_at": "2026-12-28T17:41:23.745596Z",
+      "excerpt": "Revision 8fad21 introduced hub_id to the lane projection.",
+      "content_hash": "13656fc1245443bebd4cf5e673f91af5dae65b878ff6ed96c096dcc26cab3411",
+      "source_reference": null,
+      "redaction_status": "checked",
+      "simulated": true,
+      "prompt_injection_detected": false,
+      "stage": "artifacts"
+    },
+    {
+      "evidence_id": "ev-545f4458cf",
+      "source_name": "scheduler",
+      "source_type": "execution_history",
+      "resource_ref": "lane-rollup",
+      "event_timestamp": "2026-12-27T07:48:00Z",
+      "retrieved_at": "2026-12-28T17:41:23.745639Z",
+      "excerpt": "Previous refresh completed in 84s.",
+      "content_hash": "26d0192d4adab69d96acd2c14c9c5dbb6512ff1319c868f75d7505768acfdca5",
+      "source_reference": null,
+      "redaction_status": "checked",
+      "simulated": true,
+      "prompt_injection_detected": false,
+      "stage": "telemetry"
+    }
+  ],
+  "hypotheses": [
+    {
+      "hypothesis_id": "hyp-1",
+      "statement": "Infrastructure or runtime configuration change affecting dispatch-board",
+      "failure_domain": "infrastructure_config",
+      "status": "rejected",
+      "supporting_evidence_ids": [],
+      "contradicting_evidence_ids": [
+        "ev-8e48860c72",
+        "ev-0a0ebc6abd"
+      ],
+      "rationale": "Rejected: retrieved logs, metrics, and change artifacts do not implicate this failure domain.",
+      "confidence_impact": "Low alignment with retrieved evidence"
+    },
+    {
+      "hypothesis_id": "hyp-2",
+      "statement": "Application-code defect affecting dispatch-board",
+      "failure_domain": "application_code",
+      "status": "rejected",
+      "supporting_evidence_ids": [],
+      "contradicting_evidence_ids": [
+        "ev-8e48860c72",
+        "ev-0a0ebc6abd"
+      ],
+      "rationale": "Rejected: retrieved logs, metrics, and change artifacts do not implicate this failure domain.",
+      "confidence_impact": "Low alignment with retrieved evidence"
+    },
+    {
+      "hypothesis_id": "hyp-3",
+      "statement": "Transient telemetry spike or false alarm without sustained service degradation",
+      "failure_domain": "unknown",
+      "status": "rejected",
+      "supporting_evidence_ids": [],
+      "contradicting_evidence_ids": [
+        "ev-8e48860c72",
+        "ev-0a0ebc6abd",
+        "ev-306af06699",
+        "ev-519c38640b",
+        "ev-72fe240ab5"
+      ],
+      "rationale": "Rejected: 5 corroborated error/anomaly record(s) contradict a transient false alarm.",
+      "confidence_impact": "Rejected by error evidence"
+    },
+    {
+      "hypothesis_id": "hyp-4",
+      "statement": "SQL or transformation error affecting dispatch-board",
+      "failure_domain": "sql_transformation",
+      "status": "supported",
+      "supporting_evidence_ids": [
+        "ev-8e48860c72",
+        "ev-bd1155aff0"
+      ],
+      "contradicting_evidence_ids": [],
+      "rationale": "Supported by 2 domain-aligned record(s) (domain score 18.0).",
+      "confidence_impact": "Primary supported root-cause hypothesis"
+    }
+  ],
+  "missing_evidence_and_limitations": [
+    "Live telemetry (website URL probe or live service logs) was not supplied; only synthetic bundle records were used.",
+    "Confirm the intended aggregation grain and expected control totals with the report owner."
+  ],
+  "recommended_remediation": {
+    "recommendation_id": "rem-c40c2259",
+    "action": "Fix SQL GROUP BY / compilation error in warehouse/marts/lanes.sql (or revert commit 8fad21).",
+    "affected_files_or_services": [
+      "lane-rollup",
+      "warehouse/marts/lanes.sql"
+    ],
+    "current_observed_state": "SELECT s.lane_id, s.hub_id, COUNT(*) AS parcels FROM scans s GROUP BY s.lane_id;",
+    "proposed_state": "SELECT s.lane_id, s.hub_id, COUNT(*) AS parcels FROM scans s GROUP BY s.lane_id, s.hub_id;",
+    "proposed_changes": [
+      {
+        "target": "warehouse/marts/lanes.sql",
+        "change_type": "sql_fix",
+        "current_state": "SELECT s.lane_id, s.hub_id, COUNT(*) AS parcels FROM scans s GROUP BY s.lane_id;",
+        "proposed_state": "SELECT s.lane_id, s.hub_id, COUNT(*) AS parcels FROM scans s GROUP BY s.lane_id, s.hub_id;",
+        "patch_preview": "--- a/warehouse/marts/lanes.sql\n+++ b/warehouse/marts/lanes.sql\n@@ -1 +1 @@\n-SELECT s.lane_id, s.hub_id, COUNT(*) AS parcels FROM scans s GROUP BY s.lane_id;\n+SELECT s.lane_id, s.hub_id, COUNT(*) AS parcels FROM scans s GROUP BY s.lane_id, s.hub_id;"
+      }
+    ],
+    "proposed_patch": "--- a/warehouse/marts/lanes.sql\n+++ b/warehouse/marts/lanes.sql\n@@ -1 +1 @@\n-SELECT s.lane_id, s.hub_id, COUNT(*) AS parcels FROM scans s GROUP BY s.lane_id;\n+SELECT s.lane_id, s.hub_id, COUNT(*) AS parcels FROM scans s GROUP BY s.lane_id, s.hub_id;",
+    "justification": "Query log recorded a SQL compilation/grouping error.",
+    "minimal_remediation_rationale": "Minimal SQL grouping correction preserves intended columns without altering table schemas.",
+    "alternative_options": [
+      "Revert commit 8fad21 to restore prior materialization.",
+      "Use an explicit aggregation function if column-level grouping is unintended."
+    ],
+    "execution_allowed": false
+  },
+  "risk_assessment": {
+    "risk_level": "High",
+    "probability": "Low to medium (qualitative estimate)",
+    "probability_rationale": "Derived qualitatively from confidence=70/100, 0 contradiction(s), and 5 connected component(s). Not calibrated against historical remediation outcomes.",
+    "operational_impact": [
+      "Primary affected service: dispatch-board.",
+      "Blast radius scope: 3 upstream of dispatch-board, 3 downstream of lane-rollup. 3 show abnormal evidence. 1 potentially affected..",
+      "Recommended change target(s): lane-rollup, warehouse/marts/lanes.sql."
+    ],
+    "affected_services_and_dependencies": [
+      "capacity-report",
+      "dispatch-board",
+      "dispatch-mart",
+      "lane-rollup",
+      "parcel-events"
+    ],
+    "possible_downtime": "Minimal to none for pipeline/SQL/IAM update; exact impact depends on execution schedule.",
+    "data_loss_or_integrity_risks": "A new grouping column can split existing rows. Verify duplicate keys and control totals before publication.",
+    "security_implications": "No credential elevation proposed; maintain existing secret redaction and least-privilege access.",
+    "business_impact": [
+      "Unavailable from technical telemetry — confirm business criticality, SLA penalty, and user exposure with service owner."
+    ],
+    "assumptions": [
+      "Remediation will be reviewed and manually executed by an authorized engineer outside TraceRoot AI.",
+      "Staging/canary verification will precede production rollout where applicable.",
+      "Verify the simulated findings with production telemetry before planning a change."
+    ],
+    "unavailable_information": [
+      "Live telemetry (website URL probe or live service logs) was not supplied; only synthetic bundle records were used.",
+      "Confirm the intended aggregation grain and expected control totals with the report owner.",
+      "Business revenue/SLA impact figures are unavailable in bundle telemetry."
+    ]
+  },
+  "validation_plan": [
+    "Capture read-only snapshot of current configuration/version for lane-rollup, warehouse/marts/lanes.sql.",
+    "Verify read-only baseline metrics and error logs for dispatch-board immediately prior to change.",
+    "Check the scheduler run and publication of a fresh partition.",
+    "Error rate (HTTP 4xx/5xx or failed job count)",
+    "Query compiles and row counts match the agreed grain."
+  ],
+  "validation_details": {
+    "pre_remediation_checks": [
+      "Capture read-only snapshot of current configuration/version for lane-rollup, warehouse/marts/lanes.sql.",
+      "Verify read-only baseline metrics and error logs for dispatch-board immediately prior to change."
+    ],
+    "expected_result": "dispatch-board error rate returns to baseline and normal processing resumes without regressions.",
+    "test_cases": [
+      "Dry-run the proposed query against a staged partition.",
+      "Verify the intended aggregation grain with the report owner."
+    ],
+    "health_checks": [
+      "Check the scheduler run and publication of a fresh partition."
+    ],
+    "metrics_to_monitor": [
+      "Error rate (HTTP 4xx/5xx or failed job count)",
+      "Throughput / successful records per minute",
+      "p95 latency and resource utilization (memory/connections)"
+    ],
+    "log_conditions_to_verify": [
+      "Absence of recurring timeout / 403 / 429 / 503 / OOMKilled / compilation errors in service logs.",
+      "Clean completion of next scheduled or test execution cycle."
+    ],
+    "acceptance_criteria": [
+      "Query compiles and row counts match the agreed grain.",
+      "Control totals match the source and the next refresh meets the SLA."
+    ],
+    "post_remediation_verification_steps": [
+      "Observe dispatch-board metrics and logs for 15–30 minutes after human-applied change.",
+      "Confirm downstream consumers clear any accumulated backlog cleanly."
+    ]
+  },
+  "rollback_plan": [
+    "Trigger: Duplicate groups, changed totals or a failed dry run.",
+    "Trigger: Error rate on dispatch-board increases or fails to recover within 10 minutes of change.",
+    "Restore: SELECT s.lane_id, COUNT(*) AS parcels FROM scans s GROUP BY s.lane_id;",
+    "Restore previous configuration or code revision for lane-rollup, warehouse/marts/lanes.sql.",
+    "Perform controlled reload/rollout if required by deployment target."
+  ],
+  "rollback_details": {
+    "trigger_conditions": [
+      "Duplicate groups, changed totals or a failed dry run.",
+      "Error rate on dispatch-board increases or fails to recover within 10 minutes of change.",
+      "New regressions appear in downstream consumers or resource exhaustion recurs."
+    ],
+    "previous_version_or_config": "SELECT s.lane_id, COUNT(*) AS parcels FROM scans s GROUP BY s.lane_id;",
+    "rollback_steps": [
+      "Restore previous configuration or code revision for lane-rollup, warehouse/marts/lanes.sql.",
+      "Perform controlled reload/rollout if required by deployment target.",
+      "Pause replay/backfill tasks until baseline stability is confirmed."
+    ],
+    "rollback_risks": [
+      "Reverting may re-expose the original failure mode until an alternate fix is prepared.",
+      "Partial batches processed during the change window may require idempotency checks."
+    ],
+    "post_rollback_validation": [
+      "Verify dispatch-board returns to pre-change state with no new failure modes.",
+      "Monitor health checks, logs, and queue depth for 15 minutes."
+    ]
+  },
+  "execution_status": "NOT_EXECUTED",
+  "approval": {
+    "status": "PENDING",
+    "reviewer": null,
+    "reviewer_role": null,
+    "timestamp": null,
+    "comments": null
+  },
+  "approval_history": []
+}

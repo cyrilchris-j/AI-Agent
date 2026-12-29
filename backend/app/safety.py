@@ -5,10 +5,18 @@ import json
 import os
 import re
 import socket
+from functools import lru_cache
+from jsonschema import Draft202012Validator
+from . import ROOT
 from typing import Any, Optional
 from urllib.parse import urlparse
 
 SECRET_PATTERNS = [
+    re.compile(r'(?i)\b(?:bearer|basic|apitoken)\s+[A-Za-z0-9._~+/-]+=*'),
+    re.compile(r'\bgsk_[A-Za-z0-9_-]{12,}\b'),
+    re.compile(r'-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z ]*PRIVATE KEY-----'),
+    re.compile(r'''(?i)["'](?:api[_-]?key|[\w-]*token|password|passwd|secret|authorization|cookie|private[_-]?key|email|phone|full_name)["']\s*:\s*["'][^"']+["']'''),
+    re.compile(r'(?<!\d)(?:\+91[ -]?)?[6-9]\d{9}(?!\d)'),
     re.compile(r'(?i)(api[_-]?key|token|password|passwd|secret|authorization|private[_-]?key)(\s*[:=]\s*|\s+)(["\']?)[^\s,;"\']+'),
     re.compile(r'\b(?:gh[pousr]_[A-Za-z0-9_]{20,}|sk-[A-Za-z0-9_-]{16,}|AIza[0-9A-Za-z\-_]{35})\b'),
     re.compile(r'\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\b'),
@@ -47,7 +55,8 @@ def redact(value: Any) -> Any:
     if isinstance(value, dict):
         out = {}
         for k, v in value.items():
-            if re.search(r'(?i)(api[_-]?key|token|password|passwd|secret|credential|private[_-]?key)', str(k)):
+            k = redact(str(k))
+            if re.search(r'(?i)(api[_-]?key|token|password|passwd|secret|credential|authorization|cookie|email|phone|full_name|address|private[_-]?key)', str(k)):
                 out[k] = '[REDACTED]'
             else:
                 out[k] = redact(v)
@@ -105,7 +114,7 @@ def authorize_approval_action(role: Optional[str], token_header: Optional[str] =
 def strip_answer_keys(value: Any) -> Any:
     """Remove any benchmark answer-key fields so the agent investigates purely from telemetry."""
     if isinstance(value, dict):
-        return {k: strip_answer_keys(v) for k, v in value.items() if str(k) not in ANSWER_KEY_FIELDS}
+        return {k: strip_answer_keys(v) for k, v in value.items() if str(k).lower() not in ANSWER_KEY_FIELDS and not str(k).lower().startswith('expected_') and str(k).lower() not in {'root_cause', 'solution', 'diagnosis', 'answer'}}
     if isinstance(value, list):
         return [strip_answer_keys(v) for v in value]
     return value
@@ -172,7 +181,31 @@ def validate_public_http_url(raw_url: str) -> tuple[str, Optional[str]]:
     return url, None
 
 
+@lru_cache(maxsize=2)
+def schema_validator(name):
+    schema = json.loads((ROOT / 'schemas' / (name + '.schema.json')).read_text())
+    Draft202012Validator.check_schema(schema)
+    return Draft202012Validator(schema)
+
+
+def validate_document(name, value):
+    error = next(schema_validator(name).iter_errors(value), None)
+    if error:
+        raise ValueError(f'Invalid {name} at {error.json_path} ({error.validator})')
+
+
 def validate_approval_package_schema(pkg: dict[str, Any]) -> None:
+    if pkg.get('package_version') == '2.1.0':
+        validate_document('approval-package', pkg)
+        ids = {ev['evidence_id'] for ev in pkg['evidence']}
+        for claim in [pkg, *pkg['hypotheses'], *pkg['investigation_trace']]:
+            for key in ('supporting_evidence_ids', 'contradicting_evidence_ids', 'evidence_ids'):
+                if set(claim.get(key, [])) - ids:
+                    raise ValueError('Unknown evidence reference in package')
+        if pkg['outcome'] == 'incident' and not pkg['supporting_evidence_ids']:
+            raise ValueError('An incident requires supporting evidence')
+        return
+    # Preserve access to historical packages stored before schema 2.1.
     required_top = [
         'incident_id',
         'incident_summary',

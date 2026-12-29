@@ -1,41 +1,672 @@
 {
-  "package_version": "2.0.0",
-  "generated_at": "2026-12-27T17:50:59.086926Z",
-  "incident_id": "inc-0ef009c1",
+  "initial_signal": {
+    "title": "Daily orders transformation SQL query failed compilation",
+    "component": "daily-transform",
+    "observed_at": "2026-12-19T12:00:00Z",
+    "description": "Scheduled SQL transformation run failed with grouping compilation error; downstream materialization blocked.",
+    "source": "api"
+  },
+  "detection": {
+    "is_incident": true,
+    "evidence_ids": [
+      "ev-4c3d9d72b0",
+      "ev-bb909c8440",
+      "ev-c89fdf0028"
+    ],
+    "outcome": "incident",
+    "classification": "sql_transformation",
+    "severity": "high",
+    "first_affected_component": "daily-transform",
+    "symptom": "Scheduled SQL transformation run failed with grouping compilation error; downstream materialization blocked.",
+    "business_impact": "Unavailable from technical telemetry — verify business SLA mapping.",
+    "sla_impact": "Unknown",
+    "rationale": "High severity based on staging, production outage cues=False, high-impact cues=True, SLA context=Unknown. Corroborated 3 abnormal telemetry signal(s) across retrieved sources.",
+    "origin_component": "daily-transform"
+  },
+  "causal_chain": [
+    "Signal at daily-transform: Scheduled SQL transformation run failed with grouping compilation error; downstream materialization blocked.",
+    "[ev-7134425a5a] 2026-12-19T11:43:00Z · daily-transform · o.region_code was added to SELECT without adding it to GROUP BY order_date.",
+    "[ev-6f5a979a6f] 2026-12-19T11:43:00Z · daily-transform · Git commit a91c4f2 modified models/marts/daily_orders.sql to add o.region_code to SELECT list shortly before failing run.",
+    "[ev-4c3d9d72b0] 2026-12-19T11:48:00Z · daily-transform · Compilation error in models/marts/daily_orders.sql: selected column o.region_code is not grouped or aggregated in GROUP BY.",
+    "[ev-bb909c8440] 2026-12-19T11:52:00Z · daily-transform · Transformation job success ratio fell from 1.0 to 0.0.",
+    "[ev-c89fdf0028] 2026-12-19T11:52:00Z · daily-transform · Transform task failed; downstream materialization for revenue-dashboard did not start.",
+    "[ev-fbc88fe522] daily-transform → revenue-dashboard (downstream mart, exposure only)."
+  ],
+  "supporting_evidence_ids": [
+    "ev-4c3d9d72b0",
+    "ev-bb909c8440",
+    "ev-c89fdf0028",
+    "ev-7134425a5a",
+    "ev-6f5a979a6f"
+  ],
+  "contradicting_evidence_ids": [],
+  "investigation_trace": [
+    {
+      "timestamp": "2026-12-28T17:41:23.646246Z",
+      "event_type": "decision",
+      "step": "ingest_signal",
+      "summary": "Signal and telemetry bundle validated, redacted, and checksummed (467eae8804c8); source content treated as untrusted data.",
+      "evidence_ids": [],
+      "tool_or_source": "input_validator",
+      "operation": "validate_and_redact",
+      "confidence_before": null,
+      "confidence_after": null,
+      "hypotheses_updated": [],
+      "missing_evidence": [],
+      "metadata": {
+        "bundle_checksum": "467eae8804c89d06dde9ea7da6126d3a3b43dcf4168caf39c476e073ffb8f248",
+        "deduplication": {
+          "total_alerts": 1,
+          "unique_alerts": 1,
+          "duplicate_count": 0,
+          "duplicate_fingerprints": [],
+          "correlated_groups": [
+            [
+              "daily-transform"
+            ]
+          ],
+          "independent_components": [],
+          "correlation_classification": "single_signal",
+          "correlation_summary": "Single unique alert on daily-transform."
+        }
+      }
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.646415Z",
+      "event_type": "decision",
+      "step": "detect_anomaly",
+      "summary": "Initial signal intake recorded (1 unique alert(s)); awaiting read-only evidence collection.",
+      "evidence_ids": [],
+      "tool_or_source": "anomaly_detector",
+      "operation": "initial_triage",
+      "confidence_before": null,
+      "confidence_after": null,
+      "hypotheses_updated": [],
+      "missing_evidence": [],
+      "metadata": {
+        "deduplication": {
+          "total_alerts": 1,
+          "unique_alerts": 1,
+          "duplicate_count": 0,
+          "duplicate_fingerprints": [],
+          "correlated_groups": [
+            [
+              "daily-transform"
+            ]
+          ],
+          "independent_components": [],
+          "correlation_classification": "single_signal",
+          "correlation_summary": "Single unique alert on daily-transform."
+        }
+      }
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.646536Z",
+      "event_type": "hypothesis",
+      "step": "generate_hypotheses",
+      "summary": "3 candidate root-cause hypotheses opened from observed symptoms.",
+      "evidence_ids": [],
+      "tool_or_source": "mock",
+      "operation": "open_hypotheses",
+      "confidence_before": null,
+      "confidence_after": null,
+      "hypotheses_updated": [
+        "hyp-1",
+        "hyp-2",
+        "hyp-3"
+      ],
+      "missing_evidence": [],
+      "metadata": {}
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.646649Z",
+      "event_type": "decision",
+      "step": "plan_investigation",
+      "summary": "Planned bounded read-only Pass 1 tools (inspect_logs, query_alerts_and_metrics) for open hypotheses hyp-1, hyp-2, hyp-3.",
+      "evidence_ids": [],
+      "tool_or_source": "investigation_planner",
+      "operation": "select_readonly_tools",
+      "confidence_before": null,
+      "confidence_after": null,
+      "hypotheses_updated": [],
+      "missing_evidence": [],
+      "metadata": {
+        "planned_tools": [
+          "inspect_logs",
+          "query_alerts_and_metrics"
+        ],
+        "open_hypotheses": [
+          "hyp-1",
+          "hyp-2",
+          "hyp-3"
+        ],
+        "budget": {
+          "max_calls": 10,
+          "max_loops": 2,
+          "max_seconds": 60
+        }
+      }
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.646850Z",
+      "event_type": "tool_call",
+      "step": "collect_evidence",
+      "summary": "inspect_logs returned 1 records from bundle.",
+      "evidence_ids": [
+        "ev-4c3d9d72b0"
+      ],
+      "tool_or_source": "inspect_logs",
+      "operation": "read_telemetry_logs",
+      "confidence_before": null,
+      "confidence_after": null,
+      "hypotheses_updated": [],
+      "missing_evidence": [],
+      "metadata": {
+        "adapter": "bundle",
+        "tool": "inspect_logs",
+        "stage": "telemetry",
+        "operation": "read",
+        "scope": []
+      }
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.646995Z",
+      "event_type": "tool_call",
+      "step": "collect_evidence",
+      "summary": "query_alerts_and_metrics returned 2 records from bundle.",
+      "evidence_ids": [
+        "ev-bb909c8440",
+        "ev-c89fdf0028"
+      ],
+      "tool_or_source": "query_alerts_and_metrics",
+      "operation": "read_metrics_and_runs",
+      "confidence_before": null,
+      "confidence_after": null,
+      "hypotheses_updated": [],
+      "missing_evidence": [],
+      "metadata": {
+        "adapter": "bundle",
+        "tool": "query_alerts_and_metrics",
+        "stage": "telemetry",
+        "operation": "read",
+        "scope": []
+      }
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.647218Z",
+      "event_type": "correlation",
+      "step": "correlate_evidence",
+      "summary": "Correlated 3 record(s); triage=incident, domain=sql_transformation, severity=high.",
+      "evidence_ids": [
+        "ev-4c3d9d72b0",
+        "ev-bb909c8440",
+        "ev-c89fdf0028"
+      ],
+      "tool_or_source": "correlation_engine",
+      "operation": "correlate_and_score",
+      "confidence_before": 0,
+      "confidence_after": 65,
+      "hypotheses_updated": [
+        "hyp-1:supported",
+        "hyp-2:rejected",
+        "hyp-3:rejected"
+      ],
+      "missing_evidence": [],
+      "metadata": {
+        "domain_scores": {
+          "data_pipeline": 3.0,
+          "schema_contract": 0.0,
+          "sql_transformation": 25.5,
+          "gcp_service": 0,
+          "service_degradation": 0.0,
+          "auth_connectivity": 0.0,
+          "infrastructure_config": 0.0,
+          "api_dependency": 0.0,
+          "data_quality": 0.0,
+          "application_code": 0.0
+        }
+      }
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.647417Z",
+      "event_type": "dependency",
+      "step": "trace_dependencies",
+      "summary": "Dependency blast radius: 0 upstream of daily-transform, 0 downstream of daily-transform. 1 show abnormal evidence. 0 potentially affected..",
+      "evidence_ids": [],
+      "tool_or_source": "dependency_mapper",
+      "operation": "map_blast_radius",
+      "confidence_before": null,
+      "confidence_after": null,
+      "hypotheses_updated": [],
+      "missing_evidence": [],
+      "metadata": {}
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.647540Z",
+      "event_type": "decision",
+      "step": "evaluate_hypotheses",
+      "summary": "Loop 1 evaluated 3 hypotheses. Hypotheses require deeper artifact verification; queuing adaptive tools: inspect_configs_and_code, inspect_execution_history, inspect_dependencies.",
+      "evidence_ids": [],
+      "tool_or_source": "hypothesis_evaluator",
+      "operation": "evaluate_and_route",
+      "confidence_before": null,
+      "confidence_after": null,
+      "hypotheses_updated": [
+        "hyp-1:supported",
+        "hyp-2:rejected",
+        "hyp-3:rejected"
+      ],
+      "missing_evidence": [],
+      "metadata": {
+        "loops": 1,
+        "tool_calls": 2,
+        "next_tools": [
+          "inspect_configs_and_code",
+          "inspect_execution_history",
+          "inspect_dependencies"
+        ],
+        "evaluations": [
+          {
+            "hypothesis_id": "hyp-1",
+            "statement": "SQL or transformation error affecting daily-transform",
+            "status": "supported",
+            "supporting_evidence_ids": [
+              "ev-4c3d9d72b0",
+              "ev-bb909c8440",
+              "ev-c89fdf0028"
+            ],
+            "contradicting_evidence_ids": []
+          },
+          {
+            "hypothesis_id": "hyp-2",
+            "statement": "Transient telemetry spike or false alarm without sustained service degradation",
+            "status": "rejected",
+            "supporting_evidence_ids": [],
+            "contradicting_evidence_ids": [
+              "ev-4c3d9d72b0",
+              "ev-bb909c8440",
+              "ev-c89fdf0028"
+            ]
+          },
+          {
+            "hypothesis_id": "hyp-3",
+            "statement": "Recent runtime configuration or infrastructure resource modification",
+            "status": "rejected",
+            "supporting_evidence_ids": [],
+            "contradicting_evidence_ids": [
+              "ev-4c3d9d72b0",
+              "ev-bb909c8440"
+            ]
+          }
+        ],
+        "elapsed_seconds": 0.003
+      }
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.647905Z",
+      "event_type": "tool_call",
+      "step": "collect_evidence",
+      "summary": "inspect_configs_and_code returned 1 records from bundle.",
+      "evidence_ids": [
+        "ev-7134425a5a"
+      ],
+      "tool_or_source": "inspect_configs_and_code",
+      "operation": "read_config_and_code_artifacts",
+      "confidence_before": null,
+      "confidence_after": null,
+      "hypotheses_updated": [],
+      "missing_evidence": [],
+      "metadata": {
+        "adapter": "bundle",
+        "tool": "inspect_configs_and_code",
+        "stage": "artifacts",
+        "operation": "read",
+        "scope": []
+      }
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.647983Z",
+      "event_type": "tool_call",
+      "step": "collect_evidence",
+      "summary": "inspect_execution_history returned 1 records from bundle.",
+      "evidence_ids": [
+        "ev-6f5a979a6f"
+      ],
+      "tool_or_source": "inspect_execution_history",
+      "operation": "read_execution_and_change_history",
+      "confidence_before": null,
+      "confidence_after": null,
+      "hypotheses_updated": [],
+      "missing_evidence": [],
+      "metadata": {
+        "adapter": "bundle",
+        "tool": "inspect_execution_history",
+        "stage": "artifacts",
+        "operation": "read",
+        "scope": []
+      }
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.648157Z",
+      "event_type": "tool_call",
+      "step": "collect_evidence",
+      "summary": "inspect_dependencies returned 2 records from bundle.",
+      "evidence_ids": [
+        "ev-a116adc5fc",
+        "ev-fbc88fe522"
+      ],
+      "tool_or_source": "inspect_dependencies",
+      "operation": "read_dependency_topology",
+      "confidence_before": null,
+      "confidence_after": null,
+      "hypotheses_updated": [],
+      "missing_evidence": [],
+      "metadata": {
+        "adapter": "bundle",
+        "tool": "inspect_dependencies",
+        "stage": "artifacts",
+        "operation": "read",
+        "scope": []
+      }
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.648416Z",
+      "event_type": "correlation",
+      "step": "correlate_evidence",
+      "summary": "Correlated 7 record(s); triage=incident, domain=sql_transformation, severity=high.",
+      "evidence_ids": [
+        "ev-4c3d9d72b0",
+        "ev-bb909c8440",
+        "ev-c89fdf0028",
+        "ev-7134425a5a",
+        "ev-6f5a979a6f",
+        "ev-a116adc5fc",
+        "ev-fbc88fe522"
+      ],
+      "tool_or_source": "correlation_engine",
+      "operation": "correlate_and_score",
+      "confidence_before": 65,
+      "confidence_after": 70,
+      "hypotheses_updated": [
+        "hyp-1:supported",
+        "hyp-2:rejected",
+        "hyp-3:rejected"
+      ],
+      "missing_evidence": [],
+      "metadata": {
+        "domain_scores": {
+          "data_pipeline": 3.0,
+          "schema_contract": 0.0,
+          "sql_transformation": 42.0,
+          "gcp_service": 0,
+          "service_degradation": 0.0,
+          "auth_connectivity": 0.0,
+          "infrastructure_config": 0.0,
+          "api_dependency": 0.0,
+          "data_quality": 0.0,
+          "application_code": 0.0
+        }
+      }
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.648616Z",
+      "event_type": "dependency",
+      "step": "trace_dependencies",
+      "summary": "Dependency blast radius: 1 upstream of daily-transform, 1 downstream of daily-transform. 1 show abnormal evidence. 1 potentially affected..",
+      "evidence_ids": [
+        "ev-a116adc5fc",
+        "ev-fbc88fe522"
+      ],
+      "tool_or_source": "dependency_mapper",
+      "operation": "map_blast_radius",
+      "confidence_before": null,
+      "confidence_after": null,
+      "hypotheses_updated": [],
+      "missing_evidence": [],
+      "metadata": {}
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.648734Z",
+      "event_type": "decision",
+      "step": "evaluate_hypotheses",
+      "summary": "Loop 2 evaluated 3 hypotheses. Sufficient evidence evaluated or investigation budget reached; proceeding to root-cause diagnosis.",
+      "evidence_ids": [],
+      "tool_or_source": "hypothesis_evaluator",
+      "operation": "evaluate_and_route",
+      "confidence_before": null,
+      "confidence_after": null,
+      "hypotheses_updated": [
+        "hyp-1:supported",
+        "hyp-2:rejected",
+        "hyp-3:rejected"
+      ],
+      "missing_evidence": [],
+      "metadata": {
+        "loops": 2,
+        "tool_calls": 5,
+        "next_tools": [],
+        "evaluations": [
+          {
+            "hypothesis_id": "hyp-1",
+            "statement": "SQL or transformation error affecting daily-transform",
+            "status": "supported",
+            "supporting_evidence_ids": [
+              "ev-4c3d9d72b0",
+              "ev-bb909c8440",
+              "ev-c89fdf0028",
+              "ev-7134425a5a",
+              "ev-6f5a979a6f",
+              "ev-a116adc5fc"
+            ],
+            "contradicting_evidence_ids": []
+          },
+          {
+            "hypothesis_id": "hyp-2",
+            "statement": "Transient telemetry spike or false alarm without sustained service degradation",
+            "status": "rejected",
+            "supporting_evidence_ids": [],
+            "contradicting_evidence_ids": [
+              "ev-4c3d9d72b0",
+              "ev-bb909c8440",
+              "ev-c89fdf0028"
+            ]
+          },
+          {
+            "hypothesis_id": "hyp-3",
+            "statement": "Recent runtime configuration or infrastructure resource modification",
+            "status": "rejected",
+            "supporting_evidence_ids": [],
+            "contradicting_evidence_ids": [
+              "ev-4c3d9d72b0",
+              "ev-bb909c8440"
+            ]
+          }
+        ],
+        "elapsed_seconds": 0.004
+      }
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.649000Z",
+      "event_type": "diagnosis",
+      "step": "diagnose_root_cause",
+      "summary": "SQL or transformation error on daily-transform. Compilation error in models/marts/daily_orders.sql: selected column o.region_code is not grouped or aggregated in GROUP BY. [ev-4c3d9d72b0] Related snapshot: o.region_code was added to SELECT without adding it to GROUP BY order_date. [ev-7134425a5a]",
+      "evidence_ids": [
+        "ev-4c3d9d72b0",
+        "ev-bb909c8440",
+        "ev-c89fdf0028",
+        "ev-7134425a5a",
+        "ev-6f5a979a6f"
+      ],
+      "tool_or_source": "diagnostic_synthesizer",
+      "operation": "diagnose_and_calibrate",
+      "confidence_before": 70,
+      "confidence_after": 70,
+      "hypotheses_updated": [],
+      "missing_evidence": [
+        "Live telemetry (website URL probe or live service logs) was not supplied; only synthetic bundle records were used.",
+        "Confirm the intended aggregation grain and expected control totals with the report owner."
+      ],
+      "metadata": {
+        "confidence_score": 70,
+        "confidence_band": "medium"
+      }
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.649580Z",
+      "event_type": "recommendation",
+      "step": "recommend_remediation",
+      "summary": "Generated unexecuted remediation recommendation: Fix SQL GROUP BY / compilation error in models/marts/daily_orders.sql (or revert commit a91c4f2).",
+      "evidence_ids": [
+        "ev-4c3d9d72b0",
+        "ev-bb909c8440",
+        "ev-c89fdf0028",
+        "ev-7134425a5a",
+        "ev-6f5a979a6f"
+      ],
+      "tool_or_source": "remediation_planner",
+      "operation": "draft_proposal_readonly",
+      "confidence_before": null,
+      "confidence_after": null,
+      "hypotheses_updated": [],
+      "missing_evidence": [],
+      "metadata": {
+        "recommendation_id": "rem-c16b899e",
+        "execution_allowed": false
+      }
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.649737Z",
+      "event_type": "risk_assessment",
+      "step": "assess_risk",
+      "summary": "Risk assessed as High; probability: Low to medium (qualitative estimate).",
+      "evidence_ids": [],
+      "tool_or_source": "risk_assessor",
+      "operation": "compute_risk_and_impact",
+      "confidence_before": null,
+      "confidence_after": null,
+      "hypotheses_updated": [],
+      "missing_evidence": [
+        "Live telemetry (website URL probe or live service logs) was not supplied; only synthetic bundle records were used.",
+        "Confirm the intended aggregation grain and expected control totals with the report owner.",
+        "Business revenue/SLA impact figures are unavailable in bundle telemetry."
+      ],
+      "metadata": {
+        "risk_level": "High"
+      }
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.649891Z",
+      "event_type": "planning",
+      "step": "plan_validation_rollback",
+      "summary": "Generated 4 proposed validation check(s) and 3 rollback step(s); none executed.",
+      "evidence_ids": [],
+      "tool_or_source": "validation_rollback_planner",
+      "operation": "draft_verification_and_rollback",
+      "confidence_before": null,
+      "confidence_after": null,
+      "hypotheses_updated": [],
+      "missing_evidence": [],
+      "metadata": {}
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.650821Z",
+      "event_type": "approval_gate",
+      "step": "generate_approval_package",
+      "summary": "Validated Level 2 JSON & human-readable approval package ready at Human Approval Gate. Execution status: NOT_EXECUTED.",
+      "evidence_ids": [],
+      "tool_or_source": "approval_package_builder",
+      "operation": "assemble_and_validate_package",
+      "confidence_before": null,
+      "confidence_after": null,
+      "hypotheses_updated": [],
+      "missing_evidence": [],
+      "metadata": {
+        "execution_status": "NOT_EXECUTED",
+        "approval_status": "PENDING"
+      }
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.650939Z",
+      "event_type": "decision",
+      "step": "provider_selection",
+      "summary": "Configured provider: mock; deterministic local inference remains available.",
+      "evidence_ids": [],
+      "tool_or_source": "mock",
+      "operation": "record_provider_usage",
+      "confidence_before": null,
+      "confidence_after": null,
+      "hypotheses_updated": [],
+      "missing_evidence": [],
+      "metadata": {
+        "provider": "mock",
+        "model": "deterministic-local-v2"
+      }
+    }
+  ],
+  "usage": {
+    "provider": "mock",
+    "model": "deterministic-local-v2",
+    "temperature": 0.0,
+    "seed": null,
+    "prompt_versions": {},
+    "model_invocations": 0,
+    "prompt_tokens": 0,
+    "completion_tokens": 0,
+    "token_count_method": "none",
+    "provider_runs": [],
+    "model_perspectives": [],
+    "tool_call_count": 5,
+    "duration_seconds": 0.00609,
+    "process_cpu_seconds": 0.00609,
+    "process_peak_rss_mib": 84.41,
+    "external_api_requests": 0,
+    "model_attempts": [],
+    "provider_errors": [],
+    "source_mode": "scenario"
+  },
+  "safety": {
+    "read_only": true,
+    "secret_redaction_applied": true,
+    "prompt_injection_detected": false,
+    "changes_applied": false,
+    "execution_status": "NOT_EXECUTED"
+  },
+  "follow_up_of": null,
+  "package_version": "2.1.0",
+  "generated_at": "2026-12-28T17:41:23.650058Z",
+  "incident_id": "inc-de2817510853",
   "incident_summary": "Scheduled SQL transformation run failed with grouping compilation error; downstream materialization blocked. (component: daily-transform, outcome: incident)",
   "failure_class": "sql_transformation",
   "severity": "high",
   "outcome": "incident",
-  "root_cause": "SQL or transformation error on daily-transform: Compilation error in models/marts/daily_orders.sql: selected column o.region_code is not grouped or aggregated in GROUP BY.",
+  "root_cause": "SQL or transformation error on daily-transform. Compilation error in models/marts/daily_orders.sql: selected column o.region_code is not grouped or aggregated in GROUP BY. [ev-4c3d9d72b0] Related snapshot: o.region_code was added to SELECT without adding it to GROUP BY order_date. [ev-7134425a5a]",
   "confidence": 70,
   "confidence_band": "medium",
   "confidence_justification": [
-    "7 supporting record(s); mean evidence-strength rating 0.80.",
+    "5 supporting record(s); mean evidence-strength rating 0.80.",
     "1 independent source cluster(s) corroborate the claim.",
     "Evidence consistency is 100%; 0 contradictory record(s).",
     "Synthetic bundle evidence caps confidence at 70; live telemetry corroboration is absent."
   ],
   "affected_components": [
-    "daily-transform",
-    "orders-warehouse",
-    "revenue-dashboard"
+    "daily-transform"
   ],
   "incident_timeline": [
-    {
-      "timestamp": "2026-12-19T11:43:00Z",
-      "source": "change",
-      "type": "git_history",
-      "resource": "daily-transform",
-      "summary": "Git commit a91c4f2 modified models/marts/daily_orders.sql to add o.region_code to SELECT list shortly before failing run.",
-      "evidence_id": "ev-f9a956f0d0"
-    },
     {
       "timestamp": "2026-12-19T11:43:00Z",
       "source": "repository_artifact",
       "type": "sql_artifact",
       "resource": "daily-transform",
       "summary": "o.region_code was added to SELECT without adding it to GROUP BY order_date.",
-      "evidence_id": "ev-4fdfc2bcf6"
+      "evidence_id": "ev-7134425a5a"
+    },
+    {
+      "timestamp": "2026-12-19T11:43:00Z",
+      "source": "change",
+      "type": "git_history",
+      "resource": "daily-transform",
+      "summary": "Git commit a91c4f2 modified models/marts/daily_orders.sql to add o.region_code to SELECT list shortly before failing run.",
+      "evidence_id": "ev-6f5a979a6f"
     },
     {
       "timestamp": "2026-12-19T11:48:00Z",
@@ -43,7 +674,7 @@
       "type": "query_log",
       "resource": "daily-transform",
       "summary": "Compilation error in models/marts/daily_orders.sql: selected column o.region_code is not grouped or aggregated in GROUP BY.",
-      "evidence_id": "ev-2020932167"
+      "evidence_id": "ev-4c3d9d72b0"
     },
     {
       "timestamp": "2026-12-19T11:48:00Z",
@@ -51,7 +682,7 @@
       "type": "service_map",
       "resource": "orders-warehouse",
       "summary": "daily-transform reads raw_orders from orders-warehouse",
-      "evidence_id": "ev-46c3e6639a"
+      "evidence_id": "ev-a116adc5fc"
     },
     {
       "timestamp": "2026-12-19T11:52:00Z",
@@ -59,7 +690,7 @@
       "type": "metric",
       "resource": "daily-transform",
       "summary": "Transformation job success ratio fell from 1.0 to 0.0.",
-      "evidence_id": "ev-0f786b9c4a"
+      "evidence_id": "ev-bb909c8440"
     },
     {
       "timestamp": "2026-12-19T11:52:00Z",
@@ -67,7 +698,7 @@
       "type": "pipeline_run",
       "resource": "daily-transform",
       "summary": "Transform task failed; downstream materialization for revenue-dashboard did not start.",
-      "evidence_id": "ev-b3d663829e"
+      "evidence_id": "ev-c89fdf0028"
     },
     {
       "timestamp": "2026-12-19T11:52:00Z",
@@ -75,7 +706,7 @@
       "type": "service_map",
       "resource": "daily-transform",
       "summary": "revenue-dashboard queries materialized daily_orders mart",
-      "evidence_id": "ev-00361981a1"
+      "evidence_id": "ev-fbc88fe522"
     }
   ],
   "dependency_and_blast_radius": {
@@ -91,14 +722,14 @@
         "label": "orders-warehouse",
         "affected": false,
         "role": "upstream",
-        "relationship_evidence_id": "ev-46c3e6639a"
+        "relationship_evidence_id": "ev-a116adc5fc"
       },
       {
         "id": "revenue-dashboard",
         "label": "revenue-dashboard",
         "affected": false,
         "role": "downstream",
-        "relationship_evidence_id": "ev-00361981a1"
+        "relationship_evidence_id": "ev-fbc88fe522"
       }
     ],
     "edges": [
@@ -106,13 +737,13 @@
         "source": "orders-warehouse",
         "target": "daily-transform",
         "label": "upstream source table",
-        "evidence_id": "ev-46c3e6639a"
+        "evidence_id": "ev-a116adc5fc"
       },
       {
         "source": "daily-transform",
         "target": "revenue-dashboard",
         "label": "downstream mart",
-        "evidence_id": "ev-00361981a1"
+        "evidence_id": "ev-fbc88fe522"
       }
     ],
     "upstream": [
@@ -121,18 +752,25 @@
     "downstream": [
       "revenue-dashboard"
     ],
-    "blast_radius": "1 upstream dependency(ies); 1 downstream consumer(s)"
+    "origin": "daily-transform",
+    "exposed": [
+      "revenue-dashboard"
+    ],
+    "at_risk": [
+      "revenue-dashboard"
+    ],
+    "blast_radius": "1 upstream of daily-transform, 1 downstream of daily-transform. 1 show abnormal evidence. 1 potentially affected."
   },
   "evidence": [
     {
-      "evidence_id": "ev-2020932167",
+      "evidence_id": "ev-4c3d9d72b0",
       "source_name": "query",
       "source_type": "query_log",
       "resource_ref": "daily-transform",
       "event_timestamp": "2026-12-19T11:48:00Z",
-      "retrieved_at": "2026-12-27T17:50:59.084462Z",
+      "retrieved_at": "2026-12-28T17:41:23.646840Z",
       "excerpt": "Compilation error in models/marts/daily_orders.sql: selected column o.region_code is not grouped or aggregated in GROUP BY.",
-      "content_hash": "51953c94b2f051570b7fb100f7a8b0f00418b984db967fc85af148e94a1ff8d8",
+      "content_hash": "3e20ace99e0d5bac4c0b37c8ab67ec842739ad50a554be96c07be431ef9930f3",
       "source_reference": null,
       "redaction_status": "checked",
       "simulated": true,
@@ -140,12 +778,12 @@
       "stage": "telemetry"
     },
     {
-      "evidence_id": "ev-0f786b9c4a",
+      "evidence_id": "ev-bb909c8440",
       "source_name": "metrics",
       "source_type": "metric",
       "resource_ref": "daily-transform",
       "event_timestamp": "2026-12-19T11:52:00Z",
-      "retrieved_at": "2026-12-27T17:50:59.084507Z",
+      "retrieved_at": "2026-12-28T17:41:23.646931Z",
       "excerpt": {
         "summary": "Transformation job success ratio fell from 1.0 to 0.0.",
         "name": "transform_success_ratio",
@@ -153,7 +791,7 @@
         "baseline": 1,
         "unit": "ratio"
       },
-      "content_hash": "023f1049c2a011ecf78a53a263f88fd43a83a7f422e9aa42069524c2019a4877",
+      "content_hash": "988b734d69cc0de0279992dfda023af48e78bd7803bd2893ca126ce5fbb73ef8",
       "source_reference": null,
       "redaction_status": "checked",
       "simulated": true,
@@ -161,14 +799,14 @@
       "stage": "telemetry"
     },
     {
-      "evidence_id": "ev-b3d663829e",
+      "evidence_id": "ev-c89fdf0028",
       "source_name": "execution",
       "source_type": "pipeline_run",
       "resource_ref": "daily-transform",
       "event_timestamp": "2026-12-19T11:52:00Z",
-      "retrieved_at": "2026-12-27T17:50:59.084537Z",
+      "retrieved_at": "2026-12-28T17:41:23.646986Z",
       "excerpt": "Transform task failed; downstream materialization for revenue-dashboard did not start.",
-      "content_hash": "74a3837a1c073792185a7eb1e674d8922e1caf7fb46c21f82ba05f2693e1172b",
+      "content_hash": "805a22811e9ce82f46b71f0e10eaf28d6535b4d769c84f949016d92bb49dd635",
       "source_reference": null,
       "redaction_status": "checked",
       "simulated": true,
@@ -176,67 +814,12 @@
       "stage": "telemetry"
     },
     {
-      "evidence_id": "ev-f9a956f0d0",
-      "source_name": "change",
-      "source_type": "git_history",
-      "resource_ref": "daily-transform",
-      "event_timestamp": "2026-12-19T11:43:00Z",
-      "retrieved_at": "2026-12-27T17:50:59.085180Z",
-      "excerpt": "Git commit a91c4f2 modified models/marts/daily_orders.sql to add o.region_code to SELECT list shortly before failing run.",
-      "content_hash": "7df2926046d187913ea799fe8388614facbcb6913082d193e320c2ceba543030",
-      "source_reference": null,
-      "redaction_status": "checked",
-      "simulated": true,
-      "prompt_injection_detected": false,
-      "stage": "artifacts"
-    },
-    {
-      "evidence_id": "ev-46c3e6639a",
-      "source_name": "dependency",
-      "source_type": "service_map",
-      "resource_ref": "orders-warehouse",
-      "event_timestamp": "2026-12-19T11:48:00Z",
-      "retrieved_at": "2026-12-27T17:50:59.085229Z",
-      "excerpt": {
-        "summary": "daily-transform reads raw_orders from orders-warehouse",
-        "source": "orders-warehouse",
-        "target": "daily-transform",
-        "relationship": "upstream source table"
-      },
-      "content_hash": "9ac8ce81e7abece1e56758cb2b5874b9dcc410a417357c97b0ea34709b6b9741",
-      "source_reference": null,
-      "redaction_status": "checked",
-      "simulated": true,
-      "prompt_injection_detected": false,
-      "stage": "artifacts"
-    },
-    {
-      "evidence_id": "ev-00361981a1",
-      "source_name": "dependency",
-      "source_type": "service_map",
-      "resource_ref": "daily-transform",
-      "event_timestamp": "2026-12-19T11:52:00Z",
-      "retrieved_at": "2026-12-27T17:50:59.085273Z",
-      "excerpt": {
-        "summary": "revenue-dashboard queries materialized daily_orders mart",
-        "source": "daily-transform",
-        "target": "revenue-dashboard",
-        "relationship": "downstream mart"
-      },
-      "content_hash": "e57e834ef4ac5772ccda25c38fdf5cd13a16a20803fd65e2af8da8ec57ade5e2",
-      "source_reference": null,
-      "redaction_status": "checked",
-      "simulated": true,
-      "prompt_injection_detected": false,
-      "stage": "artifacts"
-    },
-    {
-      "evidence_id": "ev-4fdfc2bcf6",
+      "evidence_id": "ev-7134425a5a",
       "source_name": "repository_artifact",
       "source_type": "sql_artifact",
       "resource_ref": "daily-transform",
       "event_timestamp": "2026-12-19T11:43:00Z",
-      "retrieved_at": "2026-12-27T17:50:59.085381Z",
+      "retrieved_at": "2026-12-28T17:41:23.647897Z",
       "excerpt": {
         "summary": "o.region_code was added to SELECT without adding it to GROUP BY order_date.",
         "path": "models/marts/daily_orders.sql",
@@ -245,8 +828,63 @@
         "previous_snippet": "SELECT order_date, COUNT(*) AS order_count, SUM(amount) AS revenue\nFROM raw_orders o\nGROUP BY order_date;",
         "commit_sha": "a91c4f2"
       },
-      "content_hash": "12a70e6401b4c2b94d247d808a891c26892cb24a673c73cd4a40969c9258bc46",
+      "content_hash": "5a2f6160fccc38a42ac5cccaeadaf5b34f4fb67f766ea7c6e01beac37782156c",
       "source_reference": "models/marts/daily_orders.sql",
+      "redaction_status": "checked",
+      "simulated": true,
+      "prompt_injection_detected": false,
+      "stage": "artifacts"
+    },
+    {
+      "evidence_id": "ev-6f5a979a6f",
+      "source_name": "change",
+      "source_type": "git_history",
+      "resource_ref": "daily-transform",
+      "event_timestamp": "2026-12-19T11:43:00Z",
+      "retrieved_at": "2026-12-28T17:41:23.647977Z",
+      "excerpt": "Git commit a91c4f2 modified models/marts/daily_orders.sql to add o.region_code to SELECT list shortly before failing run.",
+      "content_hash": "563f23648c4543820056b9d2a29380aa125ceb02956a8b9660cc2dc50a590492",
+      "source_reference": null,
+      "redaction_status": "checked",
+      "simulated": true,
+      "prompt_injection_detected": false,
+      "stage": "artifacts"
+    },
+    {
+      "evidence_id": "ev-a116adc5fc",
+      "source_name": "dependency",
+      "source_type": "service_map",
+      "resource_ref": "orders-warehouse",
+      "event_timestamp": "2026-12-19T11:48:00Z",
+      "retrieved_at": "2026-12-28T17:41:23.648072Z",
+      "excerpt": {
+        "summary": "daily-transform reads raw_orders from orders-warehouse",
+        "source": "orders-warehouse",
+        "target": "daily-transform",
+        "relationship": "upstream source table"
+      },
+      "content_hash": "02ec57dec284a7d04d8d9325f4fcbf8c796e1aa62e57431680366a2298ed5673",
+      "source_reference": null,
+      "redaction_status": "checked",
+      "simulated": true,
+      "prompt_injection_detected": false,
+      "stage": "artifacts"
+    },
+    {
+      "evidence_id": "ev-fbc88fe522",
+      "source_name": "dependency",
+      "source_type": "service_map",
+      "resource_ref": "daily-transform",
+      "event_timestamp": "2026-12-19T11:52:00Z",
+      "retrieved_at": "2026-12-28T17:41:23.648149Z",
+      "excerpt": {
+        "summary": "revenue-dashboard queries materialized daily_orders mart",
+        "source": "daily-transform",
+        "target": "revenue-dashboard",
+        "relationship": "downstream mart"
+      },
+      "content_hash": "5b3af77a748fc3fb3973c16c004ca999feb22fc307f72ebc0d4a4f6a4f29a89f",
+      "source_reference": null,
       "redaction_status": "checked",
       "simulated": true,
       "prompt_injection_detected": false,
@@ -260,15 +898,15 @@
       "failure_domain": "sql_transformation",
       "status": "supported",
       "supporting_evidence_ids": [
-        "ev-2020932167",
-        "ev-0f786b9c4a",
-        "ev-b3d663829e",
-        "ev-f9a956f0d0",
-        "ev-46c3e6639a",
-        "ev-4fdfc2bcf6"
+        "ev-4c3d9d72b0",
+        "ev-bb909c8440",
+        "ev-c89fdf0028",
+        "ev-7134425a5a",
+        "ev-6f5a979a6f",
+        "ev-a116adc5fc"
       ],
       "contradicting_evidence_ids": [],
-      "rationale": "Supported by 6 domain-aligned record(s) (domain score 51.2).",
+      "rationale": "Supported by 6 domain-aligned record(s) (domain score 42.0).",
       "confidence_impact": "Primary supported root-cause hypothesis"
     },
     {
@@ -278,9 +916,9 @@
       "status": "rejected",
       "supporting_evidence_ids": [],
       "contradicting_evidence_ids": [
-        "ev-2020932167",
-        "ev-0f786b9c4a",
-        "ev-b3d663829e"
+        "ev-4c3d9d72b0",
+        "ev-bb909c8440",
+        "ev-c89fdf0028"
       ],
       "rationale": "Rejected: 3 corroborated error/anomaly record(s) contradict a transient false alarm.",
       "confidence_impact": "Rejected by error evidence"
@@ -292,18 +930,19 @@
       "status": "rejected",
       "supporting_evidence_ids": [],
       "contradicting_evidence_ids": [
-        "ev-2020932167",
-        "ev-0f786b9c4a"
+        "ev-4c3d9d72b0",
+        "ev-bb909c8440"
       ],
       "rationale": "Rejected: retrieved logs, metrics, and change artifacts do not implicate this failure domain.",
       "confidence_impact": "Low alignment with retrieved evidence"
     }
   ],
   "missing_evidence_and_limitations": [
-    "Live telemetry (website URL probe or live service logs) was not supplied; only synthetic bundle records were used."
+    "Live telemetry (website URL probe or live service logs) was not supplied; only synthetic bundle records were used.",
+    "Confirm the intended aggregation grain and expected control totals with the report owner."
   ],
   "recommended_remediation": {
-    "recommendation_id": "rem-406999a2",
+    "recommendation_id": "rem-c16b899e",
     "action": "Fix SQL GROUP BY / compilation error in models/marts/daily_orders.sql (or revert commit a91c4f2).",
     "affected_files_or_services": [
       "daily-transform",
@@ -331,11 +970,11 @@
   },
   "risk_assessment": {
     "risk_level": "High",
-    "probability": "Low-to-Medium (15\u201330% heuristic estimate \u2014 uncalibrated)",
+    "probability": "Low to medium (qualitative estimate)",
     "probability_rationale": "Derived qualitatively from confidence=70/100, 0 contradiction(s), and 3 connected component(s). Not calibrated against historical remediation outcomes.",
     "operational_impact": [
       "Primary affected service: daily-transform.",
-      "Blast radius scope: 1 upstream dependency(ies); 1 downstream consumer(s).",
+      "Blast radius scope: 1 upstream of daily-transform, 1 downstream of daily-transform. 1 show abnormal evidence. 1 potentially affected..",
       "Recommended change target(s): daily-transform, models/marts/daily_orders.sql."
     ],
     "affected_services_and_dependencies": [
@@ -344,27 +983,28 @@
       "revenue-dashboard"
     ],
     "possible_downtime": "Minimal to none for pipeline/SQL/IAM update; exact impact depends on execution schedule.",
-    "data_loss_or_integrity_risks": "High care required: do not bypass validation or replay unvalidated DLQ/quarantine records before verifying schema and idempotency.",
+    "data_loss_or_integrity_risks": "A new grouping column can split existing rows. Verify duplicate keys and control totals before publication.",
     "security_implications": "No credential elevation proposed; maintain existing secret redaction and least-privilege access.",
     "business_impact": [
-      "Unavailable from technical telemetry \u2014 confirm business criticality, SLA penalty, and user exposure with service owner."
+      "Unavailable from technical telemetry — confirm business criticality, SLA penalty, and user exposure with service owner."
     ],
     "assumptions": [
       "Remediation will be reviewed and manually executed by an authorized engineer outside TraceRoot AI.",
       "Staging/canary verification will precede production rollout where applicable.",
-      "Diagnosis relied partially or wholly on bundle/demo telemetry without live production confirmation."
+      "Verify the simulated findings with production telemetry before planning a change."
     ],
     "unavailable_information": [
       "Live telemetry (website URL probe or live service logs) was not supplied; only synthetic bundle records were used.",
+      "Confirm the intended aggregation grain and expected control totals with the report owner.",
       "Business revenue/SLA impact figures are unavailable in bundle telemetry."
     ]
   },
   "validation_plan": [
     "Capture read-only snapshot of current configuration/version for daily-transform, models/marts/daily_orders.sql.",
     "Verify read-only baseline metrics and error logs for daily-transform immediately prior to change.",
-    "Verify daily-transform readiness and liveness health endpoints return HTTP 200 OK.",
+    "Check the scheduler run and publication of a fresh partition.",
     "Error rate (HTTP 4xx/5xx or failed job count)",
-    "Error rate returns within 2x baseline for >= 15 consecutive minutes."
+    "Query compiles and row counts match the agreed grain."
   ],
   "validation_details": {
     "pre_remediation_checks": [
@@ -373,12 +1013,11 @@
     ],
     "expected_result": "daily-transform error rate returns to baseline and normal processing resumes without regressions.",
     "test_cases": [
-      "Run staging/dry-run validation of proposed change for sql transformation before production apply.",
-      "Verify edge cases (null fields / rate-limit headers / schema compatibility / memory headroom)."
+      "Dry-run the proposed query against a staged partition.",
+      "Verify the intended aggregation grain with the report owner."
     ],
     "health_checks": [
-      "Verify daily-transform readiness and liveness health endpoints return HTTP 200 OK.",
-      "Confirm downstream dependent services report healthy intake."
+      "Check the scheduler run and publication of a fresh partition."
     ],
     "metrics_to_monitor": [
       "Error rate (HTTP 4xx/5xx or failed job count)",
@@ -390,23 +1029,24 @@
       "Clean completion of next scheduled or test execution cycle."
     ],
     "acceptance_criteria": [
-      "Error rate returns within 2x baseline for >= 15 consecutive minutes.",
-      "Zero new data-quality or schema contract rejections."
+      "Query compiles and row counts match the agreed grain.",
+      "Control totals match the source and the next refresh meets the SLA."
     ],
     "post_remediation_verification_steps": [
-      "Observe daily-transform metrics and logs for 15\u201330 minutes after human-applied change.",
+      "Observe daily-transform metrics and logs for 15–30 minutes after human-applied change.",
       "Confirm downstream consumers clear any accumulated backlog cleanly."
     ]
   },
   "rollback_plan": [
+    "Trigger: Duplicate groups, changed totals or a failed dry run.",
     "Trigger: Error rate on daily-transform increases or fails to recover within 10 minutes of change.",
-    "Trigger: New regressions appear in downstream consumers or resource exhaustion recurs.",
     "Restore: SELECT order_date, COUNT(*) AS order_count, SUM(amount) AS revenue\nFROM raw_orders o\nGROUP BY order_date;",
     "Restore previous configuration or code revision for daily-transform, models/marts/daily_orders.sql.",
     "Perform controlled reload/rollout if required by deployment target."
   ],
   "rollback_details": {
     "trigger_conditions": [
+      "Duplicate groups, changed totals or a failed dry run.",
       "Error rate on daily-transform increases or fails to recover within 10 minutes of change.",
       "New regressions appear in downstream consumers or resource exhaustion recurs."
     ],
@@ -427,22 +1067,11 @@
   },
   "execution_status": "NOT_EXECUTED",
   "approval": {
-    "status": "APPROVED",
-    "reviewer": "Cyril Christopher",
-    "reviewer_role": "lead_sre",
-    "timestamp": "2026-12-27T17:50:59.092412+00:00",
-    "comments": "SQL GROUP BY patch verified; ready for manual PR application outside TraceRoot."
+    "status": "PENDING",
+    "reviewer": null,
+    "reviewer_role": null,
+    "timestamp": null,
+    "comments": null
   },
-  "approval_history": [
-    {
-      "status": "APPROVED",
-      "reviewer": "Cyril Christopher",
-      "reviewer_role": "lead_sre",
-      "timestamp": "2026-12-27T17:50:59.092412+00:00",
-      "comments": "SQL GROUP BY patch verified; ready for manual PR application outside TraceRoot.",
-      "action": "APPROVE",
-      "execution_status": "NOT_EXECUTED",
-      "note": "Human decision recorded; remediation NOT executed per read-only policy."
-    }
-  ]
+  "approval_history": []
 }

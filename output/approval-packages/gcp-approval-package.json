@@ -1,24 +1,675 @@
 {
-  "package_version": "2.0.0",
-  "generated_at": "2026-12-27T17:50:59.106861Z",
-  "incident_id": "inc-b961431e",
+  "initial_signal": {
+    "title": "Warehouse export degraded with elevated 503 storage errors",
+    "component": "warehouse-export",
+    "observed_at": "2026-12-19T12:00:00Z",
+    "description": "Export jobs experiencing service degradation, 503 responses, and saturated storage connection pool.",
+    "source": "api"
+  },
+  "detection": {
+    "is_incident": true,
+    "evidence_ids": [
+      "ev-7041afcffe",
+      "ev-f6c2352f38",
+      "ev-e4ee7ebdb1"
+    ],
+    "outcome": "incident",
+    "classification": "gcp_service",
+    "severity": "critical",
+    "first_affected_component": "warehouse-export",
+    "symptom": "Export jobs experiencing service degradation, 503 responses, and saturated storage connection pool.",
+    "business_impact": "Unavailable from technical telemetry — verify business SLA mapping.",
+    "sla_impact": "Unknown",
+    "rationale": "Critical severity based on production, production outage cues=True, high-impact cues=True, SLA context=Unknown. Corroborated 3 abnormal telemetry signal(s) across retrieved sources.",
+    "origin_component": "warehouse-export"
+  },
+  "causal_chain": [
+    "Signal at warehouse-export: Export jobs experiencing service degradation, 503 responses, and saturated storage connection pool.",
+    "[ev-f6c2352f38] 2026-12-19T11:48:00Z · warehouse-export · Request 5xx error ratio increased to 38.4% and service availability dropped below recent 99.8% baseline.",
+    "[ev-e4ee7ebdb1] 2026-12-19T11:51:00Z · warehouse-export · Export request p95 latency spiked 19x while storage-service pool saturation reached 100% (48/48 active, 31 queued).",
+    "[ev-7041afcffe] 2026-12-19T11:52:00Z · warehouse-export · Requests to storage-service returned HTTP 503 Service Unavailable; connection pool exhausted (active=48/48, wait_queue=31).",
+    "[ev-d38dbf67be] warehouse-export → bi-sync (downstream consumer, exposure only)."
+  ],
+  "supporting_evidence_ids": [
+    "ev-7041afcffe",
+    "ev-f6c2352f38",
+    "ev-e4ee7ebdb1"
+  ],
+  "contradicting_evidence_ids": [],
+  "investigation_trace": [
+    {
+      "timestamp": "2026-12-28T17:41:23.655667Z",
+      "event_type": "decision",
+      "step": "ingest_signal",
+      "summary": "Signal and telemetry bundle validated, redacted, and checksummed (d40f1d0ec7e0); source content treated as untrusted data.",
+      "evidence_ids": [],
+      "tool_or_source": "input_validator",
+      "operation": "validate_and_redact",
+      "confidence_before": null,
+      "confidence_after": null,
+      "hypotheses_updated": [],
+      "missing_evidence": [],
+      "metadata": {
+        "bundle_checksum": "d40f1d0ec7e0ce5c417aa4eb2a29c2fc4d77070c871d666d89ecc9c23ad9114e",
+        "deduplication": {
+          "total_alerts": 1,
+          "unique_alerts": 1,
+          "duplicate_count": 0,
+          "duplicate_fingerprints": [],
+          "correlated_groups": [
+            [
+              "warehouse-export"
+            ]
+          ],
+          "independent_components": [],
+          "correlation_classification": "single_signal",
+          "correlation_summary": "Single unique alert on warehouse-export."
+        }
+      }
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.655831Z",
+      "event_type": "decision",
+      "step": "detect_anomaly",
+      "summary": "Initial signal intake recorded (1 unique alert(s)); awaiting read-only evidence collection.",
+      "evidence_ids": [],
+      "tool_or_source": "anomaly_detector",
+      "operation": "initial_triage",
+      "confidence_before": null,
+      "confidence_after": null,
+      "hypotheses_updated": [],
+      "missing_evidence": [],
+      "metadata": {
+        "deduplication": {
+          "total_alerts": 1,
+          "unique_alerts": 1,
+          "duplicate_count": 0,
+          "duplicate_fingerprints": [],
+          "correlated_groups": [
+            [
+              "warehouse-export"
+            ]
+          ],
+          "independent_components": [],
+          "correlation_classification": "single_signal",
+          "correlation_summary": "Single unique alert on warehouse-export."
+        }
+      }
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.655959Z",
+      "event_type": "hypothesis",
+      "step": "generate_hypotheses",
+      "summary": "3 candidate root-cause hypotheses opened from observed symptoms.",
+      "evidence_ids": [],
+      "tool_or_source": "mock",
+      "operation": "open_hypotheses",
+      "confidence_before": null,
+      "confidence_after": null,
+      "hypotheses_updated": [
+        "hyp-1",
+        "hyp-2",
+        "hyp-3"
+      ],
+      "missing_evidence": [],
+      "metadata": {}
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.656077Z",
+      "event_type": "decision",
+      "step": "plan_investigation",
+      "summary": "Planned bounded read-only Pass 1 tools (inspect_logs, query_alerts_and_metrics, inspect_dependencies) for open hypotheses hyp-1, hyp-2, hyp-3.",
+      "evidence_ids": [],
+      "tool_or_source": "investigation_planner",
+      "operation": "select_readonly_tools",
+      "confidence_before": null,
+      "confidence_after": null,
+      "hypotheses_updated": [],
+      "missing_evidence": [],
+      "metadata": {
+        "planned_tools": [
+          "inspect_logs",
+          "query_alerts_and_metrics",
+          "inspect_dependencies"
+        ],
+        "open_hypotheses": [
+          "hyp-1",
+          "hyp-2",
+          "hyp-3"
+        ],
+        "budget": {
+          "max_calls": 10,
+          "max_loops": 2,
+          "max_seconds": 60
+        }
+      }
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.656287Z",
+      "event_type": "tool_call",
+      "step": "collect_evidence",
+      "summary": "inspect_logs returned 1 records from bundle.",
+      "evidence_ids": [
+        "ev-7041afcffe"
+      ],
+      "tool_or_source": "inspect_logs",
+      "operation": "read_telemetry_logs",
+      "confidence_before": null,
+      "confidence_after": null,
+      "hypotheses_updated": [],
+      "missing_evidence": [],
+      "metadata": {
+        "adapter": "bundle",
+        "tool": "inspect_logs",
+        "stage": "telemetry",
+        "operation": "read",
+        "scope": []
+      }
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.656477Z",
+      "event_type": "tool_call",
+      "step": "collect_evidence",
+      "summary": "query_alerts_and_metrics returned 2 records from bundle.",
+      "evidence_ids": [
+        "ev-f6c2352f38",
+        "ev-e4ee7ebdb1"
+      ],
+      "tool_or_source": "query_alerts_and_metrics",
+      "operation": "read_metrics_and_runs",
+      "confidence_before": null,
+      "confidence_after": null,
+      "hypotheses_updated": [],
+      "missing_evidence": [],
+      "metadata": {
+        "adapter": "bundle",
+        "tool": "query_alerts_and_metrics",
+        "stage": "telemetry",
+        "operation": "read",
+        "scope": []
+      }
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.656546Z",
+      "event_type": "tool_call",
+      "step": "collect_evidence",
+      "summary": "inspect_dependencies returned 1 records from bundle.",
+      "evidence_ids": [
+        "ev-724b728d2a"
+      ],
+      "tool_or_source": "inspect_dependencies",
+      "operation": "read_dependency_topology",
+      "confidence_before": null,
+      "confidence_after": null,
+      "hypotheses_updated": [],
+      "missing_evidence": [],
+      "metadata": {
+        "adapter": "bundle",
+        "tool": "inspect_dependencies",
+        "stage": "telemetry",
+        "operation": "read",
+        "scope": []
+      }
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.656799Z",
+      "event_type": "correlation",
+      "step": "correlate_evidence",
+      "summary": "Correlated 4 record(s); triage=incident, domain=gcp_service, severity=critical.",
+      "evidence_ids": [
+        "ev-7041afcffe",
+        "ev-f6c2352f38",
+        "ev-e4ee7ebdb1",
+        "ev-724b728d2a"
+      ],
+      "tool_or_source": "correlation_engine",
+      "operation": "correlate_and_score",
+      "confidence_before": 0,
+      "confidence_after": 70,
+      "hypotheses_updated": [
+        "hyp-1:unresolved",
+        "hyp-2:rejected",
+        "hyp-3:rejected",
+        "hyp-4:supported"
+      ],
+      "missing_evidence": [],
+      "metadata": {
+        "domain_scores": {
+          "data_pipeline": 0.0,
+          "schema_contract": 0.0,
+          "sql_transformation": 0.0,
+          "gcp_service": 22.0,
+          "service_degradation": 4.2,
+          "auth_connectivity": 0.0,
+          "infrastructure_config": 0.0,
+          "api_dependency": 0.0,
+          "data_quality": 0.0,
+          "application_code": 0.0
+        }
+      }
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.657019Z",
+      "event_type": "dependency",
+      "step": "trace_dependencies",
+      "summary": "Dependency blast radius: 1 upstream of warehouse-export, 0 downstream of warehouse-export. 1 show abnormal evidence. 0 potentially affected..",
+      "evidence_ids": [
+        "ev-724b728d2a"
+      ],
+      "tool_or_source": "dependency_mapper",
+      "operation": "map_blast_radius",
+      "confidence_before": null,
+      "confidence_after": null,
+      "hypotheses_updated": [],
+      "missing_evidence": [],
+      "metadata": {}
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.657146Z",
+      "event_type": "decision",
+      "step": "evaluate_hypotheses",
+      "summary": "Loop 1 evaluated 4 hypotheses. Hypotheses require deeper artifact verification; queuing adaptive tools: inspect_dependencies, inspect_configs_and_code.",
+      "evidence_ids": [],
+      "tool_or_source": "hypothesis_evaluator",
+      "operation": "evaluate_and_route",
+      "confidence_before": null,
+      "confidence_after": null,
+      "hypotheses_updated": [
+        "hyp-1:unresolved",
+        "hyp-2:rejected",
+        "hyp-3:rejected",
+        "hyp-4:supported"
+      ],
+      "missing_evidence": [],
+      "metadata": {
+        "loops": 1,
+        "tool_calls": 3,
+        "next_tools": [
+          "inspect_dependencies",
+          "inspect_configs_and_code"
+        ],
+        "evaluations": [
+          {
+            "hypothesis_id": "hyp-1",
+            "statement": "Service degradation or misconfiguration affecting warehouse-export",
+            "status": "unresolved",
+            "supporting_evidence_ids": [
+              "ev-7041afcffe",
+              "ev-724b728d2a"
+            ],
+            "contradicting_evidence_ids": []
+          },
+          {
+            "hypothesis_id": "hyp-2",
+            "statement": "Transient telemetry spike or false alarm without sustained service degradation",
+            "status": "rejected",
+            "supporting_evidence_ids": [],
+            "contradicting_evidence_ids": [
+              "ev-7041afcffe",
+              "ev-f6c2352f38",
+              "ev-e4ee7ebdb1"
+            ]
+          },
+          {
+            "hypothesis_id": "hyp-3",
+            "statement": "Recent runtime configuration or infrastructure resource modification",
+            "status": "rejected",
+            "supporting_evidence_ids": [],
+            "contradicting_evidence_ids": [
+              "ev-7041afcffe",
+              "ev-f6c2352f38"
+            ]
+          },
+          {
+            "hypothesis_id": "hyp-4",
+            "statement": "Cloud service availability degradation affecting warehouse-export",
+            "status": "supported",
+            "supporting_evidence_ids": [
+              "ev-7041afcffe",
+              "ev-f6c2352f38",
+              "ev-e4ee7ebdb1",
+              "ev-724b728d2a"
+            ],
+            "contradicting_evidence_ids": []
+          }
+        ],
+        "elapsed_seconds": 0.003
+      }
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.657502Z",
+      "event_type": "tool_call",
+      "step": "collect_evidence",
+      "summary": "inspect_dependencies returned 2 records from bundle.",
+      "evidence_ids": [
+        "ev-635fc1242e",
+        "ev-d38dbf67be"
+      ],
+      "tool_or_source": "inspect_dependencies",
+      "operation": "read_dependency_topology",
+      "confidence_before": null,
+      "confidence_after": null,
+      "hypotheses_updated": [],
+      "missing_evidence": [],
+      "metadata": {
+        "adapter": "bundle",
+        "tool": "inspect_dependencies",
+        "stage": "artifacts",
+        "operation": "read",
+        "scope": []
+      }
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.657665Z",
+      "event_type": "tool_call",
+      "step": "collect_evidence",
+      "summary": "inspect_configs_and_code returned 1 records from bundle.",
+      "evidence_ids": [
+        "ev-1ec06a1521"
+      ],
+      "tool_or_source": "inspect_configs_and_code",
+      "operation": "read_config_and_code_artifacts",
+      "confidence_before": null,
+      "confidence_after": null,
+      "hypotheses_updated": [],
+      "missing_evidence": [],
+      "metadata": {
+        "adapter": "bundle",
+        "tool": "inspect_configs_and_code",
+        "stage": "artifacts",
+        "operation": "read",
+        "scope": []
+      }
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.657927Z",
+      "event_type": "correlation",
+      "step": "correlate_evidence",
+      "summary": "Correlated 7 record(s); triage=incident, domain=gcp_service, severity=critical.",
+      "evidence_ids": [
+        "ev-7041afcffe",
+        "ev-f6c2352f38",
+        "ev-e4ee7ebdb1",
+        "ev-724b728d2a",
+        "ev-635fc1242e",
+        "ev-d38dbf67be",
+        "ev-1ec06a1521"
+      ],
+      "tool_or_source": "correlation_engine",
+      "operation": "correlate_and_score",
+      "confidence_before": 70,
+      "confidence_after": 70,
+      "hypotheses_updated": [
+        "hyp-1:unresolved",
+        "hyp-2:rejected",
+        "hyp-3:rejected",
+        "hyp-4:supported"
+      ],
+      "missing_evidence": [],
+      "metadata": {
+        "domain_scores": {
+          "data_pipeline": 0.0,
+          "schema_contract": 0.0,
+          "sql_transformation": 0.0,
+          "gcp_service": 22.0,
+          "service_degradation": 4.2,
+          "auth_connectivity": 0.0,
+          "infrastructure_config": 0.0,
+          "api_dependency": 0.0,
+          "data_quality": 0.0,
+          "application_code": 0.0
+        }
+      }
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.658141Z",
+      "event_type": "dependency",
+      "step": "trace_dependencies",
+      "summary": "Dependency blast radius: 1 upstream of warehouse-export, 1 downstream of warehouse-export. 1 show abnormal evidence. 1 potentially affected..",
+      "evidence_ids": [
+        "ev-724b728d2a",
+        "ev-635fc1242e",
+        "ev-d38dbf67be"
+      ],
+      "tool_or_source": "dependency_mapper",
+      "operation": "map_blast_radius",
+      "confidence_before": null,
+      "confidence_after": null,
+      "hypotheses_updated": [],
+      "missing_evidence": [],
+      "metadata": {}
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.658261Z",
+      "event_type": "decision",
+      "step": "evaluate_hypotheses",
+      "summary": "Loop 2 evaluated 4 hypotheses. Sufficient evidence evaluated or investigation budget reached; proceeding to root-cause diagnosis.",
+      "evidence_ids": [],
+      "tool_or_source": "hypothesis_evaluator",
+      "operation": "evaluate_and_route",
+      "confidence_before": null,
+      "confidence_after": null,
+      "hypotheses_updated": [
+        "hyp-1:unresolved",
+        "hyp-2:rejected",
+        "hyp-3:rejected",
+        "hyp-4:supported"
+      ],
+      "missing_evidence": [],
+      "metadata": {
+        "loops": 2,
+        "tool_calls": 5,
+        "next_tools": [],
+        "evaluations": [
+          {
+            "hypothesis_id": "hyp-1",
+            "statement": "Service degradation or misconfiguration affecting warehouse-export",
+            "status": "unresolved",
+            "supporting_evidence_ids": [
+              "ev-7041afcffe",
+              "ev-724b728d2a",
+              "ev-635fc1242e",
+              "ev-d38dbf67be"
+            ],
+            "contradicting_evidence_ids": []
+          },
+          {
+            "hypothesis_id": "hyp-2",
+            "statement": "Transient telemetry spike or false alarm without sustained service degradation",
+            "status": "rejected",
+            "supporting_evidence_ids": [],
+            "contradicting_evidence_ids": [
+              "ev-7041afcffe",
+              "ev-f6c2352f38",
+              "ev-e4ee7ebdb1"
+            ]
+          },
+          {
+            "hypothesis_id": "hyp-3",
+            "statement": "Recent runtime configuration or infrastructure resource modification",
+            "status": "rejected",
+            "supporting_evidence_ids": [],
+            "contradicting_evidence_ids": [
+              "ev-7041afcffe",
+              "ev-f6c2352f38"
+            ]
+          },
+          {
+            "hypothesis_id": "hyp-4",
+            "statement": "Cloud service availability degradation affecting warehouse-export",
+            "status": "supported",
+            "supporting_evidence_ids": [
+              "ev-7041afcffe",
+              "ev-f6c2352f38",
+              "ev-e4ee7ebdb1",
+              "ev-724b728d2a",
+              "ev-635fc1242e"
+            ],
+            "contradicting_evidence_ids": []
+          }
+        ],
+        "elapsed_seconds": 0.004
+      }
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.658536Z",
+      "event_type": "diagnosis",
+      "step": "diagnose_root_cause",
+      "summary": "Cloud service availability degradation on warehouse-export. Requests to storage-service returned HTTP 503 Service Unavailable; connection pool exhausted (active=48/48, wait_queue=31). [ev-7041afcffe]",
+      "evidence_ids": [
+        "ev-7041afcffe",
+        "ev-f6c2352f38",
+        "ev-e4ee7ebdb1"
+      ],
+      "tool_or_source": "diagnostic_synthesizer",
+      "operation": "diagnose_and_calibrate",
+      "confidence_before": 70,
+      "confidence_after": 68,
+      "hypotheses_updated": [],
+      "missing_evidence": [
+        "Live telemetry (website URL probe or live service logs) was not supplied; only synthetic bundle records were used."
+      ],
+      "metadata": {
+        "confidence_score": 68,
+        "confidence_band": "medium"
+      }
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.658731Z",
+      "event_type": "recommendation",
+      "step": "recommend_remediation",
+      "summary": "Generated unexecuted remediation recommendation: Stabilize service pool/concurrency and inspect upstream dependency health for warehouse-export.",
+      "evidence_ids": [
+        "ev-7041afcffe",
+        "ev-f6c2352f38",
+        "ev-e4ee7ebdb1"
+      ],
+      "tool_or_source": "remediation_planner",
+      "operation": "draft_proposal_readonly",
+      "confidence_before": null,
+      "confidence_after": null,
+      "hypotheses_updated": [],
+      "missing_evidence": [],
+      "metadata": {
+        "recommendation_id": "rem-b82cf798",
+        "execution_allowed": false
+      }
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.658873Z",
+      "event_type": "risk_assessment",
+      "step": "assess_risk",
+      "summary": "Risk assessed as High; probability: Low to medium (qualitative estimate).",
+      "evidence_ids": [],
+      "tool_or_source": "risk_assessor",
+      "operation": "compute_risk_and_impact",
+      "confidence_before": null,
+      "confidence_after": null,
+      "hypotheses_updated": [],
+      "missing_evidence": [
+        "Live telemetry (website URL probe or live service logs) was not supplied; only synthetic bundle records were used.",
+        "Business revenue/SLA impact figures are unavailable in bundle telemetry."
+      ],
+      "metadata": {
+        "risk_level": "High"
+      }
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.659012Z",
+      "event_type": "planning",
+      "step": "plan_validation_rollback",
+      "summary": "Generated 4 proposed validation check(s) and 3 rollback step(s); none executed.",
+      "evidence_ids": [],
+      "tool_or_source": "validation_rollback_planner",
+      "operation": "draft_verification_and_rollback",
+      "confidence_before": null,
+      "confidence_after": null,
+      "hypotheses_updated": [],
+      "missing_evidence": [],
+      "metadata": {}
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.659950Z",
+      "event_type": "approval_gate",
+      "step": "generate_approval_package",
+      "summary": "Validated Level 2 JSON & human-readable approval package ready at Human Approval Gate. Execution status: NOT_EXECUTED.",
+      "evidence_ids": [],
+      "tool_or_source": "approval_package_builder",
+      "operation": "assemble_and_validate_package",
+      "confidence_before": null,
+      "confidence_after": null,
+      "hypotheses_updated": [],
+      "missing_evidence": [],
+      "metadata": {
+        "execution_status": "NOT_EXECUTED",
+        "approval_status": "PENDING"
+      }
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.660068Z",
+      "event_type": "decision",
+      "step": "provider_selection",
+      "summary": "Configured provider: mock; deterministic local inference remains available.",
+      "evidence_ids": [],
+      "tool_or_source": "mock",
+      "operation": "record_provider_usage",
+      "confidence_before": null,
+      "confidence_after": null,
+      "hypotheses_updated": [],
+      "missing_evidence": [],
+      "metadata": {
+        "provider": "mock",
+        "model": "deterministic-local-v2"
+      }
+    }
+  ],
+  "usage": {
+    "provider": "mock",
+    "model": "deterministic-local-v2",
+    "temperature": 0.0,
+    "seed": null,
+    "prompt_versions": {},
+    "model_invocations": 0,
+    "prompt_tokens": 0,
+    "completion_tokens": 0,
+    "token_count_method": "none",
+    "provider_runs": [],
+    "model_perspectives": [],
+    "tool_call_count": 5,
+    "duration_seconds": 0.00576,
+    "process_cpu_seconds": 0.00574,
+    "process_peak_rss_mib": 84.41,
+    "external_api_requests": 0,
+    "model_attempts": [],
+    "provider_errors": [],
+    "source_mode": "scenario"
+  },
+  "safety": {
+    "read_only": true,
+    "secret_redaction_applied": true,
+    "prompt_injection_detected": false,
+    "changes_applied": false,
+    "execution_status": "NOT_EXECUTED"
+  },
+  "follow_up_of": null,
+  "package_version": "2.1.0",
+  "generated_at": "2026-12-28T17:41:23.659170Z",
+  "incident_id": "inc-6c5338c6e308",
   "incident_summary": "Export jobs experiencing service degradation, 503 responses, and saturated storage connection pool. (component: warehouse-export, outcome: incident)",
   "failure_class": "gcp_service",
   "severity": "critical",
   "outcome": "incident",
-  "root_cause": "Cloud service availability degradation on warehouse-export: Requests to storage-service returned HTTP 503 Service Unavailable; connection pool exhausted (active=48/48, wait_queue=31).",
-  "confidence": 70,
+  "root_cause": "Cloud service availability degradation on warehouse-export. Requests to storage-service returned HTTP 503 Service Unavailable; connection pool exhausted (active=48/48, wait_queue=31). [ev-7041afcffe]",
+  "confidence": 68,
   "confidence_band": "medium",
   "confidence_justification": [
-    "7 supporting record(s); mean evidence-strength rating 0.79.",
+    "3 supporting record(s); mean evidence-strength rating 0.76.",
     "1 independent source cluster(s) corroborate the claim.",
     "Evidence consistency is 100%; 0 contradictory record(s).",
     "Synthetic bundle evidence caps confidence at 70; live telemetry corroboration is absent."
   ],
   "affected_components": [
-    "warehouse-export",
-    "storage-service",
-    "bi-sync"
+    "warehouse-export"
   ],
   "incident_timeline": [
     {
@@ -27,7 +678,7 @@
       "type": "configuration_snapshot",
       "resource": "warehouse-export",
       "summary": "Client pool max_connections=48, acquire_timeout_ms=500, circuit_breaker=disabled.",
-      "evidence_id": "ev-7f7fc40d15"
+      "evidence_id": "ev-1ec06a1521"
     },
     {
       "timestamp": "2026-12-19T11:48:00Z",
@@ -35,7 +686,7 @@
       "type": "metric",
       "resource": "warehouse-export",
       "summary": "Request 5xx error ratio increased to 38.4% and service availability dropped below recent 99.8% baseline.",
-      "evidence_id": "ev-cd7167a474"
+      "evidence_id": "ev-f6c2352f38"
     },
     {
       "timestamp": "2026-12-19T11:51:00Z",
@@ -43,7 +694,7 @@
       "type": "metric",
       "resource": "warehouse-export",
       "summary": "Export request p95 latency spiked 19x while storage-service pool saturation reached 100% (48/48 active, 31 queued).",
-      "evidence_id": "ev-d2450912f5"
+      "evidence_id": "ev-e4ee7ebdb1"
     },
     {
       "timestamp": "2026-12-19T11:52:00Z",
@@ -51,7 +702,7 @@
       "type": "cloud_log",
       "resource": "warehouse-export",
       "summary": "Requests to storage-service returned HTTP 503 Service Unavailable; connection pool exhausted (active=48/48, wait_queue=31).",
-      "evidence_id": "ev-6e7e727b7c"
+      "evidence_id": "ev-7041afcffe"
     },
     {
       "timestamp": "2026-12-19T11:56:00Z",
@@ -59,7 +710,7 @@
       "type": "service_map",
       "resource": "storage-service",
       "summary": "warehouse-export depends directly on storage-service for snapshot object writes.",
-      "evidence_id": "ev-62f5c55b91"
+      "evidence_id": "ev-724b728d2a"
     },
     {
       "timestamp": "2026-12-19T11:56:00Z",
@@ -67,7 +718,7 @@
       "type": "service_map",
       "resource": "storage-service",
       "summary": "warehouse-export writes export chunks to storage-service",
-      "evidence_id": "ev-96dc9fbe97"
+      "evidence_id": "ev-635fc1242e"
     },
     {
       "timestamp": "2026-12-19T11:56:00Z",
@@ -75,7 +726,7 @@
       "type": "service_map",
       "resource": "warehouse-export",
       "summary": "bi-sync pulls completed snapshot manifests from warehouse-export",
-      "evidence_id": "ev-ca57486b07"
+      "evidence_id": "ev-d38dbf67be"
     }
   ],
   "dependency_and_blast_radius": {
@@ -91,14 +742,14 @@
         "label": "storage-service",
         "affected": false,
         "role": "upstream",
-        "relationship_evidence_id": "ev-62f5c55b91"
+        "relationship_evidence_id": "ev-724b728d2a"
       },
       {
         "id": "bi-sync",
         "label": "bi-sync",
         "affected": false,
         "role": "downstream",
-        "relationship_evidence_id": "ev-ca57486b07"
+        "relationship_evidence_id": "ev-d38dbf67be"
       }
     ],
     "edges": [
@@ -106,19 +757,19 @@
         "source": "storage-service",
         "target": "warehouse-export",
         "label": "upstream dependency",
-        "evidence_id": "ev-62f5c55b91"
+        "evidence_id": "ev-724b728d2a"
       },
       {
         "source": "storage-service",
         "target": "warehouse-export",
         "label": "upstream storage dependency",
-        "evidence_id": "ev-96dc9fbe97"
+        "evidence_id": "ev-635fc1242e"
       },
       {
         "source": "warehouse-export",
         "target": "bi-sync",
         "label": "downstream consumer",
-        "evidence_id": "ev-ca57486b07"
+        "evidence_id": "ev-d38dbf67be"
       }
     ],
     "upstream": [
@@ -127,18 +778,25 @@
     "downstream": [
       "bi-sync"
     ],
-    "blast_radius": "1 upstream dependency(ies); 1 downstream consumer(s)"
+    "origin": "warehouse-export",
+    "exposed": [
+      "bi-sync"
+    ],
+    "at_risk": [
+      "bi-sync"
+    ],
+    "blast_radius": "1 upstream of warehouse-export, 1 downstream of warehouse-export. 1 show abnormal evidence. 1 potentially affected."
   },
   "evidence": [
     {
-      "evidence_id": "ev-6e7e727b7c",
+      "evidence_id": "ev-7041afcffe",
       "source_name": "logging",
       "source_type": "cloud_log",
       "resource_ref": "warehouse-export",
       "event_timestamp": "2026-12-19T11:52:00Z",
-      "retrieved_at": "2026-12-27T17:50:59.104610Z",
+      "retrieved_at": "2026-12-28T17:41:23.656277Z",
       "excerpt": "Requests to storage-service returned HTTP 503 Service Unavailable; connection pool exhausted (active=48/48, wait_queue=31).",
-      "content_hash": "da2e09d1d97bd0edbf40fa2ce469c0bb06b4da6cb5388ff180064dd7c2758fad",
+      "content_hash": "198e3e13e099ddab2fb9a4861ea82930824949413e93e25c6cb46b95eb346671",
       "source_reference": null,
       "redaction_status": "checked",
       "simulated": true,
@@ -146,12 +804,12 @@
       "stage": "telemetry"
     },
     {
-      "evidence_id": "ev-cd7167a474",
+      "evidence_id": "ev-f6c2352f38",
       "source_name": "metrics",
       "source_type": "metric",
       "resource_ref": "warehouse-export",
       "event_timestamp": "2026-12-19T11:48:00Z",
-      "retrieved_at": "2026-12-27T17:50:59.104666Z",
+      "retrieved_at": "2026-12-28T17:41:23.656382Z",
       "excerpt": {
         "summary": "Request 5xx error ratio increased to 38.4% and service availability dropped below recent 99.8% baseline.",
         "name": "http_5xx_ratio",
@@ -159,7 +817,7 @@
         "baseline": 0.2,
         "unit": "%"
       },
-      "content_hash": "f32f5ed1a4151fda875e04c3d32bf51ac4846e91e271e1343e145ccc98fa8bbf",
+      "content_hash": "60b9684634e8a9844203082104087859aaeaf2f3ea354155b6d7e5bd85165b24",
       "source_reference": null,
       "redaction_status": "checked",
       "simulated": true,
@@ -167,12 +825,12 @@
       "stage": "telemetry"
     },
     {
-      "evidence_id": "ev-d2450912f5",
+      "evidence_id": "ev-e4ee7ebdb1",
       "source_name": "metrics",
       "source_type": "metric",
       "resource_ref": "warehouse-export",
       "event_timestamp": "2026-12-19T11:51:00Z",
-      "retrieved_at": "2026-12-27T17:50:59.104718Z",
+      "retrieved_at": "2026-12-28T17:41:23.656467Z",
       "excerpt": {
         "summary": "Export request p95 latency spiked 19x while storage-service pool saturation reached 100% (48/48 active, 31 queued).",
         "name": "p95_latency_ms",
@@ -180,7 +838,7 @@
         "baseline": 180,
         "unit": "ms"
       },
-      "content_hash": "2ae32041ff2f5b16a91f89e24b1bfe6bf3cdadd6b35a1a6528d24516a04f347a",
+      "content_hash": "6727631d13ac899594656a5fff1ac5c4a05efc7436a8634c7a812e8e8b300ed4",
       "source_reference": null,
       "redaction_status": "checked",
       "simulated": true,
@@ -188,14 +846,14 @@
       "stage": "telemetry"
     },
     {
-      "evidence_id": "ev-62f5c55b91",
+      "evidence_id": "ev-724b728d2a",
       "source_name": "dependency",
       "source_type": "service_map",
       "resource_ref": "storage-service",
       "event_timestamp": "2026-12-19T11:56:00Z",
-      "retrieved_at": "2026-12-27T17:50:59.104747Z",
+      "retrieved_at": "2026-12-28T17:41:23.656540Z",
       "excerpt": "warehouse-export depends directly on storage-service for snapshot object writes.",
-      "content_hash": "07aa6af3bb294455137042a416cde7e7be8811a96192ad103ef756937825265f",
+      "content_hash": "fef68675702752cfc2f4f9c6f823764e228f398ee6a3456034b4933bb99c608d",
       "source_reference": null,
       "redaction_status": "checked",
       "simulated": true,
@@ -203,19 +861,19 @@
       "stage": "telemetry"
     },
     {
-      "evidence_id": "ev-96dc9fbe97",
+      "evidence_id": "ev-635fc1242e",
       "source_name": "dependency",
       "source_type": "service_map",
       "resource_ref": "storage-service",
       "event_timestamp": "2026-12-19T11:56:00Z",
-      "retrieved_at": "2026-12-27T17:50:59.105438Z",
+      "retrieved_at": "2026-12-28T17:41:23.657413Z",
       "excerpt": {
         "summary": "warehouse-export writes export chunks to storage-service",
         "source": "storage-service",
         "target": "warehouse-export",
         "relationship": "upstream storage dependency"
       },
-      "content_hash": "67566ffdc9b3a43537aa9fb6c3e8237abe9b989eddc274ac577f3cb85b681ee8",
+      "content_hash": "7e5da692f01259da1c2fa81aef54119ed830caaecc2ad1f91891be70aa61d629",
       "source_reference": null,
       "redaction_status": "checked",
       "simulated": true,
@@ -223,19 +881,19 @@
       "stage": "artifacts"
     },
     {
-      "evidence_id": "ev-ca57486b07",
+      "evidence_id": "ev-d38dbf67be",
       "source_name": "dependency",
       "source_type": "service_map",
       "resource_ref": "warehouse-export",
       "event_timestamp": "2026-12-19T11:56:00Z",
-      "retrieved_at": "2026-12-27T17:50:59.105483Z",
+      "retrieved_at": "2026-12-28T17:41:23.657492Z",
       "excerpt": {
         "summary": "bi-sync pulls completed snapshot manifests from warehouse-export",
         "source": "warehouse-export",
         "target": "bi-sync",
         "relationship": "downstream consumer"
       },
-      "content_hash": "587dd8cd3f4c7c62e7ce2bc8d7118260db275326f7a2c5afae4ecb191b120501",
+      "content_hash": "bba7984bf78b57018b1a1561782da21a46cda006728c2de666b6315852b2d970",
       "source_reference": null,
       "redaction_status": "checked",
       "simulated": true,
@@ -243,12 +901,12 @@
       "stage": "artifacts"
     },
     {
-      "evidence_id": "ev-7f7fc40d15",
+      "evidence_id": "ev-1ec06a1521",
       "source_name": "repository_artifact",
       "source_type": "configuration_snapshot",
       "resource_ref": "warehouse-export",
       "event_timestamp": "2026-12-19T11:45:00Z",
-      "retrieved_at": "2026-12-27T17:50:59.105563Z",
+      "retrieved_at": "2026-12-28T17:41:23.657658Z",
       "excerpt": {
         "summary": "Client pool max_connections=48, acquire_timeout_ms=500, circuit_breaker=disabled.",
         "path": "services/warehouse-export/pool.yaml",
@@ -257,7 +915,7 @@
         "previous_snippet": null,
         "commit_sha": null
       },
-      "content_hash": "99c8fa511a0aff566ecee6e940f097cfc5864d0559a37b104b3568e605b3b929",
+      "content_hash": "4a0a4c829b6d9015af64a63a54c9105f5a7d59f2b0b2b768e4be9eeb24f92b33",
       "source_reference": "services/warehouse-export/pool.yaml",
       "redaction_status": "checked",
       "simulated": true,
@@ -272,10 +930,10 @@
       "failure_domain": "service_degradation",
       "status": "unresolved",
       "supporting_evidence_ids": [
-        "ev-6e7e727b7c",
-        "ev-62f5c55b91",
-        "ev-96dc9fbe97",
-        "ev-ca57486b07"
+        "ev-7041afcffe",
+        "ev-724b728d2a",
+        "ev-635fc1242e",
+        "ev-d38dbf67be"
       ],
       "contradicting_evidence_ids": [],
       "rationale": "Secondary contributing factor observed, but weaker evidence fit than primary diagnosis.",
@@ -283,54 +941,53 @@
     },
     {
       "hypothesis_id": "hyp-2",
-      "statement": "Cloud service availability degradation affecting warehouse-export",
-      "failure_domain": "gcp_service",
-      "status": "supported",
-      "supporting_evidence_ids": [
-        "ev-6e7e727b7c",
-        "ev-cd7167a474",
-        "ev-d2450912f5",
-        "ev-62f5c55b91",
-        "ev-96dc9fbe97"
-      ],
-      "contradicting_evidence_ids": [],
-      "rationale": "Supported by 5 domain-aligned record(s) (domain score 30.8).",
-      "confidence_impact": "Primary supported root-cause hypothesis"
-    },
-    {
-      "hypothesis_id": "hyp-3",
       "statement": "Transient telemetry spike or false alarm without sustained service degradation",
       "failure_domain": "unknown",
       "status": "rejected",
       "supporting_evidence_ids": [],
       "contradicting_evidence_ids": [
-        "ev-6e7e727b7c",
-        "ev-cd7167a474",
-        "ev-d2450912f5",
-        "ev-7f7fc40d15"
+        "ev-7041afcffe",
+        "ev-f6c2352f38",
+        "ev-e4ee7ebdb1"
       ],
-      "rationale": "Rejected: 4 corroborated error/anomaly record(s) contradict a transient false alarm.",
+      "rationale": "Rejected: 3 corroborated error/anomaly record(s) contradict a transient false alarm.",
       "confidence_impact": "Rejected by error evidence"
     },
     {
-      "hypothesis_id": "hyp-4",
+      "hypothesis_id": "hyp-3",
       "statement": "Recent runtime configuration or infrastructure resource modification",
       "failure_domain": "infrastructure_config",
       "status": "rejected",
       "supporting_evidence_ids": [],
       "contradicting_evidence_ids": [
-        "ev-6e7e727b7c",
-        "ev-cd7167a474"
+        "ev-7041afcffe",
+        "ev-f6c2352f38"
       ],
       "rationale": "Rejected: retrieved logs, metrics, and change artifacts do not implicate this failure domain.",
       "confidence_impact": "Low alignment with retrieved evidence"
+    },
+    {
+      "hypothesis_id": "hyp-4",
+      "statement": "Cloud service availability degradation affecting warehouse-export",
+      "failure_domain": "gcp_service",
+      "status": "supported",
+      "supporting_evidence_ids": [
+        "ev-7041afcffe",
+        "ev-f6c2352f38",
+        "ev-e4ee7ebdb1",
+        "ev-724b728d2a",
+        "ev-635fc1242e"
+      ],
+      "contradicting_evidence_ids": [],
+      "rationale": "Supported by 5 domain-aligned record(s) (domain score 22.0).",
+      "confidence_impact": "Primary supported root-cause hypothesis"
     }
   ],
   "missing_evidence_and_limitations": [
     "Live telemetry (website URL probe or live service logs) was not supplied; only synthetic bundle records were used."
   ],
   "recommended_remediation": {
-    "recommendation_id": "rem-ab49d197",
+    "recommendation_id": "rem-b82cf798",
     "action": "Stabilize service pool/concurrency and inspect upstream dependency health for warehouse-export.",
     "affected_files_or_services": [
       "warehouse-export",
@@ -358,11 +1015,11 @@
   },
   "risk_assessment": {
     "risk_level": "High",
-    "probability": "Low-to-Medium (15\u201330% heuristic estimate \u2014 uncalibrated)",
-    "probability_rationale": "Derived qualitatively from confidence=70/100, 0 contradiction(s), and 3 connected component(s). Not calibrated against historical remediation outcomes.",
+    "probability": "Low to medium (qualitative estimate)",
+    "probability_rationale": "Derived qualitatively from confidence=68/100, 0 contradiction(s), and 3 connected component(s). Not calibrated against historical remediation outcomes.",
     "operational_impact": [
       "Primary affected service: warehouse-export.",
-      "Blast radius scope: 1 upstream dependency(ies); 1 downstream consumer(s).",
+      "Blast radius scope: 1 upstream of warehouse-export, 1 downstream of warehouse-export. 1 show abnormal evidence. 1 potentially affected..",
       "Recommended change target(s): warehouse-export, services/warehouse-export/pool.yaml."
     ],
     "affected_services_and_dependencies": [
@@ -374,12 +1031,12 @@
     "data_loss_or_integrity_risks": "Low direct data-loss risk; verify in-flight request draining during any operator restart.",
     "security_implications": "No credential elevation proposed; maintain existing secret redaction and least-privilege access.",
     "business_impact": [
-      "Unavailable from technical telemetry \u2014 confirm business criticality, SLA penalty, and user exposure with service owner."
+      "Unavailable from technical telemetry — confirm business criticality, SLA penalty, and user exposure with service owner."
     ],
     "assumptions": [
       "Remediation will be reviewed and manually executed by an authorized engineer outside TraceRoot AI.",
       "Staging/canary verification will precede production rollout where applicable.",
-      "Diagnosis relied partially or wholly on bundle/demo telemetry without live production confirmation."
+      "Verify the simulated findings with production telemetry before planning a change."
     ],
     "unavailable_information": [
       "Live telemetry (website URL probe or live service logs) was not supplied; only synthetic bundle records were used.",
@@ -421,14 +1078,14 @@
       "Zero new data-quality or schema contract rejections."
     ],
     "post_remediation_verification_steps": [
-      "Observe warehouse-export metrics and logs for 15\u201330 minutes after human-applied change.",
+      "Observe warehouse-export metrics and logs for 15–30 minutes after human-applied change.",
       "Confirm downstream consumers clear any accumulated backlog cleanly."
     ]
   },
   "rollback_plan": [
     "Trigger: Error rate on warehouse-export increases or fails to recover within 10 minutes of change.",
     "Trigger: New regressions appear in downstream consumers or resource exhaustion recurs.",
-    "Restore: Unavailable in retrieved evidence \u2014 operator must export current config/commit hash prior to applying change.",
+    "Restore: Unavailable in retrieved evidence — operator must export current config/commit hash prior to applying change.",
     "Restore previous configuration or code revision for warehouse-export, services/warehouse-export/pool.yaml.",
     "Perform controlled reload/rollout if required by deployment target."
   ],
@@ -437,7 +1094,7 @@
       "Error rate on warehouse-export increases or fails to recover within 10 minutes of change.",
       "New regressions appear in downstream consumers or resource exhaustion recurs."
     ],
-    "previous_version_or_config": "Unavailable in retrieved evidence \u2014 operator must export current config/commit hash prior to applying change.",
+    "previous_version_or_config": "Unavailable in retrieved evidence — operator must export current config/commit hash prior to applying change.",
     "rollback_steps": [
       "Restore previous configuration or code revision for warehouse-export, services/warehouse-export/pool.yaml.",
       "Perform controlled reload/rollout if required by deployment target.",

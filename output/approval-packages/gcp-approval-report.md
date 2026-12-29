@@ -1,6 +1,6 @@
-# TraceRoot AI — Approval Package (inc-b961431e)
+# TraceRoot AI — Approval Package (inc-6c5338c6e308)
 
-- **Generated At:** 2026-12-27T17:50:59.106861Z
+- **Generated At:** 2026-12-28T17:41:23.659170Z
 - **Severity:** CRITICAL | **Outcome:** incident | **Failure Class:** `gcp_service`
 - **Execution Status:** `NOT_EXECUTED` (Read-only advisor — no changes applied)
 - **Approval Status:** `PENDING`
@@ -8,25 +8,41 @@
 ## 1. Incident Summary & Root Cause Diagnosis
 **Summary:** Export jobs experiencing service degradation, 503 responses, and saturated storage connection pool. (component: warehouse-export, outcome: incident)
 
-**Root Cause:** Cloud service availability degradation on warehouse-export: Requests to storage-service returned HTTP 503 Service Unavailable; connection pool exhausted (active=48/48, wait_queue=31).
-**Confidence:** 70/100 (medium)
+**Root Cause:** Cloud service availability degradation on warehouse-export. Requests to storage-service returned HTTP 503 Service Unavailable; connection pool exhausted (active=48/48, wait_queue=31). [ev-7041afcffe]
+**Confidence:** 68/100 (medium)
 
+### Supporting evidence
+ev-7041afcffe, ev-f6c2352f38, ev-e4ee7ebdb1
+### Contradictory evidence
+None recorded
+### Causal chain
+- Signal at warehouse-export: Export jobs experiencing service degradation, 503 responses, and saturated storage connection pool.
+- [ev-f6c2352f38] 2026-12-19T11:48:00Z · warehouse-export · Request 5xx error ratio increased to 38.4% and service availability dropped below recent 99.8% baseline.
+- [ev-e4ee7ebdb1] 2026-12-19T11:51:00Z · warehouse-export · Export request p95 latency spiked 19x while storage-service pool saturation reached 100% (48/48 active, 31 queued).
+- [ev-7041afcffe] 2026-12-19T11:52:00Z · warehouse-export · Requests to storage-service returned HTTP 503 Service Unavailable; connection pool exhausted (active=48/48, wait_queue=31).
+- [ev-d38dbf67be] warehouse-export → bi-sync (downstream consumer, exposure only).
+### Evidence register
+- ev-7041afcffe · warehouse-export · logging · 2026-12-19T11:52:00Z · Requests to storage-service returned HTTP 503 Service Unavailable; connection pool exhausted (active=48/48, wait_queue=31).
+- ev-f6c2352f38 · warehouse-export · metrics · 2026-12-19T11:48:00Z · {'summary': 'Request 5xx error ratio increased to 38.4% and service availability dropped below recent 99.8% baseline.', 'name': 'http_5xx_ratio', 'value': 38.4, 'baseline': 0.2, 'unit': '%'}
+- ev-e4ee7ebdb1 · warehouse-export · metrics · 2026-12-19T11:51:00Z · {'summary': 'Export request p95 latency spiked 19x while storage-service pool saturation reached 100% (48/48 active, 31 queued).', 'name': 'p95_latency_ms', 'value': 3420, 'baseline': 180, 'unit': 'ms'}
+- ev-724b728d2a · storage-service · dependency · 2026-12-19T11:56:00Z · warehouse-export depends directly on storage-service for snapshot object writes.
+- ev-635fc1242e · storage-service · dependency · 2026-12-19T11:56:00Z · {'summary': 'warehouse-export writes export chunks to storage-service', 'source': 'storage-service', 'target': 'warehouse-export', 'relationship': 'upstream storage dependency'}
+- ev-d38dbf67be · warehouse-export · dependency · 2026-12-19T11:56:00Z · {'summary': 'bi-sync pulls completed snapshot manifests from warehouse-export', 'source': 'warehouse-export', 'target': 'bi-sync', 'relationship': 'downstream consumer'}
+- ev-1ec06a1521 · warehouse-export · repository_artifact · 2026-12-19T11:45:00Z · {'summary': 'Client pool max_connections=48, acquire_timeout_ms=500, circuit_breaker=disabled.', 'path': 'services/warehouse-export/pool.yaml', 'artifact_type': 'configuration_snapshot', 'current_snippet': 'storage_client:\n  max_connections: 48\n  acquire_timeout_ms: 500\n  circuit_breaker_enabled: false', 'previous_snippet': None, 'commit_sha': None}
 ### Confidence Justification
-- 7 supporting record(s); mean evidence-strength rating 0.79.
+- 3 supporting record(s); mean evidence-strength rating 0.76.
 - 1 independent source cluster(s) corroborate the claim.
 - Evidence consistency is 100%; 0 contradictory record(s).
 - Synthetic bundle evidence caps confidence at 70; live telemetry corroboration is absent.
 
 ### Affected Components
 - `warehouse-export`
-- `storage-service`
-- `bi-sync`
 
 ### Hypotheses Evaluated
 - **[UNRESOLVED]** Service degradation or misconfiguration affecting warehouse-export — Secondary contributing factor observed, but weaker evidence fit than primary diagnosis.
-- **[SUPPORTED]** Cloud service availability degradation affecting warehouse-export — Supported by 5 domain-aligned record(s) (domain score 30.8).
-- **[REJECTED]** Transient telemetry spike or false alarm without sustained service degradation — Rejected: 4 corroborated error/anomaly record(s) contradict a transient false alarm.
+- **[REJECTED]** Transient telemetry spike or false alarm without sustained service degradation — Rejected: 3 corroborated error/anomaly record(s) contradict a transient false alarm.
 - **[REJECTED]** Recent runtime configuration or infrastructure resource modification — Rejected: retrieved logs, metrics, and change artifacts do not implicate this failure domain.
+- **[SUPPORTED]** Cloud service availability degradation affecting warehouse-export — Supported by 5 domain-aligned record(s) (domain score 22.0).
 
 ### Missing Evidence & Limitations
 - Live telemetry (website URL probe or live service logs) was not supplied; only synthetic bundle records were used.
@@ -65,20 +81,20 @@ Bounded connection acquisition with circuit breaking and verified upstream capac
 
 ## 3. Risk & Impact Assessment
 - **Risk Level:** High
-- **Failure Probability:** Low-to-Medium (15–30% heuristic estimate — uncalibrated)
+- **Failure Probability:** Low to medium (qualitative estimate)
 - **Possible Downtime:** Brief rolling restart window possible if runtime config/code reload is applied by operator; exact duration unavailable without deployment orchestration telemetry.
 - **Data Loss / Integrity Risks:** Low direct data-loss risk; verify in-flight request draining during any operator restart.
 - **Security Implications:** No credential elevation proposed; maintain existing secret redaction and least-privilege access.
 **Operational Impact:**
 - Primary affected service: warehouse-export.
-- Blast radius scope: 1 upstream dependency(ies); 1 downstream consumer(s).
+- Blast radius scope: 1 upstream of warehouse-export, 1 downstream of warehouse-export. 1 show abnormal evidence. 1 potentially affected..
 - Recommended change target(s): warehouse-export, services/warehouse-export/pool.yaml.
 **Business Impact:**
 - Unavailable from technical telemetry — confirm business criticality, SLA penalty, and user exposure with service owner.
 **Preconditions & Assumptions:**
 - Remediation will be reviewed and manually executed by an authorized engineer outside TraceRoot AI.
 - Staging/canary verification will precede production rollout where applicable.
-- Diagnosis relied partially or wholly on bundle/demo telemetry without live production confirmation.
+- Verify the simulated findings with production telemetry before planning a change.
 
 ## 4. Validation Plan (Proposed — Read-Only)
 **Expected Result:** warehouse-export error rate returns to baseline and normal processing resumes without regressions.

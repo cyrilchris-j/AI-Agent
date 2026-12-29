@@ -1,6 +1,6 @@
-# TraceRoot AI — Approval Package (inc-799f42bc)
+# TraceRoot AI — Approval Package (inc-85ab1a2ed49b)
 
-- **Generated At:** 2026-12-27T17:50:59.137619Z
+- **Generated At:** 2026-12-28T17:41:23.681044Z
 - **Severity:** HIGH | **Outcome:** incident | **Failure Class:** `infrastructure_config`
 - **Execution Status:** `NOT_EXECUTED` (Read-only advisor — no changes applied)
 - **Approval Status:** `PENDING`
@@ -8,21 +8,38 @@
 ## 1. Incident Summary & Root Cause Diagnosis
 **Summary:** Stream worker replicas terminating repeatedly due to memory limit exhaustion following Helm values change. (component: stream-worker, outcome: incident)
 
-**Root Cause:** Infrastructure or runtime configuration change on stream-worker: Worker process terminated with exit code 137 (OOMKilled) after memory pressure warning during window buffer aggregation.
+**Root Cause:** Infrastructure or runtime configuration change on stream-worker. Worker process terminated with exit code 137 (OOMKilled) after memory pressure warning during window buffer aggregation. [ev-caf02ecfe6] Related snapshot: Memory limit was lowered from 1024Mi to 256Mi in release r-204. [ev-4cdbad3db3]
 **Confidence:** 70/100 (medium)
 
+### Supporting evidence
+ev-caf02ecfe6, ev-d5489ecf8f, ev-1a5f52be86, ev-93647e3a75, ev-4cdbad3db3
+### Contradictory evidence
+None recorded
+### Causal chain
+- Signal at stream-worker: Stream worker replicas terminating repeatedly due to memory limit exhaustion following Helm values change.
+- [ev-1a5f52be86] 2026-12-19T11:46:00Z · stream-worker · Helm chart release r-204 updated runtime resources shortly before first OOM termination.
+- [ev-4cdbad3db3] 2026-12-19T11:46:00Z · stream-worker · Memory limit was lowered from 1024Mi to 256Mi in release r-204.
+- [ev-93647e3a75] 2026-12-19T11:48:00Z · stream-worker · Worker memory limit reduced to 256Mi compared with 1024Mi in prior revision.
+- [ev-d5489ecf8f] 2026-12-19T11:50:00Z · stream-worker · Memory usage hit hard limit 256MiB (historical steady working set 412MiB) triggering OOM kill.
+- [ev-caf02ecfe6] 2026-12-19T11:52:00Z · stream-worker · Worker process terminated with exit code 137 (OOMKilled) after memory pressure warning during window buffer aggregation.
+### Evidence register
+- ev-caf02ecfe6 · stream-worker · logs · 2026-12-19T11:52:00Z · Worker process terminated with exit code 137 (OOMKilled) after memory pressure warning during window buffer aggregation.
+- ev-d5489ecf8f · stream-worker · metrics · 2026-12-19T11:50:00Z · {'summary': 'Memory usage hit hard limit 256MiB (historical steady working set 412MiB) triggering OOM kill.', 'name': 'container_memory_working_set_mb', 'value': 256, 'baseline': 412, 'unit': 'MiB'}
+- ev-1a5f52be86 · stream-worker · history · 2026-12-19T11:46:00Z · Helm chart release r-204 updated runtime resources shortly before first OOM termination.
+- ev-214cfd423a · kafka-events · dependency · 2026-12-19T11:48:00Z · {'summary': 'stream-worker consumes partitioned events from kafka-events', 'source': 'kafka-events', 'target': 'stream-worker', 'relationship': 'upstream stream'}
+- ev-93647e3a75 · stream-worker · config · 2026-12-19T11:48:00Z · Worker memory limit reduced to 256Mi compared with 1024Mi in prior revision.
+- ev-4cdbad3db3 · stream-worker · repository_artifact · 2026-12-19T11:46:00Z · {'summary': 'Memory limit was lowered from 1024Mi to 256Mi in release r-204.', 'path': 'deploy/helm/stream-worker/values.yaml', 'artifact_type': 'configuration_snapshot', 'current_snippet': 'resources:\n  requests:\n    memory: 256Mi\n  limits:\n    memory: 256Mi', 'previous_snippet': 'resources:\n  requests:\n    memory: 512Mi\n  limits:\n    memory: 1024Mi', 'commit_sha': None}
 ### Confidence Justification
-- 6 supporting record(s); mean evidence-strength rating 0.78.
+- 5 supporting record(s); mean evidence-strength rating 0.78.
 - 1 independent source cluster(s) corroborate the claim.
 - Evidence consistency is 100%; 0 contradictory record(s).
 - Synthetic bundle evidence caps confidence at 70; live telemetry corroboration is absent.
 
 ### Affected Components
 - `stream-worker`
-- `kafka-events`
 
 ### Hypotheses Evaluated
-- **[SUPPORTED]** Infrastructure or runtime configuration change affecting stream-worker — Supported by 5 domain-aligned record(s) (domain score 29.2).
+- **[SUPPORTED]** Infrastructure or runtime configuration change affecting stream-worker — Supported by 5 domain-aligned record(s) (domain score 23.0).
 - **[REJECTED]** Transient telemetry spike or false alarm without sustained service degradation — Rejected: 1 corroborated error/anomaly record(s) contradict a transient false alarm.
 
 ### Missing Evidence & Limitations
@@ -68,20 +85,20 @@ resources:
 
 ## 3. Risk & Impact Assessment
 - **Risk Level:** Medium
-- **Failure Probability:** Low-to-Medium (15–30% heuristic estimate — uncalibrated)
+- **Failure Probability:** Low to medium (qualitative estimate)
 - **Possible Downtime:** Brief rolling restart window possible if runtime config/code reload is applied by operator; exact duration unavailable without deployment orchestration telemetry.
 - **Data Loss / Integrity Risks:** Low direct data-loss risk; verify in-flight request draining during any operator restart.
 - **Security Implications:** No credential elevation proposed; maintain existing secret redaction and least-privilege access.
 **Operational Impact:**
 - Primary affected service: stream-worker.
-- Blast radius scope: 1 upstream dependency(ies).
+- Blast radius scope: 1 upstream of stream-worker, 0 downstream of stream-worker. 1 show abnormal evidence. 0 potentially affected..
 - Recommended change target(s): stream-worker, deploy/helm/stream-worker/values.yaml.
 **Business Impact:**
 - Unavailable from technical telemetry — confirm business criticality, SLA penalty, and user exposure with service owner.
 **Preconditions & Assumptions:**
 - Remediation will be reviewed and manually executed by an authorized engineer outside TraceRoot AI.
 - Staging/canary verification will precede production rollout where applicable.
-- Diagnosis relied partially or wholly on bundle/demo telemetry without live production confirmation.
+- Verify the simulated findings with production telemetry before planning a change.
 
 ## 4. Validation Plan (Proposed — Read-Only)
 **Expected Result:** stream-worker error rate returns to baseline and normal processing resumes without regressions.

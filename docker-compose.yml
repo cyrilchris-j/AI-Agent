@@ -14,11 +14,14 @@ services:
   app:
     build:
       context: .
-    ports: ["8000:8000"]
+    ports: ["127.0.0.1:8000:8000"]
     environment:
       DATABASE_URL: postgresql+psycopg://traceroot_ro:${POSTGRES_PASSWORD:-local_demo_only}@postgres:5432/traceroot
       CORS_ORIGINS: http://localhost:8000
       LLM_PROVIDER: ${LLM_PROVIDER:-auto}
+      GEMINI_TEMPERATURE: ${GEMINI_TEMPERATURE:-0}
+      GROQ_TEMPERATURE: ${GROQ_TEMPERATURE:-0}
+      LLM_SEED: ${LLM_SEED:-}
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
       GEMINI_MODEL: ${GEMINI_MODEL:-gemini-flash-latest}
       GROQ_API_KEY: ${GROQ_API_KEY:-}

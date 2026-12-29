@@ -756,3 +756,38 @@ body {
     display: none;
   }
 }
+
+.signal-preview {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 20px;
+  background: #f0f6ff;
+  border: 1px solid #d3e2fa;
+  border-radius: 10px;
+  padding: 20px 22px;
+  margin-bottom: 20px;
+}
+.signal-source {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  letter-spacing: .045em;
+  font-size: 11px;
+  color: #225aaa;
+  font-weight: 650;
+}
+.signal-preview h2 { font-size: 18px; font-weight: 650; letter-spacing: -.02em; margin: 8px 0 4px; }
+.signal-preview p, .signal-evidence { font-size: 13px; line-height: 1.6; color: #415776; }
+.signal-preview button { min-height: 40px; }
+.signal-evidence { margin: 0 0 18px; }
+.signal-evidence summary { cursor: pointer; font-weight: 600; color: #165dca; }
+.stack > *, .row > *, .settings-row > * { min-width: 0; overflow-wrap: anywhere; }
+.settings-row { gap: 12px; }
+.card .row { flex-wrap: wrap; }
+.btn:disabled { opacity: .58; cursor: default; }
+.muted { color: #56687e; }
+.card .row.chain-item { flex-wrap: nowrap; align-items: flex-start; }
+.chain-item .badge { min-width: 23px; flex-shrink: 0; justify-content: center; }
+.page-head h1 { font-weight: 650; }

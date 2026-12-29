@@ -1,66 +1,87 @@
-# TraceRoot AI — Level 2 Technical Design Document
+# TraceRoot AI
 
-*(Maximum 4-page concise architecture & governance specification for SHAASTRA 2027 Self-Healing Platform Hackathon)*
+## Architecture and investigation boundary
 
-## 1. System Overview & Library Attribution
+A stale dashboard can be several dependencies away from the failing job. TraceRoot accepts one symptom and produces a reviewable diagnosis, an unexecuted proposal and the supporting records.
 
-**TraceRoot AI** is an autonomous, strictly read-only **Incident Intelligence and Safe Remediation Recommendation Platform** converting abnormal operational signals into evidence-grounded root-cause diagnoses, risk/validation/rollback assessments, and schema-validated human approval packages. Its design enforces one non-negotiable invariant: **TraceRoot AI is an advisor, never an operator** — `execution_status` remains permanently locked to `"NOT_EXECUTED"`.
+### Entry points and storage
 
-**Architecture & Stack Attribution:**
-- **Original Hackathon Contributions:** 13-node LangGraph investigation orchestrator, named adaptive read-only tool dispatcher, dependency blast-radius mapper, alert deduplication/correlation engine, generic zero-hardcoding patch/SQL/schema diff engine, SSRF-protected live website probe adapter, Pydantic/JSON-Schema security guardrails, 12 synthetic telemetry bundles, CLI evaluation runner, and 10-page React operational console.
-- **Open-Source Infrastructure Libraries:** FastAPI (`0.115.12`), LangGraph (`0.4.3`), Pydantic (`2.11.4`), SQLAlchemy (`2.0.41`), HTTPX (`0.28.1`), React/TypeScript/Vite, and optional REST inference via Google Gemini, Groq, and OpenAI (with full local offline deterministic fallback).
+The React dashboard and the CLI use the same Python investigation graph. FastAPI validates submissions with Pydantic and exposes incident, trace and approval exports. SQLite or PostgreSQL stores TraceRoot's own results and audit events. The CLI writes reports to a directory the evaluator selects. Neither path writes to the monitored platform.
 
-## 2. Agentic Workflow & Orchestration
+### A reproducible data platform
 
-Every investigation executes a typed **LangGraph state machine** (`backend/app/workflow.py`) strictly decoupled from expected answers:
+The dispatch simulation separates the alert in platform/signal.json from five source files. Dependencies connect parcel events to a lane aggregation, a dispatch mart and two consumers. Separate logs, metrics, revision history and SQL snapshots describe what happened. The agent never receives a solution label or an incident-specific query.
 
-1. **Observe & Ingest (`ingest_signal`)**: Validates inputs via Pydantic, strips any accidental answer keys (`strip_answer_keys()`), scans for prompt injection (`<UNTRUSTED_*>` containment), masks secrets via regex (`redact()`), computes an integrity SHA-256 checksum, and runs alert deduplication/correlation.
-2. **Detect & Hypothesize (`detect_anomaly` → `generate_hypotheses`)**: Extracts preliminary symptoms, generates ranked candidate failure hypotheses (domain hypotheses + transient false-alarm hypothesis + optional LLM-proposed hypotheses).
-3. **Adaptive Read-Only Retrieval Loop (`plan_investigation` → `collect_evidence` → `correlate_evidence` → `trace_dependencies` → `evaluate_hypotheses`)**:
-   - **Pass 1 (Triage):** `plan_investigation` queues telemetry tools (`inspect_logs`, `query_alerts_and_metrics`, and telemetry `inspect_execution_history` / `inspect_dependencies` or `probe_live_endpoint` when applicable).
-   - **Correlate & Blast Radius:** Updates failure-domain scores, classifies genuine incident vs `false_alarm` vs `uncertain`, builds upstream/downstream dependency graphs, and computes confidence scores.
-   - **Adaptive Loop 2 (`router`):** If hypotheses require repository, configuration, change-history, or dependency verification (or initial evidence is empty), `evaluate_hypotheses` dynamically queues `inspect_execution_history`, `inspect_dependencies`, and `inspect_configs_and_code` within hard execution bounds (`MAX_TOOL_CALLS=10`, `MAX_INVESTIGATION_LOOPS=2`, `MAX_INVESTIGATION_SECONDS=60`).
-4. **Diagnose & Recommend (`diagnose_root_cause` → `recommend_remediation`)**: Validates every cited evidence ID (`validate_evidence_references()`), synthesizes causal timelines and minimal diffs grounded purely in retrieved artifacts.
-5. **Assess & Gate (`assess_risk` → `plan_validation_rollback` → `generate_approval_package`)**: Evaluates operational/data/security/business risk (explicitly listing unavailable data), generates read-only validation and rollback steps, validates JSON output against `schemas/approval-package.schema.json`, and pauses at the Human Approval Gate (`PENDING`, `NOT_EXECUTED`).
+Each platform tool reads one named file through a fixed mapping. The agent starts at the alerted component, walks upstream and filters records to the preceding hour. Static topology remains available without event times. An unrelated billing fault and an older authorization failure exercise scope filtering.
 
-## 3. Investigation Framework & Failure-Class Coverage
+### Other input paths
 
-The framework separates telemetry inputs cleanly from diagnostic logic across **nine operational failure classes** plus three triage boundary cases:
-- **Pipeline / Data Classes:** `data_pipeline`, `schema_contract`, `sql_transformation`, `data_quality`.
-- **Cloud, Auth, Infra & Code Classes:** `gcp_service`, `service_degradation`, `auth_connectivity`, `infrastructure_config`, `api_dependency`, `application_code`.
-- **Edge Conditions:** `false_alarm` (self-healed spike or healthy live probe), `uncertain` (insufficient isolated telemetry), and `conflicting` (real worker errors alongside passing health probes, applying explicit confidence penalties).
+An incident bundle supplies logs, metrics, events, dependencies and artifacts. The adapter indexes types and stages before individual reads. An optional public health check performs a GET only for an explicit request URL. Raw log intake keeps up to 30 lines of 1,000 characters each. A free-text symptom alone may yield insufficient evidence.
 
-Reproducible evaluation runs identically via Web UI, REST API, or CLI (`PYTHONPATH=backend python3 -m app.cli --bundle <file.json> --out <dir>`).
+### Operational boundary
 
-## 4. Data Sources & Read-Only Tool Integrations
+Use a read-only mount for the snapshot directory in shared environments. Only the review database and report location need write access. The graph exposes no shell, repository writer, deployment client or database mutation tool. Human approval records a decision and ends the workflow.
 
-- **Local Bundle Adapter (`LocalBundleAdapter`)**: Exposes read-only views partitioned by tool role (`inspect_logs`, `query_alerts_and_metrics`, `inspect_execution_history`, `inspect_dependencies`, `inspect_configs_and_code`), deduplicated by `content_hash` and timestamped into UTC ISO-8601.
-- **Live Website Probe (`UrlProbeAdapter`)**: Performs read-only HTTP GET inspection for user-provided public URLs, enforcing DNS resolution against private/loopback/link-local/metadata IP ranges (SSRF protection) and grounding remediation purely in observed HTTP status codes (`200`, `401/403`, `404`, `429`, `5xx`), headers, and pasted raw logs without leaking synthetic demos.
+## How the agent tests a hypothesis
 
-## 5. Correlation, Confidence & Dynamic Patch Generation
+The 13-node LangGraph workflow has a conditional loop between evaluation and collection. It records observable choices, tool outputs and changed hypotheses so a reviewer can reconstruct a run.
 
-- **Alert Correlation (`deduplicate_alerts`):** Groups alerts by fingerprint and dependency graph connectivity into `duplicate_alert_storm`, `correlated_multi_symptom`, or `independent_failures_detected`.
-- **Zero-Hardcoding Synthesis:** Remediation generators (`backend/app/investigator.py`) inspect observed artifacts via structure-aware parsers rather than literal incident strings:
-  - *JSON Schema Contracts:* Merges incompatible producer/consumer keys dynamically (`prev_type|curr_type_coercible`).
-  - *SQL Queries:* Parses `SELECT` vs `GROUP BY` columns dynamically to append ungrouped non-aggregated columns.
-  - *Config & Rate Limits:* Scales `read_timeout_seconds`, `acquire_timeout_ms`, `max_retries`, and `backoff_ms` via bounded regex transformations and diffs `current_snippet` vs `previous_snippet`.
-- **Evidence Grounding:** Synthetic evidence caps confidence at `70/100`; contradictory healthy probes trigger an explicit 8-point penalty per contradiction and record disambiguation gaps in `missing_information`.
+### Intake and planning
 
-## 6. Mechanism for Adding New Failure Classes
+The agent strips known answer fields, masks sensitive text and records an input checksum. It groups duplicate fingerprints and uses graph connectivity to separate alert groups. Initial hypotheses include a transient alert and a possible runtime change. Groq and Gemini can suggest additional explanations before any retrieved records reach a model.
 
-Extending TraceRoot AI to an unseen failure domain requires zero changes to LangGraph core orchestration:
-1. **Add Scoring Rule:** Register a weighted keyword and `source_type` signature in `DOMAIN_RULES` (`backend/app/investigator.py`).
-2. **Add Optional Domain Remediation/Risk Hook:** Add domain-specific risk nuance in `build_risk_assessment()` or artifact parser in `build_remediation_recommendation()`.
-3. **Supply Telemetry Bundle:** Add a JSON bundle conforming to `schemas/incident-bundle.schema.json` (no expected-answer fields). Unknown domains automatically fall through the evidence-grounded generic diagnostic pipeline.
+### Retrieval and revision
 
-## 7. Security Controls & Operational Guardrails
+In platform mode the first pass reads topology, logs and metrics. The second checks artifacts and revision history if the first pass leaves a failure or an unresolved signal. A code, SQL or schema lead moves the corresponding snapshot earlier in the plan. For submitted bundles, available record types determine which additional readers can contribute.
 
-- **Code-Enforced Non-Execution:** `assert_read_only()` rejects `write`, `update`, `delete`, `restart`, `redeploy`, `commit`, and `change_permissions`. `assert_no_execution_allowed()` blocks execution flags (`execute`, `apply`, `auto_remediate`, `deploy`). Database persistence and `POST /api/incidents/{id}/execute` (HTTP `403`) enforce `execution_status == "NOT_EXECUTED"`.
-- **Approval Gate RBAC & Audit Trail:** `authorize_approval_action()` blocks `observer`, `viewer`, `agent`, `ai`, and `bot` roles, optional bearer token enforcement (`APPROVAL_API_TOKEN`), and logs all decisions and blocked attempts to `AuditLogRow`.
-- **Untrusted Data & Secret Isolation:** Secret patterns (`Bearer`, `sk-...`, `AIza...`, `gsk_...`, emails, SSNs, phones) are redacted prior to LLM calls and DB writes; retrieved telemetry is wrapped inside `<UNTRUSTED_*>` tags; LLM outputs are pruned to strictly existing `evidence_id` references.
+The agent scores observed source types and domain terms, then recomputes scores after retrieval. A leading class can change between passes. Each evaluation records status and evidence identifiers. Ten tool calls, two passes and a 60-second scheduling budget are the defaults. A missing source or exhausted budget appears in the result.
 
-## 8. Technical Limitations & Assumptions
+### Evidence and impact
 
-- **Telemetry Scope:** Built-in scenarios rely on synthetic JSON bundles rather than live cloud/GitHub write connectors; live analysis uses HTTP GET probes and pasted logs.
-- **Heuristic Risk & Offline Fallback:** Probability ranges are uncalibrated heuristics when business impact metadata is absent; offline deterministic mode yields conservative capped confidence (`<= 70`).
-- **Adversarial & Auth Scope:** Prompt-injection detection uses regex defense-in-depth alongside schema/tool isolation; single-secret `APPROVAL_API_TOKEN` assumes external reverse-proxy identity for production multi-tenant deployments.
+Every record has a source, resource, retrieval time, optional event time, content hash and evidence ID. Edges point from producer to consumer. A cycle-safe traversal finds upstream candidates, and the strongest domain-aligned failure on that path identifies a suspected origin. Observed errors and downstream exposure remain separate.
+
+### Extension point
+
+To add a failure family, extend FailureDomain and DOMAIN_RULES, then add a test with changed resources and a case with missing evidence. Map a new source type to a named reader. Add a targeted proposal and validation checks only if its evidence supports them. Unrecognized conditions use a generic investigation path.
+
+## Evidence quality and the proposed change
+
+TraceRoot uses a confidence score to describe the strength of a finding. A score of 70 does not mean a 70 percent probability that a repair will work.
+
+### Detection and confidence
+
+Direct failures and corroborating anomalies support incident detection. Evidence of recovery without sustained errors can support a false alarm. Isolated samples and ordinary logs remain uncertain. Severity considers production context, abnormal observations, impact cues and available service objectives.
+
+The base score combines source reliability (35%), evidence coverage (25%), source diversity (25%) and consistency (15%). Probe observations and artifacts can adjust it. Each contradiction costs eight points. Uncertain outcomes cap at 35, unclassified incidents at 44 and purely simulated evidence at 70. The weights are heuristics that require calibration on independent data.
+
+### Dispatch incident on 27 December 2026
+
+At 07:56 UTC revision 8fad21 selected hub_id without grouping it. At 08:01 the warehouse rejected the query. No partition completed, the mart stopped publishing at 08:04 and the dashboard missed its freshness target. A second consumer, the capacity report, shares that mart. Its own failure remains unconfirmed.
+
+The proposed diff adds s.hub_id to GROUP BY. A reviewer must verify that the report should have one row per lane and hub. If it needs one row per lane, removing the added projection may be safer. Compare source totals and duplicate keys on a staged partition before any separate deployment decision.
+
+### Recovery and uncertainty
+
+A failed dry run, duplicate groups or changed totals should stop rollout. The package preserves the earlier query for rollback review. For conflicting or insufficient evidence the agent can request specific observations and withhold a patch. A reviewer may request a linked investigation with extra telemetry.
+
+## Controls, evaluation and limitations
+
+The application keeps cloud model advice separate from the local diagnosis. The approval package records both the evidence and the operational limits of the run.
+
+### Model and data handling
+
+Configured providers receive a bounded, redacted signal and later a selection of evidence. The parser accepts structured suggestions with references present in that model's input. Invalid or missing references discard the response. Valid references establish provenance, not semantic correctness. A reviewer must still compare the interpretation with the record.
+
+The system treats instructions in logs as data. Pattern checks can quarantine records and suppress external synthesis. Redaction is heuristic. Use sanitized fixtures or offline mode for sensitive data. The shared reviewer token is suitable for a controlled demo. Production needs authenticated identity, access controls on reads, egress restrictions and an audit retention policy.
+
+### Approval contract
+
+Draft 2020-12 JSON Schema validates the package. Additional checks resolve citations and enforce execution_allowed=false. A compare-and-set update records one terminal reviewer decision per pending package. A follow-up creates a new pending ID and preserves the original. The execution endpoint returns HTTP 403 even after approval.
+
+### Reproducibility
+
+The offline export includes 12 telemetry bundles and one platform signal. Each package has a human-readable report and a trace with usage measurements. Tests change the upstream failure, remove a source and check concurrent provider accounting. Synthetic examples establish behavior on these fixtures. Hidden-case performance remains unknown.
+
+### Known limits and next steps
+
+Domain matching relies on vocabulary and source labels. Query and configuration diffs cover simple patterns. Static exports can miss changes outside the time window. Future work should add read-only provider connectors, dialect-aware SQL validation and calibration on a separate incident corpus.

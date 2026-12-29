@@ -1,40 +1,118 @@
 {
-  "id": "pipeline",
-  "title": "Scheduled pipeline execution failed",
-  "domain": "data_pipeline",
+  "incident_id": null,
+  "title": "Orders ingest pipeline stalled at extract stage",
+  "service": "orders-ingest",
   "component": "orders-ingest",
-  "observed_at": "2026-12-19T12:00:00+00:00",
-  "description": "Scheduled pipeline execution failed. Synthetic practice evidence for an advisor-only investigation.",
-  "severity": "high",
-  "evidence": [
+  "environment": "staging",
+  "observed_at": "2026-12-19T12:00:00Z",
+  "time_window": {
+    "start": "2026-12-19T11:40:00Z",
+    "end": "2026-12-19T12:00:00Z"
+  },
+  "description": "Scheduled orders ingestion job failed after repeated upstream read timeouts; throughput dropped to zero.",
+  "symptoms": [
+    "Pipeline run FAILED at extract stage",
+    "Row throughput dropped from 1240 rows/min to 0",
+    "Queue backlog climbed to 4820 messages"
+  ],
+  "alerts": [
+    {
+      "alert_id": "al-pip-101",
+      "fingerprint": "orders-ingest:throughput_zero",
+      "name": "Pipeline throughput dropped to zero",
+      "component": "orders-ingest",
+      "metric": "rows_ingested_per_min",
+      "severity_hint": "high",
+      "timestamp": "2026-12-19T11:52:00Z",
+      "message": "orders-ingest throughput=0 rows/min (baseline 1240)"
+    },
+    {
+      "alert_id": "al-pip-102",
+      "fingerprint": "orders-ingest:throughput_zero",
+      "name": "Pipeline throughput dropped to zero",
+      "component": "orders-ingest",
+      "metric": "rows_ingested_per_min",
+      "severity_hint": "high",
+      "timestamp": "2026-12-19T11:54:00Z",
+      "message": "Duplicate alert: orders-ingest throughput=0 rows/min"
+    }
+  ],
+  "metrics": [
+    {
+      "name": "rows_ingested_per_min",
+      "resource": "orders-ingest",
+      "value": 0,
+      "baseline": 1240,
+      "unit": "rows/min",
+      "timestamp": "2026-12-19T11:52:00Z",
+      "summary": "Successful row throughput fell to 0 while queue depth rose to 4820 above 20 baseline."
+    },
+    {
+      "name": "upstream_query_latency_ms",
+      "resource": "orders-source-db",
+      "value": 16200,
+      "baseline": 380,
+      "unit": "ms",
+      "timestamp": "2026-12-19T11:46:00Z",
+      "summary": "Upstream extract read latency spiked from 380ms to 16200ms, exceeding 15s worker socket timeout."
+    }
+  ],
+  "logs": [
+    {
+      "source": "logs",
+      "type": "application_log",
+      "level": "ERROR",
+      "resource": "orders-ingest",
+      "timestamp": "2026-12-19T11:48:00Z",
+      "excerpt": "Worker exited after upstream read timeout (15000ms exceeded); run_id=run-demo-42, stage=extract."
+    }
+  ],
+  "events": [
     {
       "source": "execution",
       "type": "pipeline_run",
       "resource": "orders-ingest",
-      "excerpt": "Latest run status: FAILED; task stopped at extract stage; retry count exceeded.",
-      "timestamp": "2026-12-19T11:44:00+00:00"
-    },
-    {
-      "source": "logs",
-      "type": "application_log",
-      "resource": "orders-ingest",
-      "excerpt": "Worker exited after upstream read timeout; run_id=run-demo-42.",
-      "timestamp": "2026-12-19T11:48:00+00:00"
-    },
-    {
-      "source": "metrics",
-      "type": "metric",
-      "resource": "orders-ingest",
-      "excerpt": "Successful row throughput fell to 0 while queue depth rose above baseline.",
-      "timestamp": "2026-12-19T11:52:00+00:00"
+      "timestamp": "2026-12-19T11:44:00Z",
+      "excerpt": "Latest run status: FAILED; task stopped at extract stage; retry count (3/3) exceeded."
     },
     {
       "source": "history",
       "type": "execution_history",
       "resource": "orders-ingest",
-      "excerpt": "Previous run succeeded; failure began after upstream latency increased.",
-      "timestamp": "2026-12-19T11:56:00+00:00"
+      "timestamp": "2026-12-19T11:56:00Z",
+      "excerpt": "Previous run succeeded at 11:00Z; failure began after upstream source DB latency increased at 11:43Z."
     }
   ],
-  "expected_outcome": "incident"
+  "dependencies": [
+    {
+      "source": "orders-source-db",
+      "target": "orders-ingest",
+      "relationship": "upstream data source",
+      "timestamp": "2026-12-19T11:45:00Z",
+      "evidence": "orders-ingest extracts batches from orders-source-db"
+    },
+    {
+      "source": "orders-ingest",
+      "target": "orders-warehouse",
+      "relationship": "downstream sink",
+      "timestamp": "2026-12-19T11:45:00Z",
+      "evidence": "orders-ingest publishes curated tables to orders-warehouse"
+    }
+  ],
+  "artifacts": [
+    {
+      "artifact_type": "configuration_snapshot",
+      "path": "pipelines/orders_ingest/config.yaml",
+      "resource": "orders-ingest",
+      "timestamp": "2026-12-19T11:40:00Z",
+      "summary": "Extractor configuration shows read_timeout_seconds=15, batch_size=50000, max_retries=3 without exponential backoff.",
+      "current_snippet": "extract:\n  source: orders-source-db\n  batch_size: 50000\n  read_timeout_seconds: 15\n  max_retries: 3\n  backoff_strategy: none",
+      "previous_snippet": null
+    }
+  ],
+  "business_context": {
+    "tier": "Tier-1 Analytics",
+    "sla_target": "30m freshness SLA",
+    "impact_note": "Delayed hourly order synchronization to downstream warehouse."
+  }
 }

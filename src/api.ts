@@ -36,7 +36,7 @@ export async function postJson<T>(
       },
       body: JSON.stringify(body),
     },
-    40000
+    75000
   );
   if (!r.ok) {
     let detail = `${r.status} ${r.statusText}`;

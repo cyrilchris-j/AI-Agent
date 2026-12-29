@@ -1,0 +1,4 @@
+[
+  {"timestamp":"2026-12-27T07:56:00Z","source":"deployments","type":"change_history","resource":"lane-rollup","message":"Revision 8fad21 introduced hub_id to the lane projection."},
+  {"timestamp":"2026-12-27T07:48:00Z","source":"scheduler","type":"execution_history","resource":"lane-rollup","message":"Previous refresh completed in 84s."}
+]

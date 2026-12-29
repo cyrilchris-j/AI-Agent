@@ -1,0 +1,6 @@
+{
+  "title": "Dispatch dashboard missed its freshness SLA",
+  "component": "dispatch-board",
+  "observed_at": "2026-12-27T08:30:00Z",
+  "description": "The last completed refresh was 42 minutes ago. The target is 15 minutes."
+}

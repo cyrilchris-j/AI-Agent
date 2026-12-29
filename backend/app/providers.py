@@ -6,7 +6,8 @@ import re
 from functools import lru_cache
 from typing import Any, Optional
 import httpx
-from .safety import redact
+from .safety import redact, injection_detected
+import time
 
 _DEFAULT_HYPOTHESIS_PROMPT = (
     'You are a read-only incident diagnostic advisor. '
@@ -82,7 +83,16 @@ def _sanitize_analysis_output(parsed: Any, valid_evidence_ids: set[str]) -> dict
         out['supporting_evidence_ids'] = [
             str(x) for x in parsed['supporting_evidence_ids'] if isinstance(x, str) and x in valid_evidence_ids
         ]
+    refs = parsed.get('supporting_evidence_ids')
+    if (not refs or not isinstance(refs, list) or not out.get('supporting_evidence_ids')
+            or len(out['supporting_evidence_ids']) != len(refs) or injection_detected(out)):
+        return {}
     return out
+
+
+def prompt_data(value):
+    # Keep delimiters inside untrusted text inert.
+    return json.dumps(redact(value), default=str).replace('<', '\\u003c').replace('>', '\\u003e')
 
 
 class ModelProvider:
@@ -93,6 +103,9 @@ class ModelProvider:
         self.prompt_tokens_estimate = 0
         self.completion_tokens_estimate = 0
         self.model_invocations = 0
+        self.api_requests = 0
+        self.deadline = float("inf")
+        self.attempts = []
         self.token_count_method = 'none'
         self.provider_runs: list[dict[str, Any]] = []
         self.provider_errors: list[str] = []
@@ -104,6 +117,9 @@ class ModelProvider:
         self.prompt_tokens_estimate = 0
         self.completion_tokens_estimate = 0
         self.model_invocations = 0
+        self.api_requests = 0
+        self.deadline = float("inf")
+        self.attempts = []
         self.provider_runs = []
         self.provider_errors = []
 
@@ -149,7 +165,7 @@ class _OpenAICompatibleProvider(ModelProvider):
         self.use_json_response_format = use_json_response_format
         self.token_count_method = 'estimated from characters / 4'
         seed_env = os.getenv('LLM_SEED', '').strip()
-        self.seed = int(seed_env) if seed_env.isdigit() else None
+        self.seed = int(seed_env) if seed_env.isdigit() and name != 'gemini' else None
         self.prompt_versions = {
             'hypothesis': 'hypothesis_v2.txt',
             'analysis': 'error_analysis_v2.txt',
@@ -174,7 +190,8 @@ class _OpenAICompatibleProvider(ModelProvider):
 
         try:
             if self.name != 'gemini':
-                r = httpx.get(f'{self.base_url}/models', headers=headers, timeout=3.5)
+                self.api_requests += 1
+                r = httpx.get(f'{self.base_url}/models', headers=headers, timeout=self._timeout(3.5))
                 if r.status_code == 200:
                     models = r.json().get('data') or []
                     _collect([str(m.get('id', '')) for m in models if isinstance(m, dict) and m.get('id')])
@@ -184,10 +201,11 @@ class _OpenAICompatibleProvider(ModelProvider):
         # Gemini native /v1beta/models fallback lists supportedGenerationMethods reliably
         if self.name == 'gemini':
             try:
+                self.api_requests += 1
                 r = httpx.get(
                     'https://generativelanguage.googleapis.com/v1beta/models',
-                    params={'key': self.api_key},
-                    timeout=3.5,
+                    headers={'x-goog-api-key': self.api_key},
+                    timeout=self._timeout(3.5),
                 )
                 if r.status_code == 200:
                     models = r.json().get('models') or []
@@ -223,6 +241,12 @@ class _OpenAICompatibleProvider(ModelProvider):
                 ranked.append(mid)
         return ranked
 
+    def _timeout(self, seconds):
+        remaining = self.deadline - time.monotonic()
+        if remaining <= 0:
+            raise TimeoutError('Investigation time budget reached')
+        return min(seconds, remaining)
+
     def _chat(self, system_prompt: str, user_prompt: str, max_tokens: int) -> str:
         headers = {
             'Authorization': f'Bearer {self.api_key}',
@@ -240,25 +264,34 @@ class _OpenAICompatibleProvider(ModelProvider):
         if self.use_json_response_format:
             payload['response_format'] = {'type': 'json_object'}
 
-        self.model_invocations += 1
-        r = httpx.post(f'{self.base_url}/chat/completions', headers=headers, json=payload, timeout=7.0)
-        if r.status_code == 400 and 'response_format' in payload:
-            payload.pop('response_format', None)
-            r = httpx.post(f'{self.base_url}/chat/completions', headers=headers, json=payload, timeout=7.0)
+        if self.seed is not None and self.name != 'gemini':
+            payload['seed'] = self.seed
 
+        def send():
+            timeout = self._timeout(7.0)
+            self.model_invocations += 1
+            self.api_requests += 1
+            attempt = {'provider': self.name, 'model': payload['model'], 'temperature': self.temperature,
+                       'seed': payload.get('seed'), 'status': 'transport_error',
+                       'phase': 'hypotheses' if max_tokens == 240 else 'analysis'}
+            self.attempts.append(attempt)
+            response = httpx.post(f'{self.base_url}/chat/completions', headers=headers, json=dict(payload), timeout=timeout)
+            attempt['status'] = response.status_code
+            return response
+
+        r = send()
+        if r.status_code == 400 and 'response_format' in payload:
+            payload.pop('response_format')
+            r = send()
         if r.status_code in (400, 404):
-            tried = {self.model_id}
-            for candidate in self._discover_active_models(headers, exclude=tried)[:2]:
-                tried.add(candidate)
+            for candidate in self._discover_active_models(headers, exclude={self.model_id})[:2]:
                 payload['model'] = candidate
-                r = httpx.post(f'{self.base_url}/chat/completions', headers=headers, json=payload, timeout=7.0)
+                r = send()
                 if r.status_code < 400:
                     self.model_id = candidate
                     break
-
         if r.status_code >= 400:
-            detail = r.text[:220] if hasattr(r, 'text') else ''
-            raise RuntimeError(f'HTTP {r.status_code} from {self.base_url}: {detail}')
+            raise RuntimeError(f'HTTP {r.status_code} from {self.name}')
         data = r.json()
         usage = data.get('usage') or {}
         in_tok = usage.get('prompt_tokens')
@@ -270,6 +303,8 @@ class _OpenAICompatibleProvider(ModelProvider):
         else:
             self.prompt_tokens_estimate += max(1, (len(system_prompt) + len(user_prompt)) // 4)
 
+        self.attempts[-1].update(reported_model=data.get('model') or self.model_id,
+                                 prompt_tokens=in_tok, completion_tokens=out_tok)
         choices = data.get('choices') or []
         content = choices[0].get('message', {}).get('content', '') if choices else ''
         if not isinstance(out_tok, int):
@@ -280,15 +315,15 @@ class _OpenAICompatibleProvider(ModelProvider):
         system, hyp_ver = _load_prompt_template('hypothesis_v2.txt', _DEFAULT_HYPOTHESIS_PROMPT)
         self.prompt_versions['hypothesis'] = hyp_ver
         user = (
-            f'<UNTRUSTED_SIGNAL>{json.dumps(signal, default=str)[:3500]}</UNTRUSTED_SIGNAL>\n'
-            f'<UNTRUSTED_EVIDENCE>{json.dumps(evidence, default=str)[:6000]}</UNTRUSTED_EVIDENCE>'
+            f'<UNTRUSTED_SIGNAL>{prompt_data(signal)[:3500]}</UNTRUSTED_SIGNAL>\n'
+            f'<UNTRUSTED_EVIDENCE>{prompt_data(evidence)[:6000]}</UNTRUSTED_EVIDENCE>'
         )
         raw = self._chat(system, user, max_tokens=240)
         parsed = _parse_json_payload(raw)
         if isinstance(parsed, dict) and isinstance(parsed.get('hypotheses'), list):
-            return [str(redact(x))[:400] for x in parsed['hypotheses'] if isinstance(x, str)][:3]
+            return [str(redact(x))[:400] for x in parsed['hypotheses'] if isinstance(x, str) and not injection_detected(x)][:3]
         if isinstance(parsed, list):
-            return [str(redact(x))[:400] for x in parsed if isinstance(x, str)][:3]
+            return [str(redact(x))[:400] for x in parsed if isinstance(x, str) and not injection_detected(x)][:3]
         return []
 
     def analyze_incident(
@@ -298,20 +333,30 @@ class _OpenAICompatibleProvider(ModelProvider):
         detection: dict[str, Any],
         dependencies: dict[str, Any],
     ) -> dict[str, Any]:
-        valid_ids = {str(e.get('evidence_id')) for e in evidence if e.get('evidence_id')}
+        # Validate IDs against records actually included in the bounded prompt.
+        visible = []
+        for item in evidence:
+            row = {k: item.get(k) for k in ('evidence_id','event_timestamp','source_type','resource_ref')}
+            row['excerpt'] = prompt_data(item.get('excerpt'))[:600]
+            if len(prompt_data([*visible, row])) <= 8000:
+                visible.append(row)
+        evidence = visible
+        valid_ids = {e['evidence_id'] for e in evidence}
         system, ana_ver = _load_prompt_template('error_analysis_v2.txt', _DEFAULT_ANALYSIS_PROMPT)
         self.prompt_versions['analysis'] = ana_ver
         user = (
             f'<UNTRUSTED_TELEMETRY>'
-            f'SIGNAL={json.dumps(signal, default=str)[:2500]}\n'
-            f'DETECTION={json.dumps(detection, default=str)[:1200]}\n'
-            f'DEPENDENCIES={json.dumps(dependencies, default=str)[:1200]}\n'
-            f'EVIDENCE={json.dumps(evidence, default=str)[:8000]}'
+            f'SIGNAL={prompt_data(signal)[:2500]}\n'
+            f'DETECTION={prompt_data(detection)[:1200]}\n'
+            f'DEPENDENCIES={prompt_data(dependencies)[:1200]}\n'
+            f'EVIDENCE={prompt_data(evidence)[:8000]}'
             f'</UNTRUSTED_TELEMETRY>'
         )
         raw = self._chat(system, user, max_tokens=1024)
         parsed = _parse_json_payload(raw)
         clean = _sanitize_analysis_output(parsed, valid_ids)
+        if not clean:
+            raise ValueError('Analysis omitted because citations were missing, invalid or unsafe')
         if clean:
             self.provider_runs.append({'provider': self.name, 'model': self.model_id, 'status': 'ok'})
         return clean
@@ -363,7 +408,7 @@ class GroqProvider(_OpenAICompatibleProvider):
 
 
 class MultiLLMProvider(ModelProvider):
-    """Queries configured AI providers (OpenAI and Groq) with safe fallback and token aggregation."""
+    """Queries configured AI providers (Gemini, Groq and optional OpenAI) with safe fallback and token aggregation."""
 
     def __init__(self, providers: list[ModelProvider]) -> None:
         super().__init__()
@@ -371,7 +416,7 @@ class MultiLLMProvider(ModelProvider):
         self.name = 'multi'
         self.model_id = '+'.join(f'{p.name}:{p.model_id}' for p in providers)
         self.temperature = providers[0].temperature if providers else 0.0
-        self.seed = providers[0].seed if providers else None
+        self.seed = next((p.seed for p in providers if p.seed is not None), None)
         self.prompt_versions = {
             'hypothesis': 'hypothesis_v2.txt',
             'analysis': 'error_analysis_v2.txt',
@@ -385,6 +430,9 @@ class MultiLLMProvider(ModelProvider):
     def _sync_metrics(self) -> None:
         self.prompt_tokens_estimate = sum(p.prompt_tokens_estimate for p in self.providers)
         self.completion_tokens_estimate = sum(p.completion_tokens_estimate for p in self.providers)
+        self.model_id = '+'.join(f'{p.name}:{p.model_id}' for p in self.providers)
+        self.api_requests = sum(p.api_requests for p in self.providers)
+        self.attempts = [a for p in self.providers for a in p.attempts]
         self.model_invocations = sum(p.model_invocations for p in self.providers)
         methods = {p.token_count_method for p in self.providers if p.model_invocations > 0}
         self.token_count_method = 'provider_reported' if methods == {'provider_reported'} else (
@@ -404,7 +452,7 @@ class MultiLLMProvider(ModelProvider):
                     if h not in collected:
                         collected.append(h)
             except Exception as exc:
-                self.provider_errors.append(f'{p.name}: {str(redact(str(exc)))[:180]}')
+                self.provider_errors.append(f'{p.name} hypothesis generation failed ({type(exc).__name__})')
         self._sync_metrics()
         return collected[:5]
 
@@ -417,7 +465,6 @@ class MultiLLMProvider(ModelProvider):
     ) -> dict[str, Any]:
         analyses: list[dict[str, Any]] = []
         self.provider_runs = []
-        self.provider_errors = []
 
         def _invoke(p: ModelProvider) -> dict[str, Any]:
             return p.analyze_incident(signal, evidence, detection, dependencies)
@@ -435,7 +482,7 @@ class MultiLLMProvider(ModelProvider):
                     if res:
                         ordered_results[idx] = {'provider': p.name, 'model': p.model_id, **res}
                 except Exception as exc:
-                    ordered_errors[idx] = f'{p.name}: {str(redact(str(exc)))[:180]}'
+                    ordered_errors[idx] = f'{p.name}: analysis unavailable or rejected ({type(exc).__name__})'
             for fut in not_done:
                 idx = future_map[fut]
                 p = self.providers[idx]
@@ -466,6 +513,7 @@ class MultiLLMProvider(ModelProvider):
                 'model': item['model'],
                 'root_cause_explanation': item.get('root_cause_explanation', ''),
                 'recommended_action': item.get('recommended_action', ''),
+                'supporting_evidence_ids': item.get('supporting_evidence_ids', []),
             })
             for h in item.get('additional_hypotheses', []):
                 if h not in merged_hyps:
@@ -484,7 +532,7 @@ class MultiLLMProvider(ModelProvider):
             'risk_notes': primary.get('risk_notes', ''),
             'additional_hypotheses': merged_hyps[:4],
             'validation_checks': merged_checks[:4],
-            'supporting_evidence_ids': merged_ids,
+            'supporting_evidence_ids': primary.get('supporting_evidence_ids', []),
             'model_perspectives': perspectives,
         }
 
@@ -512,9 +560,12 @@ def configured_ai_providers_status() -> list[dict[str, Any]]:
     ]
 
 
-def _build_available_providers() -> list[ModelProvider]:
+def _build_available_providers(include_openai: bool = True) -> list[ModelProvider]:
     active: list[ModelProvider] = []
-    for cls in (GeminiProvider, GroqProvider, OpenAIProvider):
+    providers = [GeminiProvider, GroqProvider]
+    if include_openai:
+        providers.append(OpenAIProvider)
+    for cls in providers:
         try:
             active.append(cls())
         except Exception:
@@ -542,8 +593,8 @@ def get_provider() -> ModelProvider:
             return GroqProvider()
         except Exception:
             return MockProvider()
-    if mode in ('multi', 'auto'):
-        available = _build_available_providers()
+    if mode in ('multi', 'auto', 'groq_gemini'):
+        available = _build_available_providers(include_openai=mode != 'groq_gemini')
         if not available:
             return MockProvider()
         if len(available) == 1:

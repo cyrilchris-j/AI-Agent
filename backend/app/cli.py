@@ -13,6 +13,7 @@ def evaluate_bundle_cli(
     scenario_id: Optional[str] = None,
     target_url: Optional[str] = None,
     out_dir: Optional[str] = None,
+    signal_path: Optional[str] = None,
 ) -> dict:
     """Run TraceRoot AI read-only investigation from CLI and optionally export package/trace artifacts."""
     assert_no_execution_allowed('investigate')
@@ -22,7 +23,8 @@ def evaluate_bundle_cli(
         bundle_obj = json.loads(raw)
 
     result = run_investigation(
-        signal={
+        platform=bool(signal_path),
+        signal=json.loads(Path(signal_path).read_text()) if signal_path else {
             'title': (bundle_obj or {}).get('title') or (f'Scenario {scenario_id}' if scenario_id else 'CLI Signal'),
             'component': (bundle_obj or {}).get('component') or 'unknown',
             'description': (bundle_obj or {}).get('description') or '',
@@ -43,7 +45,7 @@ def evaluate_bundle_cli(
         inc_id = payload['incident_id']
         (dest / f'{inc_id}-approval-package.json').write_text(json.dumps(pkg, indent=2), encoding='utf-8')
         (dest / f'{inc_id}-approval-package.md').write_text(_render_markdown_approval(payload), encoding='utf-8')
-        (dest / f'{inc_id}-trace.json').write_text(json.dumps(payload['trace'], indent=2), encoding='utf-8')
+        (dest / f'{inc_id}-trace.json').write_text(json.dumps({k:payload[k] for k in ('incident_id','trace','safety','usage','execution_status')}, indent=2), encoding='utf-8')
 
     return payload
 
@@ -53,6 +55,7 @@ def main() -> None:
         description='TraceRoot AI Level 2 CLI — run read-only root-cause diagnosis & approval package generation.'
     )
     group = parser.add_mutually_exclusive_group(required=True)
+    group.add_argument('--signal', help='One signal for the configured read-only platform snapshots')
     group.add_argument('--bundle', help='Path to an incident JSON bundle (e.g., for unseen evaluation bundles)')
     group.add_argument('--scenario', help='Built-in scenario id (e.g., pipeline, schema, sql, false_alarm)')
     group.add_argument('--url', help='Public HTTPS URL for read-only live website probe')
@@ -61,6 +64,7 @@ def main() -> None:
 
     payload = evaluate_bundle_cli(
         bundle_path=args.bundle,
+        signal_path=args.signal,
         scenario_id=args.scenario,
         target_url=args.url,
         out_dir=args.out,

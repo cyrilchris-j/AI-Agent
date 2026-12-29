@@ -9,3 +9,5 @@ Return ONLY a JSON object with keys:
 - "remediation_justification" (string)
 - "risk_notes" (string)
 - "validation_checks" (array of <=2 read-only check strings)
+
+Cite at least one supplied evidence_id. Cite only records that directly support the explanation. State uncertainty and distinguish downstream symptoms from upstream causes. If no evidence supports an explanation, return {}. Only suggest a reviewable, minimal plan. Avoid commands, URLs, secrets and personal information.

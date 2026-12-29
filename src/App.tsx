@@ -1,3 +1,4 @@
+import dispatchSignal from '../platform/signal.json';
 import { useEffect, useState } from 'react';
 import { NavLink, Route, Routes, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
@@ -36,7 +37,7 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
-import { Background, Controls, MiniMap, ReactFlow, type Edge, type Node } from '@xyflow/react';
+import { Background, Controls, ReactFlow, Position, MarkerType, type Edge, type Node } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
 import { API, getJson, postJson } from './api';
 import {
@@ -90,7 +91,7 @@ function App() {
   async function runScenario(id: string) {
     try {
       setApiError('');
-      const r = await postJson<Result>('/api/investigations', { scenario_id: id });
+      const r = await postJson<Result>('/api/investigations', id === 'platform' ? { platform: true, signal: dispatchSignal } : { scenario_id: id });
       setSelected(r);
       await refresh();
       nav(`/incidents/${r.incident_id}`);
@@ -240,7 +241,7 @@ function App() {
               <Bell size={16} />
             </button>
             <div className="brand-mark" style={{ borderRadius: 99, width: 31, height: 31, fontSize: 11 }}>
-              CC
+              TR
             </div>
           </div>
         </header>
@@ -340,6 +341,24 @@ function Stat({
   );
 }
 
+function PlatformAlert({ run }: { run: (id: string) => void }) {
+  const [busy, setBusy] = useState(false);
+  return (
+    <section className="signal-preview">
+      <div>
+        <div className="signal-source"><Activity size={15} /> SIMULATED PLATFORM · {dispatchSignal.component}</div>
+        <h2>{dispatchSignal.title}</h2>
+        <p>{dispatchSignal.description}</p>
+        <p>Start with this alert. TraceRoot will retrieve the supporting records.</p>
+      </div>
+      <button className="btn primary" disabled={busy} onClick={async () => {
+        setBusy(true);
+        try { await run('platform'); } finally { setBusy(false); }
+      }}><Search size={16} />{busy ? 'Investigating…' : 'Investigate signal'}</button>
+    </section>
+  );
+}
+
 function Overview({
   incidents,
   run,
@@ -381,19 +400,20 @@ function Overview({
     <>
       <PageHead
         title="Overview"
-        sub="Level 2 Incident Intelligence, Safe Remediation Recommendations & Human Approval Gate."
+        sub="Investigations, evidence and recommendations awaiting review."
         action={
           <div className="row" style={{ flexWrap: 'wrap' }}>
             <button type="button" className="btn" onClick={() => nav('/approvals')}>
               <ClipboardCheck size={15} /> Approval Gate ({pendingApprovals})
             </button>
             <button type="button" className="btn primary" onClick={() => nav('/scenarios')}>
-              <Zap size={15} /> Analyze Website / Error
+              <Zap size={15} /> New investigation
             </button>
           </div>
         }
       />
 
+      <PlatformAlert run={run} />
       <div className="grid stats">
         <Stat
           title="Investigated incidents"
@@ -746,8 +766,8 @@ function Detail({ result, open }: { result: Result | null; open: (x: string) => 
               </div>
             </div>
             <div className="muted">
-              {r.detection.outcome.replace('_', ' ')} · {r.detection.classification.replaceAll('_', ' ')} · first
-              affected: {r.detection.first_affected_component}
+              {r.detection.outcome.replace('_', ' ')} · {r.detection.classification.replaceAll('_', ' ')} · signal at {r.detection.first_affected_component}
+              {r.detection.origin_component && r.detection.outcome === 'incident' ? ` · suspected origin at ${r.detection.origin_component}` : ''}
               {r.deduplication && r.deduplication.duplicate_count > 0
                 ? ` · ${r.deduplication.duplicate_count} duplicate alert(s) suppressed`
                 : ''}
@@ -762,9 +782,17 @@ function Detail({ result, open }: { result: Result | null; open: (x: string) => 
               </span>
             </div>
             <p style={{ fontSize: 14, lineHeight: 1.65, margin: '0 0 14px' }}>{d.root_cause}</p>
+            <details className="signal-evidence">
+              <summary>Inspect cited evidence ({d.supporting_evidence_ids?.length || 0})</summary>
+              {r.investigation.evidence.filter(e => d.supporting_evidence_ids?.includes(e.evidence_id)).map(e =>
+                <div className="evidence" key={e.evidence_id}>
+                  <b>{e.evidence_id} · {e.resource_ref}</b> · {e.source_type}
+                  <p>{typeof e.excerpt === 'string' ? e.excerpt : JSON.stringify(e.excerpt)}</p>
+                </div>)}
+            </details>
             <div className="section-title">Causal chain</div>
             {d.causal_chain.map((x: string, i: number) => (
-              <div key={i} className="row" style={{ padding: '6px 0', fontSize: 12, color: '#526074' }}>
+              <div key={i} className="row chain-item" style={{ padding: '6px 0', fontSize: 12, color: '#526074' }}>
                 <span className="badge demo">{i + 1}</span>
                 <span>{x}</span>
               </div>
@@ -894,7 +922,7 @@ function Detail({ result, open }: { result: Result | null; open: (x: string) => 
             <div className="section-title">AI provider telemetry</div>
             <div className="settings-row">
               <span>Active engine</span>
-              <b>{r.usage.provider} ({r.usage.model})</b>
+              <b>{r.usage.provider === 'mock' ? 'Offline rules' : r.usage.provider} ({r.usage.model})</b>
             </div>
             <div className="settings-row">
               <span>Model calls / tokens</span>
@@ -902,6 +930,10 @@ function Detail({ result, open }: { result: Result | null; open: (x: string) => 
                 {r.usage.model_invocations ?? 0} calls · {(r.usage.prompt_tokens ?? 0) + (r.usage.completion_tokens ?? 0)} tokens
               </b>
             </div>
+            <div className="settings-row"><span>Wall time / process CPU</span><b>{r.usage.duration_seconds}s / {r.usage.process_cpu_seconds ?? '—'}s</b></div>
+            <div className="settings-row"><span>Peak process memory</span><b>{r.usage.process_peak_rss_mib ?? '—'} MiB</b></div>
+            <div className="settings-row"><span>External requests</span><b>{r.usage.external_api_requests ?? '—'}</b></div>
+            {(r.usage.provider_errors || []).map((error: string, i: number) => <p key={i} className="muted">{error}</p>)}
             {(r.usage.provider_runs || []).map((pr: any, i: number) => (
               <div key={i} className="settings-row" style={{ alignItems: 'flex-start' }}>
                 <span>
@@ -936,7 +968,7 @@ function EvidenceList({ result }: { result: Result }) {
             <div className="row">
               <span className="badge">{e.stage || 'telemetry'}</span>
               <span className={`badge ${e.simulated ? 'demo' : 'low'}`}>
-                {e.source_name} · {e.simulated ? 'DEMO' : 'LIVE'}
+                {e.source_name} · {e.simulated ? 'DEMO' : result.data_mode === 'live' ? 'LIVE' : 'SUBMITTED'}
               </span>
             </div>
           </div>
@@ -1005,6 +1037,14 @@ function Timeline({
       <div className="card">
         {r ? (
           <div className="trace">
+            <h3 className="section-title">Incident events · UTC</h3>
+            {(r.approval_package?.incident_timeline || []).map((e: any) => (
+              <div className="trace-item" key={e.evidence_id}>
+                <h4>{e.resource} · {e.type} <span className="badge">{e.evidence_id}</span></h4>
+                <p>{e.timestamp || 'Undated'} · {e.summary}</p>
+              </div>
+            ))}
+            <h3 className="section-title">Investigation activity</h3>
             {r.trace.map((e: any, idx: number) => (
               <div key={idx} className="trace-item">
                 <h4>
@@ -1093,15 +1133,29 @@ function Dependencies({
 }) {
   const current = getResultForPage(result, incidents, open);
   const rawNodes = current ? current.investigation.dependency_map.nodes : [];
-  const orderedNodes = [
-    ...rawNodes.filter((n: any) => n.role === 'upstream'),
-    ...rawNodes.filter((n: any) => n.affected),
-    ...rawNodes.filter((n: any) => n.role === 'downstream' || (!n.affected && n.role !== 'upstream')),
-  ];
+  const graph = current?.investigation.dependency_map;
+  const byDepth = new Map<string, number>();
+  const rows = new Map<number, number>();
+  const origin = graph?.origin || current?.detection.first_affected_component;
+  if (origin) byDepth.set(origin, 0);
+  for (let i = 0; i < rawNodes.length; i++) {
+    for (const { source, target } of graph.edges) {
+      if (byDepth.has(source) && !byDepth.has(target)) byDepth.set(target, byDepth.get(source)! + 1);
+      if (byDepth.has(target) && !byDepth.has(source)) byDepth.set(source, byDepth.get(target)! - 1);
+    }
+  }
+  const orderedNodes = rawNodes.map((n: any) => {
+    const col = byDepth.get(n.id) ?? 0;
+    const row = rows.get(col) ?? 0;
+    rows.set(col, row + 1);
+    return { ...n, col, row };
+  });
   const nodes: Node[] = current
     ? orderedNodes.map((x: any, i: number) => ({
         id: x.id,
-        position: { x: 60 + i * 250, y: 120 },
+        position: { x: x.col * 340, y: x.row * 165 },
+        sourcePosition: Position.Right,
+        targetPosition: Position.Left,
         data: { label: `${x.label}${x.affected ? ' (affected)' : x.role ? ` (${x.role})` : ''}` },
         style: {
           border: `1px solid ${x.affected ? '#e08b77' : '#d4e1f2'}`,
@@ -1119,7 +1173,10 @@ function Dependencies({
         id: `e${i}`,
         source: e.source,
         target: e.target,
-        label: e.label,
+        label: e.label.length > 24 ? e.label.slice(0, 22) + '…' : e.label,
+        ariaLabel: e.label,
+        markerEnd: {type: MarkerType.ArrowClosed},
+        labelStyle: {fontSize: 12},
         animated: false,
       }))
     : [];
@@ -1146,7 +1203,7 @@ function Dependencies({
       />
       {current ? (
         <div className="callout" style={{ marginBottom: 14 }}>
-          <b>Blast radius:</b> {current.investigation.dependency_map.blast_radius}.{' '}
+          <b>Blast radius:</b> {current.investigation.dependency_map.blast_radius}{' '}
           {current.investigation.dependency_map.upstream?.length > 0 && (
             <>Upstream: {current.investigation.dependency_map.upstream.join(', ')}. </>
           )}
@@ -1156,12 +1213,19 @@ function Dependencies({
         </div>
       ) : null}
       <div className="flowbox">
-        <ReactFlow key={current?.incident_id || 'empty'} className="light" nodes={nodes} edges={edges} fitView fitViewOptions={{ padding: 0.35 }}>
+        <ReactFlow nodesDraggable={false} nodesConnectable={false} key={current?.incident_id || 'empty'} className="light" nodes={nodes} edges={edges} fitView fitViewOptions={{ padding: 0.23 }} minZoom={0.2}>
           <Background color="#e9edf3" gap={18} />
           <Controls />
-          <MiniMap />
+
         </ReactFlow>
       </div>
+      {graph && <div className="card" style={{ marginTop: 14 }}>
+        <div className="section-title">Dependency evidence</div>
+        {graph.edges.map((edge: any, i: number) => <div className="settings-row" key={i}>
+          <b>{edge.source} → {edge.target}</b><span>{edge.label}</span><code>{edge.evidence_id}</code>
+        </div>)}
+        {!graph.edges.length && <p className="muted">No topology records were available for this signal.</p>}
+      </div>}
     </>
   );
 }
@@ -1289,6 +1353,7 @@ function ScenarioLab({
         sub="Analyze any unknown live website/logs in real time, or run telemetry-only synthetic bundles."
       />
 
+      <PlatformAlert run={run} />
       <CustomBundleRunner onRunBundle={onRunBundle} onRunLive={onRunLive} />
 
       <div className="callout" style={{ marginBottom: 16 }}>
@@ -1433,7 +1498,7 @@ function SettingsPage() {
 
       <div className="card">
         <h3 className="card-title">Security & governance audit log</h3>
-        <div className="card-sub">Immutable backend audit trail of investigations, approvals, and blocked execution attempts</div>
+        <div className="card-sub">Stored audit trail of investigations, approvals, and blocked execution attempts</div>
         {auditLogs.length ? (
           <div className="table-wrap">
             <table className="table">

@@ -105,11 +105,11 @@ def save_result(result: Any) -> None:
     assert_no_execution_allowed(payload={'execution_status': result.execution_status})
     approval_status = result.approval.status if getattr(result, 'approval', None) else 'PENDING'
     with Session.begin() as db:
-        db.merge(
+        db.add(
             IncidentRow(
                 incident_id=result.incident_id,
                 data_mode=result.data_mode,
-                title=result.detection.get('symptom') or result.diagnosis.root_cause[:290],
+                title=(result.detection.get('symptom') or result.diagnosis.root_cause)[:300],
                 severity=result.detection.get('severity', 'unknown'),
                 outcome=result.detection.get('outcome', 'uncertain'),
                 failure_domain=result.detection.get('classification', 'unknown'),
@@ -170,6 +170,9 @@ def get_all() -> list[dict[str, Any]]:
                 'prompt_tokens': usage.get('prompt_tokens', 0),
                 'completion_tokens': usage.get('completion_tokens', 0),
                 'tool_call_count': usage.get('tool_call_count', 0),
+                'process_cpu_seconds': usage.get('process_cpu_seconds', 0),
+                'external_api_requests': usage.get('external_api_requests', 0),
+                'process_peak_rss_mib': usage.get('process_peak_rss_mib') or 0,
             })
         return out
 
@@ -203,7 +206,12 @@ def record_approval_decision(
     safe_comments = str(redact(comments)).strip()[:2000]
 
     with Session.begin() as db:
+        # Compare-and-set keeps concurrent reviewers from overwriting a terminal decision.
+        updated = db.query(IncidentRow).filter_by(incident_id=incident_id, approval_status='PENDING').update(
+            {'approval_status': new_status}, synchronize_session=False)
         row = db.get(IncidentRow, incident_id)
+        if row and not updated:
+            raise ValueError('This package has already been reviewed.')
         if not row:
             return None
         data = json.loads(row.result_json)
@@ -244,6 +252,9 @@ def record_approval_decision(
             ).model_dump(mode='json')
         )
 
+        if pkg:
+            pkg['investigation_trace'] = data['trace']
+        data['investigation']['timeline'] = data['trace']
         row.approval_status = new_status
         row.reviewer = safe_reviewer
         row.reviewed_at = now
@@ -318,6 +329,10 @@ def get_usage_summary() -> dict[str, Any]:
 
     return {
         'total_investigations': len(items),
+        'total_duration_seconds': round(sum(x['duration_seconds'] for x in items), 5),
+        'total_process_cpu_seconds': round(sum(x['process_cpu_seconds'] for x in items), 5),
+        'process_peak_rss_mib': max((x['process_peak_rss_mib'] for x in items), default=0),
+        'external_api_requests': sum(x['external_api_requests'] for x in items),
         'total_model_invocations': total_invocations,
         'total_prompt_tokens': total_prompt,
         'total_completion_tokens': total_completion,

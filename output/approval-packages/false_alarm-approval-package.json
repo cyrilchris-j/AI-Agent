@@ -1,12 +1,414 @@
 {
-  "package_version": "2.0.0",
-  "generated_at": "2026-12-27T17:50:59.195198Z",
-  "incident_id": "inc-f9e9e914",
+  "initial_signal": {
+    "title": "Transient edge gateway latency threshold alert",
+    "component": "edge-gateway",
+    "observed_at": "2026-12-19T12:00:00Z",
+    "description": "Single latency threshold crossing followed by immediate return to baseline and healthy probe responses.",
+    "source": "api"
+  },
+  "detection": {
+    "is_incident": false,
+    "outcome": "false_alarm",
+    "classification": "unknown",
+    "severity": "low",
+    "first_affected_component": "edge-gateway",
+    "symptom": "Single latency threshold crossing followed by immediate return to baseline and healthy probe responses.",
+    "business_impact": "None observed; service health probes remained within baseline.",
+    "sla_impact": "No SLA breach corroborated.",
+    "rationale": "Observed spike recovered immediately to baseline or live endpoint health check returned within baseline.",
+    "origin_component": "edge-gateway"
+  },
+  "causal_chain": [
+    "Signal at edge-gateway: Single latency threshold crossing followed by immediate return to baseline and healthy probe responses.",
+    "[ev-cb13d80713] 2026-12-19T11:56:00Z · edge-gateway · One sampled latency value briefly reached 620ms at 11:52Z; subsequent samples at 11:54Z and 11:56Z returned to baseline (182ms vs 180ms).",
+    "[ev-23f16a205c] 2026-12-19T11:58:00Z · edge-gateway · Service health checks remained normal (HTTP 200 OK, zero errors) throughout the observation window."
+  ],
+  "supporting_evidence_ids": [
+    "ev-cb13d80713",
+    "ev-23f16a205c"
+  ],
+  "contradicting_evidence_ids": [],
+  "investigation_trace": [
+    {
+      "timestamp": "2026-12-28T17:41:23.712365Z",
+      "event_type": "decision",
+      "step": "ingest_signal",
+      "summary": "Signal and telemetry bundle validated, redacted, and checksummed (9aadb0fc5672); source content treated as untrusted data.",
+      "evidence_ids": [],
+      "tool_or_source": "input_validator",
+      "operation": "validate_and_redact",
+      "confidence_before": null,
+      "confidence_after": null,
+      "hypotheses_updated": [],
+      "missing_evidence": [],
+      "metadata": {
+        "bundle_checksum": "9aadb0fc56723fd613dda718fb311179daf9556b21f81a8cd6ae84f5246a27c3",
+        "deduplication": {
+          "total_alerts": 1,
+          "unique_alerts": 1,
+          "duplicate_count": 0,
+          "duplicate_fingerprints": [],
+          "correlated_groups": [
+            [
+              "edge-gateway"
+            ]
+          ],
+          "independent_components": [],
+          "correlation_classification": "single_signal",
+          "correlation_summary": "Single unique alert on edge-gateway."
+        }
+      }
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.712530Z",
+      "event_type": "decision",
+      "step": "detect_anomaly",
+      "summary": "Initial signal intake recorded (1 unique alert(s)); awaiting read-only evidence collection.",
+      "evidence_ids": [],
+      "tool_or_source": "anomaly_detector",
+      "operation": "initial_triage",
+      "confidence_before": null,
+      "confidence_after": null,
+      "hypotheses_updated": [],
+      "missing_evidence": [],
+      "metadata": {
+        "deduplication": {
+          "total_alerts": 1,
+          "unique_alerts": 1,
+          "duplicate_count": 0,
+          "duplicate_fingerprints": [],
+          "correlated_groups": [
+            [
+              "edge-gateway"
+            ]
+          ],
+          "independent_components": [],
+          "correlation_classification": "single_signal",
+          "correlation_summary": "Single unique alert on edge-gateway."
+        }
+      }
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.712659Z",
+      "event_type": "hypothesis",
+      "step": "generate_hypotheses",
+      "summary": "3 candidate root-cause hypotheses opened from observed symptoms.",
+      "evidence_ids": [],
+      "tool_or_source": "mock",
+      "operation": "open_hypotheses",
+      "confidence_before": null,
+      "confidence_after": null,
+      "hypotheses_updated": [
+        "hyp-1",
+        "hyp-2",
+        "hyp-3"
+      ],
+      "missing_evidence": [],
+      "metadata": {}
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.712776Z",
+      "event_type": "decision",
+      "step": "plan_investigation",
+      "summary": "Planned bounded read-only Pass 1 tools (query_alerts_and_metrics) for open hypotheses hyp-1, hyp-2, hyp-3.",
+      "evidence_ids": [],
+      "tool_or_source": "investigation_planner",
+      "operation": "select_readonly_tools",
+      "confidence_before": null,
+      "confidence_after": null,
+      "hypotheses_updated": [],
+      "missing_evidence": [],
+      "metadata": {
+        "planned_tools": [
+          "query_alerts_and_metrics"
+        ],
+        "open_hypotheses": [
+          "hyp-1",
+          "hyp-2",
+          "hyp-3"
+        ],
+        "budget": {
+          "max_calls": 10,
+          "max_loops": 2,
+          "max_seconds": 60
+        }
+      }
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.713084Z",
+      "event_type": "tool_call",
+      "step": "collect_evidence",
+      "summary": "query_alerts_and_metrics returned 2 records from bundle.",
+      "evidence_ids": [
+        "ev-cb13d80713",
+        "ev-23f16a205c"
+      ],
+      "tool_or_source": "query_alerts_and_metrics",
+      "operation": "read_metrics_and_runs",
+      "confidence_before": null,
+      "confidence_after": null,
+      "hypotheses_updated": [],
+      "missing_evidence": [],
+      "metadata": {
+        "adapter": "bundle",
+        "tool": "query_alerts_and_metrics",
+        "stage": "telemetry",
+        "operation": "read",
+        "scope": []
+      }
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.713239Z",
+      "event_type": "correlation",
+      "step": "correlate_evidence",
+      "summary": "Correlated 2 record(s); triage=false_alarm, domain=unknown, severity=low.",
+      "evidence_ids": [
+        "ev-cb13d80713",
+        "ev-23f16a205c"
+      ],
+      "tool_or_source": "correlation_engine",
+      "operation": "correlate_and_score",
+      "confidence_before": 0,
+      "confidence_after": 55,
+      "hypotheses_updated": [
+        "hyp-1:rejected",
+        "hyp-2:rejected",
+        "hyp-3:supported"
+      ],
+      "missing_evidence": [],
+      "metadata": {
+        "domain_scores": {
+          "data_pipeline": 0.0,
+          "schema_contract": 0.0,
+          "sql_transformation": 0.0,
+          "gcp_service": 0,
+          "service_degradation": 0.0,
+          "auth_connectivity": 0.0,
+          "infrastructure_config": 0.0,
+          "api_dependency": 0.0,
+          "data_quality": 0.0,
+          "application_code": 0.0
+        }
+      }
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.713375Z",
+      "event_type": "dependency",
+      "step": "trace_dependencies",
+      "summary": "Dependency blast radius: 0 upstream of edge-gateway, 0 downstream of edge-gateway. 0 show abnormal evidence. 0 potentially affected..",
+      "evidence_ids": [],
+      "tool_or_source": "dependency_mapper",
+      "operation": "map_blast_radius",
+      "confidence_before": null,
+      "confidence_after": null,
+      "hypotheses_updated": [],
+      "missing_evidence": [],
+      "metadata": {}
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.713495Z",
+      "event_type": "decision",
+      "step": "evaluate_hypotheses",
+      "summary": "Loop 1 evaluated 3 hypotheses. Sufficient evidence evaluated or investigation budget reached; proceeding to root-cause diagnosis.",
+      "evidence_ids": [],
+      "tool_or_source": "hypothesis_evaluator",
+      "operation": "evaluate_and_route",
+      "confidence_before": null,
+      "confidence_after": null,
+      "hypotheses_updated": [
+        "hyp-1:rejected",
+        "hyp-2:rejected",
+        "hyp-3:supported"
+      ],
+      "missing_evidence": [],
+      "metadata": {
+        "loops": 1,
+        "tool_calls": 1,
+        "next_tools": [],
+        "evaluations": [
+          {
+            "hypothesis_id": "hyp-1",
+            "statement": "Infrastructure or runtime configuration change affecting edge-gateway",
+            "status": "rejected",
+            "supporting_evidence_ids": [],
+            "contradicting_evidence_ids": [
+              "ev-cb13d80713",
+              "ev-23f16a205c"
+            ]
+          },
+          {
+            "hypothesis_id": "hyp-2",
+            "statement": "Application-code defect affecting edge-gateway",
+            "status": "rejected",
+            "supporting_evidence_ids": [],
+            "contradicting_evidence_ids": [
+              "ev-cb13d80713",
+              "ev-23f16a205c"
+            ]
+          },
+          {
+            "hypothesis_id": "hyp-3",
+            "statement": "Transient telemetry spike or false alarm without sustained service degradation",
+            "status": "supported",
+            "supporting_evidence_ids": [
+              "ev-cb13d80713",
+              "ev-23f16a205c"
+            ],
+            "contradicting_evidence_ids": []
+          }
+        ],
+        "elapsed_seconds": 0.002
+      }
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.713704Z",
+      "event_type": "diagnosis",
+      "step": "diagnose_root_cause",
+      "summary": "Likely false alarm on edge-gateway. Health or recovery records show no sustained degradation.",
+      "evidence_ids": [
+        "ev-cb13d80713",
+        "ev-23f16a205c"
+      ],
+      "tool_or_source": "diagnostic_synthesizer",
+      "operation": "diagnose_and_calibrate",
+      "confidence_before": 55,
+      "confidence_after": 60,
+      "hypotheses_updated": [],
+      "missing_evidence": [
+        "Additional independent metric, log, or trace observations across the incident window.",
+        "Live telemetry (website URL probe or live service logs) was not supplied; only synthetic bundle records were used."
+      ],
+      "metadata": {
+        "confidence_score": 60,
+        "confidence_band": "medium"
+      }
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.713861Z",
+      "event_type": "recommendation",
+      "step": "recommend_remediation",
+      "summary": "Generated unexecuted remediation recommendation: No code or infrastructure change recommended; review alert threshold hysteresis on edge-gateway.",
+      "evidence_ids": [
+        "ev-cb13d80713",
+        "ev-23f16a205c"
+      ],
+      "tool_or_source": "remediation_planner",
+      "operation": "draft_proposal_readonly",
+      "confidence_before": null,
+      "confidence_after": null,
+      "hypotheses_updated": [],
+      "missing_evidence": [],
+      "metadata": {
+        "recommendation_id": "rem-69762497",
+        "execution_allowed": false
+      }
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.713997Z",
+      "event_type": "risk_assessment",
+      "step": "assess_risk",
+      "summary": "Risk assessed as Low; probability: Low for review only.",
+      "evidence_ids": [],
+      "tool_or_source": "risk_assessor",
+      "operation": "compute_risk_and_impact",
+      "confidence_before": null,
+      "confidence_after": null,
+      "hypotheses_updated": [],
+      "missing_evidence": [
+        "Additional independent metric, log, or trace observations across the incident window.",
+        "Live telemetry (website URL probe or live service logs) was not supplied; only synthetic bundle records were used.",
+        "Business revenue/SLA impact figures are unavailable in bundle telemetry."
+      ],
+      "metadata": {
+        "risk_level": "Low"
+      }
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.714137Z",
+      "event_type": "planning",
+      "step": "plan_validation_rollback",
+      "summary": "Generated 2 proposed validation check(s) and 1 rollback step(s); none executed.",
+      "evidence_ids": [],
+      "tool_or_source": "validation_rollback_planner",
+      "operation": "draft_verification_and_rollback",
+      "confidence_before": null,
+      "confidence_after": null,
+      "hypotheses_updated": [],
+      "missing_evidence": [],
+      "metadata": {}
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.714787Z",
+      "event_type": "approval_gate",
+      "step": "generate_approval_package",
+      "summary": "Validated Level 2 JSON & human-readable approval package ready at Human Approval Gate. Execution status: NOT_EXECUTED.",
+      "evidence_ids": [],
+      "tool_or_source": "approval_package_builder",
+      "operation": "assemble_and_validate_package",
+      "confidence_before": null,
+      "confidence_after": null,
+      "hypotheses_updated": [],
+      "missing_evidence": [],
+      "metadata": {
+        "execution_status": "NOT_EXECUTED",
+        "approval_status": "PENDING"
+      }
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.714902Z",
+      "event_type": "decision",
+      "step": "provider_selection",
+      "summary": "Configured provider: mock; deterministic local inference remains available.",
+      "evidence_ids": [],
+      "tool_or_source": "mock",
+      "operation": "record_provider_usage",
+      "confidence_before": null,
+      "confidence_after": null,
+      "hypotheses_updated": [],
+      "missing_evidence": [],
+      "metadata": {
+        "provider": "mock",
+        "model": "deterministic-local-v2"
+      }
+    }
+  ],
+  "usage": {
+    "provider": "mock",
+    "model": "deterministic-local-v2",
+    "temperature": 0.0,
+    "seed": null,
+    "prompt_versions": {},
+    "model_invocations": 0,
+    "prompt_tokens": 0,
+    "completion_tokens": 0,
+    "token_count_method": "none",
+    "provider_runs": [],
+    "model_perspectives": [],
+    "tool_call_count": 1,
+    "duration_seconds": 0.00351,
+    "process_cpu_seconds": 0.00351,
+    "process_peak_rss_mib": 84.44,
+    "external_api_requests": 0,
+    "model_attempts": [],
+    "provider_errors": [],
+    "source_mode": "scenario"
+  },
+  "safety": {
+    "read_only": true,
+    "secret_redaction_applied": true,
+    "prompt_injection_detected": false,
+    "changes_applied": false,
+    "execution_status": "NOT_EXECUTED"
+  },
+  "follow_up_of": null,
+  "package_version": "2.1.0",
+  "generated_at": "2026-12-28T17:41:23.714293Z",
+  "incident_id": "inc-d75f113d209c",
   "incident_summary": "Single latency threshold crossing followed by immediate return to baseline and healthy probe responses. (component: edge-gateway, outcome: false_alarm)",
   "failure_class": "unknown",
   "severity": "low",
   "outcome": "false_alarm",
-  "root_cause": "Transient alert / false alarm on edge-gateway; latency or metric sample briefly crossed threshold and returned to baseline while health checks remained normal.",
+  "root_cause": "Likely false alarm on edge-gateway. Health or recovery records show no sustained degradation.",
   "confidence": 60,
   "confidence_band": "medium",
   "confidence_justification": [
@@ -15,9 +417,7 @@
     "Evidence consistency is 100%; 0 contradictory record(s).",
     "Synthetic bundle evidence caps confidence at 70; live telemetry corroboration is absent."
   ],
-  "affected_components": [
-    "edge-gateway"
-  ],
+  "affected_components": [],
   "incident_timeline": [
     {
       "timestamp": "2026-12-19T11:56:00Z",
@@ -25,7 +425,7 @@
       "type": "metric",
       "resource": "edge-gateway",
       "summary": "One sampled latency value briefly reached 620ms at 11:52Z; subsequent samples at 11:54Z and 11:56Z returned to baseline (182ms vs 180ms).",
-      "evidence_id": "ev-8d38023ba1"
+      "evidence_id": "ev-cb13d80713"
     },
     {
       "timestamp": "2026-12-19T11:58:00Z",
@@ -33,7 +433,7 @@
       "type": "health_check",
       "resource": "edge-gateway",
       "summary": "Service health checks remained normal (HTTP 200 OK, zero errors) throughout the observation window.",
-      "evidence_id": "ev-2e2a0754e8"
+      "evidence_id": "ev-23f16a205c"
     }
   ],
   "dependency_and_blast_radius": {
@@ -41,23 +441,26 @@
       {
         "id": "edge-gateway",
         "label": "edge-gateway",
-        "affected": true,
+        "affected": false,
         "role": "primary"
       }
     ],
     "edges": [],
     "upstream": [],
     "downstream": [],
-    "blast_radius": "isolated to primary component (no cross-service edges in evidence)"
+    "origin": "edge-gateway",
+    "exposed": [],
+    "at_risk": [],
+    "blast_radius": "0 upstream of edge-gateway, 0 downstream of edge-gateway. 0 show abnormal evidence. 0 potentially affected."
   },
   "evidence": [
     {
-      "evidence_id": "ev-8d38023ba1",
+      "evidence_id": "ev-cb13d80713",
       "source_name": "metrics",
       "source_type": "metric",
       "resource_ref": "edge-gateway",
       "event_timestamp": "2026-12-19T11:56:00Z",
-      "retrieved_at": "2026-12-27T17:50:59.194127Z",
+      "retrieved_at": "2026-12-28T17:41:23.713007Z",
       "excerpt": {
         "summary": "One sampled latency value briefly reached 620ms at 11:52Z; subsequent samples at 11:54Z and 11:56Z returned to baseline (182ms vs 180ms).",
         "name": "p95_latency_ms",
@@ -65,7 +468,7 @@
         "baseline": 180,
         "unit": "ms"
       },
-      "content_hash": "6ff7c4de8166622613416cfc57f4dff27c46f6a92895d34e9c55256ea2707626",
+      "content_hash": "42f6198ded11f1979b6f0a388d0a1af090edf4f81e54cdfc07c26f0a73d9d39a",
       "source_reference": null,
       "redaction_status": "checked",
       "simulated": true,
@@ -73,14 +476,14 @@
       "stage": "telemetry"
     },
     {
-      "evidence_id": "ev-2e2a0754e8",
+      "evidence_id": "ev-23f16a205c",
       "source_name": "health",
       "source_type": "health_check",
       "resource_ref": "edge-gateway",
       "event_timestamp": "2026-12-19T11:58:00Z",
-      "retrieved_at": "2026-12-27T17:50:59.194158Z",
+      "retrieved_at": "2026-12-28T17:41:23.713071Z",
       "excerpt": "Service health checks remained normal (HTTP 200 OK, zero errors) throughout the observation window.",
-      "content_hash": "6363403a2cdabff83b0ac46b5697f2c4f2abd4fd33b4ad7aa081e7d1b0d210ed",
+      "content_hash": "70141fc0877d50aeb68d43124bdf9555abd507315fff6b4a7e9ed1509f71ddaf",
       "source_reference": null,
       "redaction_status": "checked",
       "simulated": true,
@@ -96,8 +499,8 @@
       "status": "rejected",
       "supporting_evidence_ids": [],
       "contradicting_evidence_ids": [
-        "ev-8d38023ba1",
-        "ev-2e2a0754e8"
+        "ev-cb13d80713",
+        "ev-23f16a205c"
       ],
       "rationale": "Rejected: concurrent health checks remained normal and no sustained failures occurred.",
       "confidence_impact": "Eliminated by healthy probe evidence"
@@ -109,8 +512,8 @@
       "status": "rejected",
       "supporting_evidence_ids": [],
       "contradicting_evidence_ids": [
-        "ev-8d38023ba1",
-        "ev-2e2a0754e8"
+        "ev-cb13d80713",
+        "ev-23f16a205c"
       ],
       "rationale": "Rejected: concurrent health checks remained normal and no sustained failures occurred.",
       "confidence_impact": "Eliminated by healthy probe evidence"
@@ -121,8 +524,8 @@
       "failure_domain": "unknown",
       "status": "supported",
       "supporting_evidence_ids": [
-        "ev-8d38023ba1",
-        "ev-2e2a0754e8"
+        "ev-cb13d80713",
+        "ev-23f16a205c"
       ],
       "contradicting_evidence_ids": [],
       "rationale": "Confirmed by recovery to baseline and normal concurrent health checks.",
@@ -134,7 +537,7 @@
     "Live telemetry (website URL probe or live service logs) was not supplied; only synthetic bundle records were used."
   ],
   "recommended_remediation": {
-    "recommendation_id": "rem-738bdb88",
+    "recommendation_id": "rem-69762497",
     "action": "No code or infrastructure change recommended; review alert threshold hysteresis on edge-gateway.",
     "affected_files_or_services": [
       "edge-gateway"
@@ -161,11 +564,11 @@
   },
   "risk_assessment": {
     "risk_level": "Low",
-    "probability": "Low (<10% heuristic estimate \u2014 uncalibrated)",
+    "probability": "Low for review only",
     "probability_rationale": "No service or infrastructure mutation is proposed; only alert threshold review.",
     "operational_impact": [
       "Primary affected service: edge-gateway.",
-      "Blast radius scope: isolated to primary component (no cross-service edges in evidence).",
+      "Blast radius scope: 0 upstream of edge-gateway, 0 downstream of edge-gateway. 0 show abnormal evidence. 0 potentially affected..",
       "Recommended change target(s): edge-gateway."
     ],
     "affected_services_and_dependencies": [
@@ -175,12 +578,12 @@
     "data_loss_or_integrity_risks": "None; no data pipeline or storage changes proposed.",
     "security_implications": "None.",
     "business_impact": [
-      "Unavailable from technical telemetry \u2014 confirm business criticality, SLA penalty, and user exposure with service owner."
+      "Unavailable from technical telemetry — confirm business criticality, SLA penalty, and user exposure with service owner."
     ],
     "assumptions": [
       "Remediation will be reviewed and manually executed by an authorized engineer outside TraceRoot AI.",
       "Staging/canary verification will precede production rollout where applicable.",
-      "Diagnosis relied partially or wholly on bundle/demo telemetry without live production confirmation."
+      "Verify the simulated findings with production telemetry before planning a change."
     ],
     "unavailable_information": [
       "Additional independent metric, log, or trace observations across the incident window.",
@@ -241,22 +644,11 @@
   },
   "execution_status": "NOT_EXECUTED",
   "approval": {
-    "status": "REJECTED",
-    "reviewer": "Cyril Christopher",
-    "reviewer_role": "reviewer",
-    "timestamp": "2026-12-27T17:50:59.198639+00:00",
-    "comments": "Keep single-sample warning active during peak launch week."
+    "status": "PENDING",
+    "reviewer": null,
+    "reviewer_role": null,
+    "timestamp": null,
+    "comments": null
   },
-  "approval_history": [
-    {
-      "status": "REJECTED",
-      "reviewer": "Cyril Christopher",
-      "reviewer_role": "reviewer",
-      "timestamp": "2026-12-27T17:50:59.198639+00:00",
-      "comments": "Keep single-sample warning active during peak launch week.",
-      "action": "REJECT",
-      "execution_status": "NOT_EXECUTED",
-      "note": "Human decision recorded; remediation NOT executed per read-only policy."
-    }
-  ]
+  "approval_history": []
 }

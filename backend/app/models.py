@@ -23,7 +23,7 @@ RiskLevel = Literal['Low', 'Medium', 'High', 'Critical']
 
 class Signal(BaseModel):
     model_config = ConfigDict(extra='allow')
-    incident_id: Optional[str] = None
+    incident_id: Optional[str] = Field(None, pattern=r'^[A-Za-z0-9_-]{1,80}$')
     title: str = 'Unlabeled abnormal signal'
     observed_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
     component: str = 'unknown'
@@ -39,7 +39,7 @@ class Signal(BaseModel):
 
 class IncidentBundle(BaseModel):
     model_config = ConfigDict(extra='allow')
-    incident_id: Optional[str] = None
+    incident_id: Optional[str] = Field(None, pattern=r'^[A-Za-z0-9_-]{1,80}$')
     title: str
     service: Optional[str] = None
     component: str
@@ -180,20 +180,30 @@ class ApprovalDecisionRecord(BaseModel):
 class ApprovalActionRequest(BaseModel):
     model_config = ConfigDict(extra='forbid')
     decision: ApprovalDecision
-    reviewer: str = Field(min_length=1, max_length=120)
+    reviewer: str = Field(min_length=1, max_length=120, pattern=r'\S')
     reviewer_role: str = Field(default='lead_sre', min_length=1, max_length=60)
     comments: str = Field(default='', max_length=2000)
     execute: Optional[bool] = None
 
 
 class ReinvestigateRequest(BaseModel):
+    additional_evidence: Optional[IncidentBundle] = None
     reviewer: str = Field(default='Lead SRE', min_length=1, max_length=120)
     reviewer_role: str = Field(default='lead_sre', min_length=1, max_length=60)
     focus_notes: str = Field(default='', max_length=1000)
 
 
 class ApprovalPackage(BaseModel):
-    package_version: str = '2.0.0'
+    initial_signal: dict[str, Any] = Field(default_factory=dict)
+    detection: dict[str, Any] = Field(default_factory=dict)
+    causal_chain: list[str] = Field(default_factory=list)
+    supporting_evidence_ids: list[str] = Field(default_factory=list)
+    contradicting_evidence_ids: list[str] = Field(default_factory=list)
+    investigation_trace: list[dict[str, Any]] = Field(default_factory=list)
+    usage: dict[str, Any] = Field(default_factory=dict)
+    safety: dict[str, Any] = Field(default_factory=dict)
+    follow_up_of: Optional[str] = None
+    package_version: str = '2.1.0'
     generated_at: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
     incident_id: str
     incident_summary: str
@@ -245,6 +255,7 @@ class InvestigationResult(BaseModel):
 
 
 class RunRequest(BaseModel):
+    platform: bool = False
     signal: Optional[Signal] = None
     bundle: Optional[IncidentBundle] = None
     scenario_id: Optional[str] = None

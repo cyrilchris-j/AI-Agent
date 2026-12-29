@@ -32,6 +32,14 @@ ERROR_TERMS = (
     'failed',
     'failure',
     'timeout',
+    'denied',
+    'aborted',
+    'unauthorized',
+    'invalid',
+    'too many requests',
+    'refused',
+    '404',
+    '504',
     'timed out',
     'error',
     'exception',
@@ -256,6 +264,9 @@ def is_healthy_record(item: dict[str, Any]) -> bool:
 
 
 def is_error_record(item: dict[str, Any]) -> bool:
+    if item.get('source_type') in ('service_map', 'service_dependency', 'quarantined', 'configuration_snapshot',
+                                    'schema_snapshot', 'sql_artifact', 'code_snippet', 'git_history', 'change_history'):
+        return False
     txt = excerpt_text(item).lower()
     ex = item.get('excerpt')
     if isinstance(ex, dict) and item.get('source_type') == 'http_probe':
@@ -267,15 +278,15 @@ def is_error_record(item: dict[str, Any]) -> bool:
         return False
     if is_healthy_record(item) and not any(k in txt for k in ('error rate', 'timeout', 'failed', '403', '429', '503', '500', 'oom')):
         return False
-    if any(term in txt for term in ERROR_TERMS):
-        return True
     if isinstance(ex, dict) and isinstance(ex.get('value'), (int, float)) and isinstance(ex.get('baseline'), (int, float)):
         val, base = float(ex['value']), float(ex['baseline'])
         if base > 0 and (val / base >= 1.5 or val <= base * 0.25):
             return True
-        if base == 0 and val > 0:
-            return True
-    return False
+        return base == 0 and val > 0
+    if re.search(r'\b(?:no|zero|0) (?:errors?|failures?)\b', txt):
+        return False
+    return any((not term.isnumeric() and term in txt) or (term.isnumeric() and
+                re.search(r'(?<![\d.])' + term + r'(?![\d.])', txt)) for term in ERROR_TERMS)
 
 
 def deduplicate_alerts(signal: dict[str, Any], bundle: dict[str, Any]) -> dict[str, Any]:
@@ -381,6 +392,8 @@ def score_domains(evidence: list[dict[str, Any]], signal: dict[str, Any]) -> dic
                 scores[domain] += weight * 0.5
 
     for ev in evidence:
+        if ev['source_type'] in ('service_map', 'service_dependency', 'quarantined') or is_healthy_record(ev):
+            continue
         txt = f"{ev.get('source_name', '')} {ev.get('resource_ref', '')} {excerpt_text(ev)}".lower()
         stype = ev.get('source_type', '')
         for domain, rule in DOMAIN_RULES.items():
@@ -390,6 +403,8 @@ def score_domains(evidence: list[dict[str, Any]], signal: dict[str, Any]) -> dic
                     scores[domain] += weight
 
     # Disambiguate gcp_service vs generic service_degradation when cloud cues are present
+    if not any(e['source_type'] == 'cloud_log' or any(x in excerpt_text(e).lower() for x in ('gcp', 'google cloud', 'bigquery')) for e in evidence):
+        scores['gcp_service'] = 0
     if scores['gcp_service'] > 0 and scores['service_degradation'] > 0:
         if scores['gcp_service'] >= scores['service_degradation']:
             scores['service_degradation'] *= 0.6
@@ -437,7 +452,7 @@ def assess_triage(
         e for e in error_evs
         if e.get('source_type') in ('application_log', 'cloud_log', 'pipeline_run', 'query_log', 'pipeline_log', 'quality_report', 'schema_snapshot', 'http_probe')
     ]
-    if len(non_health_non_dep) == 0 or (len(non_health_non_dep) <= 1 and not corroborating_logs_or_runs):
+    if not error_evs or (not corroborating_logs_or_runs and len({(e.get('source_type'),excerpt_text(e)) for e in error_evs}) < 2):
         return {
             'is_incident': False,
             'outcome': 'uncertain',
@@ -447,7 +462,7 @@ def assess_triage(
             'symptom': signal.get('description') or signal.get('title', ''),
             'business_impact': 'Unavailable — insufficient telemetry to verify operational impact.',
             'sla_impact': 'Unknown',
-            'rationale': 'Available observations are too sparse (single isolated metric sample without logs, events, or follow-up samples) to distinguish a sustained incident from transient noise.',
+            'rationale': 'No direct failure or independent abnormal samples establish a sustained incident.',
         }
 
     # Genuine incident (or conflicting incident with real errors + healthy probes)
@@ -483,13 +498,18 @@ def assess_triage(
     biz_impact = bctx.get('impact_note') or 'Unavailable from technical telemetry — verify business SLA mapping.'
     sla_impact = bctx.get('sla_target') or 'Unknown'
 
+    if severity == 'medium' and ('sla' in all_text and ('breach' in all_text or 'exceed' in all_text)):
+        severity = 'high'
     rationale = (
-        f'Corroborated {len(error_evs)} abnormal telemetry signal(s) across retrieved sources'
+        f'{severity.title()} severity based on {bundle.get("environment") or "unspecified environment"}, '
+        f'production outage cues={bool(critical_cues)}, high-impact cues={bool(high_cues)}, '
+        f'SLA context={sla_impact}. Corroborated {len(error_evs)} abnormal telemetry signal(s) across retrieved sources'
         + (f'; note {len(healthy_evs)} conflicting healthy observation(s).' if healthy_evs else '.')
     )
 
     return {
         'is_incident': True,
+        'evidence_ids': [e['evidence_id'] for e in error_evs],
         'outcome': 'incident',
         'classification': best_domain,
         'severity': severity,
@@ -591,6 +611,15 @@ def evaluate_hypotheses_against_evidence(
 
     for h in hypotheses:
         dom = h['failure_domain']
+        h['contradicting_evidence_ids'] = []
+        if h['hypothesis_id'].startswith('hyp-model-'):
+            candidates = score_domains([], {'title': h['statement']})
+            best = max(candidates, key=candidates.get)
+            h['failure_domain'] = best if candidates[best] > 0 else 'unknown'
+            h['supporting_evidence_ids'] = match_evidence_for_domain(h['failure_domain'])
+            h['rationale'] = 'Model hypothesis. Related observations do not independently verify its specific mechanism.'
+            h['status'] = 'unresolved'
+            continue
         if outcome == 'false_alarm':
             if dom == 'unknown' and 'transient' in h['statement'].lower():
                 h['supporting_evidence_ids'] = healthy_ids or all_ids
@@ -605,7 +634,7 @@ def evaluate_hypotheses_against_evidence(
                 h['rationale'] = 'Rejected: concurrent health checks remained normal and no sustained failures occurred.'
                 h['confidence_impact'] = 'Eliminated by healthy probe evidence'
         elif outcome == 'uncertain':
-            h['supporting_evidence_ids'] = all_ids[:1] if dom != 'unknown' and all_ids else []
+            h['supporting_evidence_ids'] = match_evidence_for_domain(dom)
             h['status'] = 'unresolved'
             h['rationale'] = 'Insufficient corroborating evidence to confirm or refute this hypothesis.'
             h['confidence_impact'] = 'Unresolved due to sparse telemetry'
@@ -681,15 +710,19 @@ def build_diagnosis_payload(
     evidence: list[dict[str, Any]],
     hypotheses: list[dict[str, Any]],
     dependencies: dict[str, Any],
-    scenario_id: Optional[str],
 ) -> dict[str, Any]:
     outcome = detection['outcome']
     domain = detection['classification']
-    comp = detection['first_affected_component']
+    comp = detection.get('origin_component') or detection['first_affected_component']
+    evidence = [e for e in evidence if not e.get('prompt_injection_detected')]
     ids = [e['evidence_id'] for e in evidence]
     contradictory = [e['evidence_id'] for e in evidence if is_healthy_record(e)]
     contradictions = [] if outcome == 'false_alarm' else contradictory
-    support = [i for i in ids if i not in contradictions]
+    domain_support = {ref for h in hypotheses if h['status'] == 'supported' for ref in h['supporting_evidence_ids']}
+    support = [e['evidence_id'] for e in evidence if e['evidence_id'] not in contradictions
+               and e['source_type'] not in ('service_map', 'service_dependency')
+               and (is_error_record(e) or e['evidence_id'] in domain_support or
+                    (outcome == 'false_alarm' and e['source_type'] == 'http_probe'))]
 
     evidence_by_id = {e['evidence_id']: e for e in evidence}
     supporting_records = [evidence_by_id[i] for i in support]
@@ -736,15 +769,18 @@ def build_diagnosis_payload(
     elif evidence:
         confidence = max(5, min(95, confidence))
 
+    if outcome == 'incident' and domain == 'unknown':
+        confidence = min(44, confidence)
+    if len(support) < 2:
+        confidence = min(44, confidence)
     # Sort evidence chronologically to build an evidence-grounded causal chain
     ordered_ev = sorted(
         evidence,
         key=lambda e: e.get('event_timestamp') or e.get('retrieved_at') or '',
     )
-    primary_err_types = ('pipeline_run', 'application_log', 'cloud_log', 'query_log', 'pipeline_log', 'schema_snapshot', 'quality_report')
-    prioritized_errors = [excerpt_text(e) for e in ordered_ev if is_error_record(e) and e.get('source_type') in primary_err_types]
-    error_summary_parts = prioritized_errors or [excerpt_text(e) for e in ordered_ev if is_error_record(e)]
-
+    errors = [e for e in ordered_ev if is_error_record(e)]
+    errors.sort(key=lambda e: (e['resource_ref'] != comp, e['source_type'] in ('metric','pipeline_run'),
+                               -score_domains([e], {}).get(domain, 0)))
     if outcome == 'false_alarm':
         if probe and isinstance(probe.get('status_code'), int) and probe['status_code'] < 400:
             root_cause = (
@@ -753,8 +789,7 @@ def build_diagnosis_payload(
             )
         else:
             root_cause = (
-                f'Transient alert / false alarm on {comp}; latency or metric sample briefly crossed threshold '
-                'and returned to baseline while health checks remained normal.'
+                f'Likely false alarm on {comp}. Health or recovery records show no sustained degradation.'
             )
     elif outcome == 'uncertain':
         root_cause = (
@@ -763,8 +798,18 @@ def build_diagnosis_payload(
         )
     elif evidence:
         domain_title = DOMAIN_RULES.get(domain, {}).get('label', domain.replace('_', ' '))
-        lead_detail = error_summary_parts[0] if error_summary_parts else excerpt_text(ordered_ev[0])
-        root_cause = f'{domain_title} on {comp}: {lead_detail}'
+        lead = errors[0]
+        label = domain_title if domain != 'unknown' else 'Unclassified failure'
+        root_cause = f"{label} on {comp}. {excerpt_text(lead)[:350]} [{lead['evidence_id']}]"
+        relevant = [e for e in supporting_records if e['source_name'] == 'repository_artifact'
+                    and isinstance(e['excerpt'], dict) and e['resource_ref'] == comp and e['source_type'] in ('configuration_snapshot','sql_artifact','code_snippet','schema_snapshot')]
+        if relevant and domain != 'unknown':
+            item = relevant[0]
+            detail = item['excerpt'].get('summary') or item['excerpt'].get('path')
+            if detail:
+                root_cause += f" Related snapshot: {detail} [{item['evidence_id']}]"
+        if domain == 'unknown' or len(support) < 2 or (probe and not has_pasted_logs):
+            root_cause += ' The underlying mechanism remains unverified.'
         if contradictions:
             root_cause += ' (Conflicting healthy probe observations require targeted verification.)'
     else:
@@ -784,7 +829,7 @@ def build_diagnosis_payload(
                 reasons.append(f'Live probe latency ({lat}ms >= 1200ms) adds edge uncertainty without internal server logs (-9).')
             elif lat >= 500:
                 reasons.append(f'Live probe latency ({lat}ms >= 500ms) applies a moderate TTFB adjustment (-4).')
-    if has_pasted_logs:
+    if has_pasted_logs and probe:
         reasons.append('Corroborating application/server logs increased multi-source confidence (+6).')
     if contradictions:
         reasons.append('Applied an 8-point confidence penalty per contradictory observation.')
@@ -796,28 +841,32 @@ def build_diagnosis_payload(
     band = 'high' if confidence >= 75 and len(support) >= 3 and independent_sources >= 2 else ('medium' if confidence >= 45 else 'low')
 
     missing: list[str] = []
-    if len(evidence) < 3:
+    if outcome == 'incident' and not errors:
+        missing.append('No error event available.')
+    if domain == 'unknown' and outcome == 'incident':
+        missing.append('A mechanism linking these symptoms to a specific failure class. Collect service traces and recent changes.')
+        reasons.append('Unclassified failure limits confidence to 44.')
+    if len(support) < 3:
         missing.append('Additional independent metric, log, or trace observations across the incident window.')
     if evidence and all(e['simulated'] for e in evidence):
         missing.append('Live telemetry (website URL probe or live service logs) was not supplied; only synthetic bundle records were used.')
     if contradictions:
         missing.append('Disambiguation of why worker errors occurred while concurrent synthetic health checks reported OK.')
+    if outcome == 'incident' and domain == 'sql_transformation':
+        missing.append('Confirm the intended aggregation grain and expected control totals with the report owner.')
     if not _extract_artifacts(evidence) and outcome == 'incident':
         missing.append('Repository configuration, code diff, or deployment manifest snapshot for exact patch targeting.')
 
     affected_components = [n['id'] for n in dependencies.get('nodes', []) if n.get('affected')]
+    causal_chain = [f"Signal at {detection['first_affected_component']}: {detection.get('symptom', '')}"]
+    for e in ordered_ev:
+        if e['evidence_id'] in support or e['evidence_id'] in contradictions:
+            ts = e.get('event_timestamp') or 'time unavailable'
+            causal_chain.append(f"[{e['evidence_id']}] {ts} · {e['resource_ref']} · {excerpt_text(e)[:300]}")
     for edge in dependencies.get('edges', []):
-        if edge['target'] not in affected_components:
-            affected_components.append(edge['target'])
-        if edge['source'] not in affected_components and 'upstream' in (edge.get('label') or ''):
-            affected_components.append(edge['source'])
-    if not affected_components:
-        affected_components = [comp]
-
-    causal_chain = [f'Affected component: {comp}', f'Observed symptom: {detection.get("symptom", "")}']
-    for e in ordered_ev[:4]:
-        ts = e.get('event_timestamp') or 'unknown-time'
-        causal_chain.append(f"[{ts}] ({e['source_type']}) {excerpt_text(e)}")
+        if edge['source'] in affected_components:
+            state = 'also abnormal' if edge['target'] in affected_components else 'exposure only'
+            causal_chain.append(f"[{edge['evidence_id']}] {edge['source']} → {edge['target']} ({edge['label']}, {state}).")
 
     alternative_hyps = [
         {
@@ -899,12 +948,12 @@ def _propose_schema_contract_fix(current_snippet: Optional[str], previous_snippe
 
 
 def _propose_sql_group_by_fix(sql: Optional[str], previous_sql: Optional[str]) -> Optional[str]:
-    if not sql:
-        return previous_sql
+    if not sql or re.search(r'\b(order by|having|limit|union|window|offset|with)\b', sql, re.I):
+        return None
     sel_match = re.search(r'\bSELECT\s+(.*?)\s+FROM\b', sql, flags=re.IGNORECASE | re.DOTALL)
     grp_match = re.search(r'(\bGROUP\s+BY\s+)([^;\n]+)(;?)', sql, flags=re.IGNORECASE)
     if not sel_match or not grp_match:
-        return previous_sql
+        return None
     raw_cols = [c.strip() for c in sel_match.group(1).split(',') if c.strip()]
     existing = [g.strip() for g in grp_match.group(2).split(',') if g.strip()]
     existing_norm = {e.lower() for e in existing}
@@ -916,8 +965,8 @@ def _propose_sql_group_by_fix(sql: Optional[str], previous_sql: Optional[str]) -
             continue
         if base_col.lower() not in existing_norm and base_col.split('.')[-1].lower() not in existing_norm:
             missing.append(base_col)
-    if not missing:
-        return previous_sql
+    if not missing or not all(re.fullmatch(r'[A-Za-z_]\w*(?:\.\w+)?', col) for col in existing + missing):
+        return None
     new_group = ', '.join(existing + missing)
     return sql[:grp_match.start()] + f'{grp_match.group(1)}{new_group}{grp_match.group(3)}' + sql[grp_match.end():]
 
@@ -951,8 +1000,15 @@ def build_remediation_recommendation(
 ) -> RemediationRecommendation:
     outcome = detection['outcome']
     domain = detection['classification']
-    comp = detection['first_affected_component']
-    artifacts = _extract_artifacts(evidence)
+    comp = detection.get('origin_component') or detection['first_affected_component']
+    artifacts = [a for a in _extract_artifacts(evidence) if a['resource'] == comp and a['path']
+                 and '[REDACTED]' not in str(a)]
+    expected_kind = {'sql_transformation':'sql_artifact', 'schema_contract':'schema_snapshot', 'application_code':'code_snippet'}.get(domain, 'configuration_snapshot')
+    artifacts = [a for a in artifacts if (a.get('artifact_type') or 'configuration_snapshot') == expected_kind]
+    if len(artifacts) > 1:
+        artifacts = [a for a in artifacts if any(a['path'] in excerpt_text(e) for e in evidence if is_error_record(e))]
+        if len(artifacts) != 1:
+            artifacts = []
     art = artifacts[0] if artifacts else {}
     target_path = art.get('path')
     current_snippet = art.get('current_snippet')
@@ -1016,7 +1072,7 @@ def build_remediation_recommendation(
             ],
         )
 
-    if outcome == 'uncertain':
+    if outcome == 'uncertain' or (diagnosis['contradicting_evidence_ids'] and not probe):
         return RemediationRecommendation(
             recommendation_id='rem-' + uuid4().hex[:8],
             action=f'Collect read-only diagnostic logs, recent deployment history, and adjacent metric samples for {comp} before altering configuration.',
@@ -1027,7 +1083,7 @@ def build_remediation_recommendation(
                 ProposedChange(
                     target=f'{comp} observability scope',
                     change_type='diagnostic_collection',
-                    current_state='Only isolated metric telemetry available; logs and change events missing.',
+                    current_state='The available records do not establish a consistent failure mechanism.',
                     proposed_state='Gather read-only application logs, pod/process health, and recent deployment commits.',
                     patch_preview=None,
                 )
@@ -1145,7 +1201,7 @@ def build_remediation_recommendation(
             )
 
     # Domain-specific recommendations: driven dynamically from retrieved artifacts and evidence (no scenario-hardcoded literals)
-    if domain == 'data_pipeline' and ('timeout' in evidence_blob or 'backoff' in evidence_blob or 'extract' in evidence_blob or current_snippet):
+    if domain == 'data_pipeline' and ('timeout' in evidence_blob or 'backoff' in evidence_blob or 'timed out' in evidence_blob):
         proposed_cfg = _propose_timeout_backoff_config(current_snippet)
         patch = _unified_diff(target_path or 'pipeline-config.yaml', current_snippet, proposed_cfg)
         return RemediationRecommendation(
@@ -1195,7 +1251,7 @@ def build_remediation_recommendation(
                 )
             ],
             proposed_patch=patch,
-            justification='Retrieved schema/pipeline logs indicate contract compatibility rejection.',
+            justification='Contract checks indicate a compatibility problem. The diff illustrates a coercion policy, subject to schema-owner review.',
             minimal_remediation_rationale='Prevents corrupting downstream tables by validating contract compatibility before replaying DLQ records.',
             alternative_options=[
                 'Roll back upstream producer schema release.',
@@ -1203,7 +1259,7 @@ def build_remediation_recommendation(
             ],
         )
 
-    if domain == 'sql_transformation' and ('group by' in evidence_blob or 'compilation error' in evidence_blob or 'not grouped' in evidence_blob or current_snippet):
+    if domain == 'sql_transformation' and ('group by' in evidence_blob or 'not grouped' in evidence_blob or 'neither grouped' in evidence_blob):
         fixed_sql = _propose_sql_group_by_fix(current_snippet, previous_snippet)
         patch = _unified_diff(target_path or 'transform.sql', current_snippet, fixed_sql)
         return RemediationRecommendation(
@@ -1283,7 +1339,7 @@ def build_remediation_recommendation(
             ],
         )
 
-    if domain == 'infrastructure_config' and ('oomkilled' in evidence_blob or 'memory limit' in evidence_blob or 'exit code 137' in evidence_blob or current_snippet):
+    if domain == 'infrastructure_config' and ('oomkilled' in evidence_blob or 'memory limit' in evidence_blob or 'exit code 137' in evidence_blob):
         patch = _unified_diff(target_path or 'values.yaml', current_snippet, previous_snippet)
         action_msg = (
             f'Restore memory limit above observed working set in {target_path or comp}.'
@@ -1366,7 +1422,7 @@ def build_remediation_recommendation(
             ],
         )
 
-    if domain == 'application_code' and ('typeerror' in evidence_blob or 'valueerror' in evidence_blob or 'keyerror' in evidence_blob or 'unhandled' in evidence_blob or current_snippet):
+    if domain == 'application_code' and ('typeerror' in evidence_blob or 'valueerror' in evidence_blob or 'keyerror' in evidence_blob or 'unhandled' in evidence_blob):
         patch = _unified_diff(target_path or 'handler.py', current_snippet, previous_snippet)
         return RemediationRecommendation(
             recommendation_id='rem-' + uuid4().hex[:8],
@@ -1439,14 +1495,14 @@ def build_risk_assessment(
 
     if outcome == 'false_alarm':
         risk_level = 'Low'
-        probability = 'Low (<10% heuristic estimate — uncalibrated)'
+        probability = 'Low for review only'
         prob_rat = 'No service or infrastructure mutation is proposed; only alert threshold review.'
         downtime = 'None expected (read-only / alert policy tuning only).'
         data_risk = 'None; no data pipeline or storage changes proposed.'
         sec_risk = 'None.'
     elif outcome == 'uncertain':
         risk_level = 'Low'
-        probability = 'Low (<15% heuristic estimate — uncalibrated)'
+        probability = 'Low for evidence collection'
         prob_rat = 'Proposed action is strictly read-only evidence collection.'
         downtime = 'None expected from diagnostic retrieval.'
         data_risk = 'No mutation proposed; underlying incident risk remains unverified until evidence is gathered.'
@@ -1462,9 +1518,9 @@ def build_risk_assessment(
             risk_level = 'Medium'
 
         if diagnosis['confidence_score'] >= 65 and not contradictions:
-            probability = 'Low-to-Medium (15–30% heuristic estimate — uncalibrated)'
+            probability = 'Low to medium (qualitative estimate)'
         else:
-            probability = 'Medium (30–50% heuristic estimate — uncalibrated due to partial or conflicting evidence)'
+            probability = 'Uncertain due to incomplete or conflicting evidence'
         prob_rat = (
             f"Derived qualitatively from confidence={diagnosis['confidence_score']}/100, "
             f"{len(contradictions)} contradiction(s), and {len(affected_deps)} connected component(s). "
@@ -1480,6 +1536,8 @@ def build_risk_assessment(
             if domain in ('schema_contract', 'data_quality', 'sql_transformation', 'data_pipeline')
             else 'Low direct data-loss risk; verify in-flight request draining during any operator restart.'
         )
+        if domain == 'sql_transformation':
+            data_risk = 'A new grouping column can split existing rows. Verify duplicate keys and control totals before publication.'
         sec_risk = (
             'Verify least-privilege scoping so only object read permissions (not write/admin) are restored.'
             if domain == 'auth_connectivity'
@@ -1503,8 +1561,8 @@ def build_risk_assessment(
         'Remediation will be reviewed and manually executed by an authorized engineer outside TraceRoot AI.',
         'Staging/canary verification will precede production rollout where applicable.',
     ]
-    if any(not e.get('simulated') for e in []) is False:
-        assumptions.append('Diagnosis relied partially or wholly on bundle/demo telemetry without live production confirmation.')
+    if any('synthetic' in gap for gap in diagnosis.get('missing_information', [])):
+        assumptions.append('Verify the simulated findings with production telemetry before planning a change.')
 
     unavailable = list(diagnosis.get('missing_information', []))
     if not bctx.get('impact_note'):
@@ -1533,7 +1591,7 @@ def build_validation_and_rollback(
     comp = detection.get('first_affected_component', 'unknown')
     domain = detection.get('classification', 'unknown')
     outcome = detection.get('outcome', 'incident')
-    artifacts = _extract_artifacts(evidence)
+    artifacts = [a for a in _extract_artifacts(evidence) if a.get('path') in remediation.affected_files_or_services]
     art = artifacts[0] if artifacts else {}
     prev_ref = art.get('previous_snippet') or (f"Revert commit {art['commit_sha']}" if art.get('commit_sha') else None)
 
@@ -1557,6 +1615,16 @@ def build_validation_and_rollback(
         )
         return val, rb
 
+    if outcome == 'uncertain' or any(c.change_type in ('diagnostic_collection', 'targeted_diagnostic_review') for c in remediation.proposed_changes):
+        return ValidationDetails(
+            pre_remediation_checks=['Verify component identity and the incident time window.'],
+            expected_result='Confirm or rule out the suspected fault using independent records.',
+            health_checks=['Compare affected and healthy traffic for the same period.'],
+            acceptance_criteria=['A second source corroborates the mechanism before any change is considered.'],
+        ), RollbackDetails(
+            trigger_conditions=['New evidence contradicts the working hypothesis.'],
+            previous_version_or_config='No change proposed.',
+            rollback_steps=['Withdraw the hypothesis and repeat read-only investigation.'])
     val = ValidationDetails(
         pre_remediation_checks=[
             f'Capture read-only snapshot of current configuration/version for {", ".join(remediation.affected_files_or_services)}.',
@@ -1614,6 +1682,11 @@ def build_validation_and_rollback(
             'Monitor health checks, logs, and queue depth for 15 minutes.',
         ],
     )
+    if domain == 'sql_transformation':
+        val.test_cases = ['Dry-run the proposed query against a staged partition.', 'Verify the intended aggregation grain with the report owner.']
+        val.health_checks = ['Check the scheduler run and publication of a fresh partition.']
+        val.acceptance_criteria = ['Query compiles and row counts match the agreed grain.', 'Control totals match the source and the next refresh meets the SLA.']
+        rb.trigger_conditions.insert(0, 'Duplicate groups, changed totals or a failed dry run.')
     return val, rb
 
 
@@ -1621,6 +1694,7 @@ def assemble_approval_package(
     incident_id: str,
     detection: dict[str, Any],
     diagnosis: Diagnosis,
+    initial_signal: dict[str, Any],
     evidence: list[dict[str, Any]],
     hypotheses: list[dict[str, Any]],
     dependencies: dict[str, Any],
@@ -1645,6 +1719,12 @@ def assemble_approval_package(
     )
 
     pkg = ApprovalPackage(
+        initial_signal=initial_signal,
+        detection=detection,
+        causal_chain=diagnosis.causal_chain,
+        supporting_evidence_ids=diagnosis.supporting_evidence_ids,
+        contradicting_evidence_ids=diagnosis.contradicting_evidence_ids,
+        investigation_trace=trace,
         incident_id=incident_id,
         incident_summary=f"{detection.get('symptom', diagnosis.symptom)} (component: {detection.get('first_affected_component', 'unknown')}, outcome: {detection.get('outcome', 'unknown')})",
         failure_class=detection.get('classification', 'unknown'),
@@ -1657,14 +1737,15 @@ def assemble_approval_package(
         affected_components=diagnosis.affected_components,
         incident_timeline=[
             {
-                'timestamp': e.get('event_timestamp') or e.get('retrieved_at'),
+                'timestamp': e['event_timestamp'],
                 'source': e.get('source_name'),
                 'type': e.get('source_type'),
                 'resource': e.get('resource_ref'),
                 'summary': excerpt_text(e),
                 'evidence_id': e.get('evidence_id'),
             }
-            for e in sorted(evidence, key=lambda x: x.get('event_timestamp') or x.get('retrieved_at') or '')
+            for e in sorted((item for item in evidence if item.get('event_timestamp')),
+                            key=lambda x: x['event_timestamp'])
         ],
         dependency_and_blast_radius=dependencies,
         evidence=evidence,

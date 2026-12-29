@@ -1,0 +1,7 @@
+[
+  {"timestamp":"2026-12-27T08:01:00Z","source":"warehouse","type":"query_log","resource":"lane-rollup","message":"SQL compilation error. Column s.hub_id is neither grouped nor aggregated in the SELECT list."},
+  {"timestamp":"2026-12-27T08:04:00Z","source":"scheduler","resource":"dispatch-mart","message":"Partition publish stopped while waiting for lane-rollup."},
+  {"timestamp":"2026-12-27T08:29:00Z","source":"dashboard","resource":"dispatch-board","message":"Refresh failed. No new partition in dispatch-mart."},
+  {"timestamp":"2026-12-27T08:00:00Z","resource":"billing","message":"HTTP 429 rate limit exceeded."},
+  {"timestamp":"2026-12-25T08:00:00Z","resource":"lane-rollup","message":"HTTP 403 permission denied."}
+]

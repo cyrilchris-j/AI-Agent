@@ -1,17 +1,27 @@
-# TraceRoot AI — Approval Package (inc-f9e9e914)
+# TraceRoot AI — Approval Package (inc-d75f113d209c)
 
-- **Generated At:** 2026-12-27T17:50:59.195198Z
+- **Generated At:** 2026-12-28T17:41:23.714293Z
 - **Severity:** LOW | **Outcome:** false_alarm | **Failure Class:** `unknown`
 - **Execution Status:** `NOT_EXECUTED` (Read-only advisor — no changes applied)
-- **Approval Status:** `REJECTED`
-- **Reviewer:** Cyril Christopher (reviewer) at 2026-12-27T17:50:59.198639+00:00 — Keep single-sample warning active during peak launch week.
+- **Approval Status:** `PENDING`
 
 ## 1. Incident Summary & Root Cause Diagnosis
 **Summary:** Single latency threshold crossing followed by immediate return to baseline and healthy probe responses. (component: edge-gateway, outcome: false_alarm)
 
-**Root Cause:** Transient alert / false alarm on edge-gateway; latency or metric sample briefly crossed threshold and returned to baseline while health checks remained normal.
+**Root Cause:** Likely false alarm on edge-gateway. Health or recovery records show no sustained degradation.
 **Confidence:** 60/100 (medium)
 
+### Supporting evidence
+ev-cb13d80713, ev-23f16a205c
+### Contradictory evidence
+None recorded
+### Causal chain
+- Signal at edge-gateway: Single latency threshold crossing followed by immediate return to baseline and healthy probe responses.
+- [ev-cb13d80713] 2026-12-19T11:56:00Z · edge-gateway · One sampled latency value briefly reached 620ms at 11:52Z; subsequent samples at 11:54Z and 11:56Z returned to baseline (182ms vs 180ms).
+- [ev-23f16a205c] 2026-12-19T11:58:00Z · edge-gateway · Service health checks remained normal (HTTP 200 OK, zero errors) throughout the observation window.
+### Evidence register
+- ev-cb13d80713 · edge-gateway · metrics · 2026-12-19T11:56:00Z · {'summary': 'One sampled latency value briefly reached 620ms at 11:52Z; subsequent samples at 11:54Z and 11:56Z returned to baseline (182ms vs 180ms).', 'name': 'p95_latency_ms', 'value': 182, 'baseline': 180, 'unit': 'ms'}
+- ev-23f16a205c · edge-gateway · health · 2026-12-19T11:58:00Z · Service health checks remained normal (HTTP 200 OK, zero errors) throughout the observation window.
 ### Confidence Justification
 - 2 supporting record(s); mean evidence-strength rating 0.77.
 - 1 independent source cluster(s) corroborate the claim.
@@ -19,7 +29,6 @@
 - Synthetic bundle evidence caps confidence at 70; live telemetry corroboration is absent.
 
 ### Affected Components
-- `edge-gateway`
 
 ### Hypotheses Evaluated
 - **[REJECTED]** Infrastructure or runtime configuration change affecting edge-gateway — Rejected: concurrent health checks remained normal and no sustained failures occurred.
@@ -49,20 +58,20 @@ Require consecutive anomalous samples (e.g., 2-of-3 evaluation windows) before p
 
 ## 3. Risk & Impact Assessment
 - **Risk Level:** Low
-- **Failure Probability:** Low (<10% heuristic estimate — uncalibrated)
+- **Failure Probability:** Low for review only
 - **Possible Downtime:** None expected (read-only / alert policy tuning only).
 - **Data Loss / Integrity Risks:** None; no data pipeline or storage changes proposed.
 - **Security Implications:** None.
 **Operational Impact:**
 - Primary affected service: edge-gateway.
-- Blast radius scope: isolated to primary component (no cross-service edges in evidence).
+- Blast radius scope: 0 upstream of edge-gateway, 0 downstream of edge-gateway. 0 show abnormal evidence. 0 potentially affected..
 - Recommended change target(s): edge-gateway.
 **Business Impact:**
 - Unavailable from technical telemetry — confirm business criticality, SLA penalty, and user exposure with service owner.
 **Preconditions & Assumptions:**
 - Remediation will be reviewed and manually executed by an authorized engineer outside TraceRoot AI.
 - Staging/canary verification will precede production rollout where applicable.
-- Diagnosis relied partially or wholly on bundle/demo telemetry without live production confirmation.
+- Verify the simulated findings with production telemetry before planning a change.
 
 ## 4. Validation Plan (Proposed — Read-Only)
 **Expected Result:** Zero sustained error spikes; false-positive alert noise reduced.

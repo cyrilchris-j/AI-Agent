@@ -1,7 +1,394 @@
 {
-  "package_version": "2.0.0",
-  "generated_at": "2026-12-27T17:50:59.208844Z",
-  "incident_id": "inc-b42ad471",
+  "initial_signal": {
+    "title": "Isolated CPU spike on unknown service without corroborating logs",
+    "component": "unknown-service",
+    "observed_at": "2026-12-19T12:00:00Z",
+    "description": "Single isolated metric sample differs from baseline; adjacent logs, events, and traces are unavailable.",
+    "source": "api"
+  },
+  "detection": {
+    "is_incident": false,
+    "outcome": "uncertain",
+    "classification": "unknown",
+    "severity": "low",
+    "first_affected_component": "unknown-service",
+    "symptom": "Single isolated metric sample differs from baseline; adjacent logs, events, and traces are unavailable.",
+    "business_impact": "Unavailable — insufficient telemetry to verify operational impact.",
+    "sla_impact": "Unknown",
+    "rationale": "No direct failure or independent abnormal samples establish a sustained incident.",
+    "origin_component": "unknown-service"
+  },
+  "causal_chain": [
+    "Signal at unknown-service: Single isolated metric sample differs from baseline; adjacent logs, events, and traces are unavailable.",
+    "[ev-1680919f35] 2026-12-19T11:56:00Z · unknown-service · One isolated metric sample differs from baseline; no adjacent samples are available."
+  ],
+  "supporting_evidence_ids": [
+    "ev-1680919f35"
+  ],
+  "contradicting_evidence_ids": [],
+  "investigation_trace": [
+    {
+      "timestamp": "2026-12-28T17:41:23.718478Z",
+      "event_type": "decision",
+      "step": "ingest_signal",
+      "summary": "Signal and telemetry bundle validated, redacted, and checksummed (928a76960eac); source content treated as untrusted data.",
+      "evidence_ids": [],
+      "tool_or_source": "input_validator",
+      "operation": "validate_and_redact",
+      "confidence_before": null,
+      "confidence_after": null,
+      "hypotheses_updated": [],
+      "missing_evidence": [],
+      "metadata": {
+        "bundle_checksum": "928a76960eaca3f507fb355573cbc45566d7d659442b669375af1d45b062949d",
+        "deduplication": {
+          "total_alerts": 1,
+          "unique_alerts": 1,
+          "duplicate_count": 0,
+          "duplicate_fingerprints": [],
+          "correlated_groups": [
+            [
+              "unknown-service"
+            ]
+          ],
+          "independent_components": [],
+          "correlation_classification": "single_signal",
+          "correlation_summary": "Single unique alert on unknown-service."
+        }
+      }
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.718629Z",
+      "event_type": "decision",
+      "step": "detect_anomaly",
+      "summary": "Initial signal intake recorded (1 unique alert(s)); awaiting read-only evidence collection.",
+      "evidence_ids": [],
+      "tool_or_source": "anomaly_detector",
+      "operation": "initial_triage",
+      "confidence_before": null,
+      "confidence_after": null,
+      "hypotheses_updated": [],
+      "missing_evidence": [],
+      "metadata": {
+        "deduplication": {
+          "total_alerts": 1,
+          "unique_alerts": 1,
+          "duplicate_count": 0,
+          "duplicate_fingerprints": [],
+          "correlated_groups": [
+            [
+              "unknown-service"
+            ]
+          ],
+          "independent_components": [],
+          "correlation_classification": "single_signal",
+          "correlation_summary": "Single unique alert on unknown-service."
+        }
+      }
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.718798Z",
+      "event_type": "hypothesis",
+      "step": "generate_hypotheses",
+      "summary": "3 candidate root-cause hypotheses opened from observed symptoms.",
+      "evidence_ids": [],
+      "tool_or_source": "mock",
+      "operation": "open_hypotheses",
+      "confidence_before": null,
+      "confidence_after": null,
+      "hypotheses_updated": [
+        "hyp-1",
+        "hyp-2",
+        "hyp-3"
+      ],
+      "missing_evidence": [],
+      "metadata": {}
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.719049Z",
+      "event_type": "decision",
+      "step": "plan_investigation",
+      "summary": "Planned bounded read-only Pass 1 tools (query_alerts_and_metrics) for open hypotheses hyp-1, hyp-2, hyp-3.",
+      "evidence_ids": [],
+      "tool_or_source": "investigation_planner",
+      "operation": "select_readonly_tools",
+      "confidence_before": null,
+      "confidence_after": null,
+      "hypotheses_updated": [],
+      "missing_evidence": [],
+      "metadata": {
+        "planned_tools": [
+          "query_alerts_and_metrics"
+        ],
+        "open_hypotheses": [
+          "hyp-1",
+          "hyp-2",
+          "hyp-3"
+        ],
+        "budget": {
+          "max_calls": 10,
+          "max_loops": 2,
+          "max_seconds": 60
+        }
+      }
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.719788Z",
+      "event_type": "tool_call",
+      "step": "collect_evidence",
+      "summary": "query_alerts_and_metrics returned 1 records from bundle.",
+      "evidence_ids": [
+        "ev-1680919f35"
+      ],
+      "tool_or_source": "query_alerts_and_metrics",
+      "operation": "read_metrics_and_runs",
+      "confidence_before": null,
+      "confidence_after": null,
+      "hypotheses_updated": [],
+      "missing_evidence": [],
+      "metadata": {
+        "adapter": "bundle",
+        "tool": "query_alerts_and_metrics",
+        "stage": "telemetry",
+        "operation": "read",
+        "scope": []
+      }
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.720338Z",
+      "event_type": "correlation",
+      "step": "correlate_evidence",
+      "summary": "Correlated 1 record(s); triage=uncertain, domain=unknown, severity=low.",
+      "evidence_ids": [
+        "ev-1680919f35"
+      ],
+      "tool_or_source": "correlation_engine",
+      "operation": "correlate_and_score",
+      "confidence_before": 0,
+      "confidence_after": 28,
+      "hypotheses_updated": [
+        "hyp-1:unresolved",
+        "hyp-2:unresolved",
+        "hyp-3:unresolved"
+      ],
+      "missing_evidence": [],
+      "metadata": {
+        "domain_scores": {
+          "data_pipeline": 0.0,
+          "schema_contract": 0.0,
+          "sql_transformation": 0.0,
+          "gcp_service": 0,
+          "service_degradation": 0.0,
+          "auth_connectivity": 0.0,
+          "infrastructure_config": 0.0,
+          "api_dependency": 0.0,
+          "data_quality": 0.0,
+          "application_code": 0.0
+        }
+      }
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.720571Z",
+      "event_type": "dependency",
+      "step": "trace_dependencies",
+      "summary": "Dependency blast radius: 0 upstream of unknown-service, 0 downstream of unknown-service. 1 show abnormal evidence. 0 potentially affected..",
+      "evidence_ids": [],
+      "tool_or_source": "dependency_mapper",
+      "operation": "map_blast_radius",
+      "confidence_before": null,
+      "confidence_after": null,
+      "hypotheses_updated": [],
+      "missing_evidence": [],
+      "metadata": {}
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.720710Z",
+      "event_type": "decision",
+      "step": "evaluate_hypotheses",
+      "summary": "Loop 1 evaluated 3 hypotheses. Sufficient evidence evaluated or investigation budget reached; proceeding to root-cause diagnosis.",
+      "evidence_ids": [],
+      "tool_or_source": "hypothesis_evaluator",
+      "operation": "evaluate_and_route",
+      "confidence_before": null,
+      "confidence_after": null,
+      "hypotheses_updated": [
+        "hyp-1:unresolved",
+        "hyp-2:unresolved",
+        "hyp-3:unresolved"
+      ],
+      "missing_evidence": [],
+      "metadata": {
+        "loops": 1,
+        "tool_calls": 1,
+        "next_tools": [],
+        "evaluations": [
+          {
+            "hypothesis_id": "hyp-1",
+            "statement": "Infrastructure or runtime configuration change affecting unknown-service",
+            "status": "unresolved",
+            "supporting_evidence_ids": [],
+            "contradicting_evidence_ids": []
+          },
+          {
+            "hypothesis_id": "hyp-2",
+            "statement": "Application-code defect affecting unknown-service",
+            "status": "unresolved",
+            "supporting_evidence_ids": [],
+            "contradicting_evidence_ids": []
+          },
+          {
+            "hypothesis_id": "hyp-3",
+            "statement": "Transient telemetry spike or false alarm without sustained service degradation",
+            "status": "unresolved",
+            "supporting_evidence_ids": [],
+            "contradicting_evidence_ids": []
+          }
+        ],
+        "elapsed_seconds": 0.003
+      }
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.721072Z",
+      "event_type": "diagnosis",
+      "step": "diagnose_root_cause",
+      "summary": "Inconclusive anomaly on unknown-service: available telemetry is too sparse to establish a verified root cause without additional logs, traces, or adjacent metric samples.",
+      "evidence_ids": [
+        "ev-1680919f35"
+      ],
+      "tool_or_source": "diagnostic_synthesizer",
+      "operation": "diagnose_and_calibrate",
+      "confidence_before": 28,
+      "confidence_after": 25,
+      "hypotheses_updated": [],
+      "missing_evidence": [
+        "Additional independent metric, log, or trace observations across the incident window.",
+        "Live telemetry (website URL probe or live service logs) was not supplied; only synthetic bundle records were used."
+      ],
+      "metadata": {
+        "confidence_score": 25,
+        "confidence_band": "low"
+      }
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.721250Z",
+      "event_type": "recommendation",
+      "step": "recommend_remediation",
+      "summary": "Generated unexecuted remediation recommendation: Collect read-only diagnostic logs, recent deployment history, and adjacent metric samples for unknown-service before altering configuration.",
+      "evidence_ids": [
+        "ev-1680919f35"
+      ],
+      "tool_or_source": "remediation_planner",
+      "operation": "draft_proposal_readonly",
+      "confidence_before": null,
+      "confidence_after": null,
+      "hypotheses_updated": [],
+      "missing_evidence": [],
+      "metadata": {
+        "recommendation_id": "rem-fd4f32a7",
+        "execution_allowed": false
+      }
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.721401Z",
+      "event_type": "risk_assessment",
+      "step": "assess_risk",
+      "summary": "Risk assessed as Low; probability: Low for evidence collection.",
+      "evidence_ids": [],
+      "tool_or_source": "risk_assessor",
+      "operation": "compute_risk_and_impact",
+      "confidence_before": null,
+      "confidence_after": null,
+      "hypotheses_updated": [],
+      "missing_evidence": [
+        "Additional independent metric, log, or trace observations across the incident window.",
+        "Live telemetry (website URL probe or live service logs) was not supplied; only synthetic bundle records were used.",
+        "Business revenue/SLA impact figures are unavailable in bundle telemetry."
+      ],
+      "metadata": {
+        "risk_level": "Low"
+      }
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.721542Z",
+      "event_type": "planning",
+      "step": "plan_validation_rollback",
+      "summary": "Generated 1 proposed validation check(s) and 1 rollback step(s); none executed.",
+      "evidence_ids": [],
+      "tool_or_source": "validation_rollback_planner",
+      "operation": "draft_verification_and_rollback",
+      "confidence_before": null,
+      "confidence_after": null,
+      "hypotheses_updated": [],
+      "missing_evidence": [],
+      "metadata": {}
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.722633Z",
+      "event_type": "approval_gate",
+      "step": "generate_approval_package",
+      "summary": "Validated Level 2 JSON & human-readable approval package ready at Human Approval Gate. Execution status: NOT_EXECUTED.",
+      "evidence_ids": [],
+      "tool_or_source": "approval_package_builder",
+      "operation": "assemble_and_validate_package",
+      "confidence_before": null,
+      "confidence_after": null,
+      "hypotheses_updated": [],
+      "missing_evidence": [],
+      "metadata": {
+        "execution_status": "NOT_EXECUTED",
+        "approval_status": "PENDING"
+      }
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.722815Z",
+      "event_type": "decision",
+      "step": "provider_selection",
+      "summary": "Configured provider: mock; deterministic local inference remains available.",
+      "evidence_ids": [],
+      "tool_or_source": "mock",
+      "operation": "record_provider_usage",
+      "confidence_before": null,
+      "confidence_after": null,
+      "hypotheses_updated": [],
+      "missing_evidence": [],
+      "metadata": {
+        "provider": "mock",
+        "model": "deterministic-local-v2"
+      }
+    }
+  ],
+  "usage": {
+    "provider": "mock",
+    "model": "deterministic-local-v2",
+    "temperature": 0.0,
+    "seed": null,
+    "prompt_versions": {},
+    "model_invocations": 0,
+    "prompt_tokens": 0,
+    "completion_tokens": 0,
+    "token_count_method": "none",
+    "provider_runs": [],
+    "model_perspectives": [],
+    "tool_call_count": 1,
+    "duration_seconds": 0.00521,
+    "process_cpu_seconds": 0.00395,
+    "process_peak_rss_mib": 84.48,
+    "external_api_requests": 0,
+    "model_attempts": [],
+    "provider_errors": [],
+    "source_mode": "scenario"
+  },
+  "safety": {
+    "read_only": true,
+    "secret_redaction_applied": true,
+    "prompt_injection_detected": false,
+    "changes_applied": false,
+    "execution_status": "NOT_EXECUTED"
+  },
+  "follow_up_of": null,
+  "package_version": "2.1.0",
+  "generated_at": "2026-12-28T17:41:23.721712Z",
+  "incident_id": "inc-d592e3370a56",
   "incident_summary": "Single isolated metric sample differs from baseline; adjacent logs, events, and traces are unavailable. (component: unknown-service, outcome: uncertain)",
   "failure_class": "unknown",
   "severity": "low",
@@ -26,7 +413,7 @@
       "type": "metric",
       "resource": "unknown-service",
       "summary": "One isolated metric sample differs from baseline; no adjacent samples are available.",
-      "evidence_id": "ev-efb66eaeae"
+      "evidence_id": "ev-1680919f35"
     }
   ],
   "dependency_and_blast_radius": {
@@ -41,16 +428,19 @@
     "edges": [],
     "upstream": [],
     "downstream": [],
-    "blast_radius": "isolated to primary component (no cross-service edges in evidence)"
+    "origin": "unknown-service",
+    "exposed": [],
+    "at_risk": [],
+    "blast_radius": "0 upstream of unknown-service, 0 downstream of unknown-service. 1 show abnormal evidence. 0 potentially affected."
   },
   "evidence": [
     {
-      "evidence_id": "ev-efb66eaeae",
+      "evidence_id": "ev-1680919f35",
       "source_name": "metrics",
       "source_type": "metric",
       "resource_ref": "unknown-service",
       "event_timestamp": "2026-12-19T11:56:00Z",
-      "retrieved_at": "2026-12-27T17:50:59.207763Z",
+      "retrieved_at": "2026-12-28T17:41:23.719756Z",
       "excerpt": {
         "summary": "One isolated metric sample differs from baseline; no adjacent samples are available.",
         "name": "cpu_utilization_pct",
@@ -58,7 +448,7 @@
         "baseline": 45,
         "unit": "%"
       },
-      "content_hash": "3c6acfb8ec61293d75bc08c5de7cb83c77f4ce711fa150c8022e287df09d4330",
+      "content_hash": "82f87f93089807a2afbd67e0c6c581a218bcdda300c4f3dd9ba4f07f75faebe8",
       "source_reference": null,
       "redaction_status": "checked",
       "simulated": true,
@@ -72,9 +462,7 @@
       "statement": "Infrastructure or runtime configuration change affecting unknown-service",
       "failure_domain": "infrastructure_config",
       "status": "unresolved",
-      "supporting_evidence_ids": [
-        "ev-efb66eaeae"
-      ],
+      "supporting_evidence_ids": [],
       "contradicting_evidence_ids": [],
       "rationale": "Insufficient corroborating evidence to confirm or refute this hypothesis.",
       "confidence_impact": "Unresolved due to sparse telemetry"
@@ -84,9 +472,7 @@
       "statement": "Application-code defect affecting unknown-service",
       "failure_domain": "application_code",
       "status": "unresolved",
-      "supporting_evidence_ids": [
-        "ev-efb66eaeae"
-      ],
+      "supporting_evidence_ids": [],
       "contradicting_evidence_ids": [],
       "rationale": "Insufficient corroborating evidence to confirm or refute this hypothesis.",
       "confidence_impact": "Unresolved due to sparse telemetry"
@@ -107,7 +493,7 @@
     "Live telemetry (website URL probe or live service logs) was not supplied; only synthetic bundle records were used."
   ],
   "recommended_remediation": {
-    "recommendation_id": "rem-362f265d",
+    "recommendation_id": "rem-fd4f32a7",
     "action": "Collect read-only diagnostic logs, recent deployment history, and adjacent metric samples for unknown-service before altering configuration.",
     "affected_files_or_services": [
       "unknown-service"
@@ -118,7 +504,7 @@
       {
         "target": "unknown-service observability scope",
         "change_type": "diagnostic_collection",
-        "current_state": "Only isolated metric telemetry available; logs and change events missing.",
+        "current_state": "The available records do not establish a consistent failure mechanism.",
         "proposed_state": "Gather read-only application logs, pod/process health, and recent deployment commits.",
         "patch_preview": null
       }
@@ -134,11 +520,11 @@
   },
   "risk_assessment": {
     "risk_level": "Low",
-    "probability": "Low (<15% heuristic estimate \u2014 uncalibrated)",
+    "probability": "Low for evidence collection",
     "probability_rationale": "Proposed action is strictly read-only evidence collection.",
     "operational_impact": [
       "Primary affected service: unknown-service.",
-      "Blast radius scope: isolated to primary component (no cross-service edges in evidence).",
+      "Blast radius scope: 0 upstream of unknown-service, 0 downstream of unknown-service. 1 show abnormal evidence. 0 potentially affected..",
       "Recommended change target(s): unknown-service."
     ],
     "affected_services_and_dependencies": [
@@ -148,12 +534,12 @@
     "data_loss_or_integrity_risks": "No mutation proposed; underlying incident risk remains unverified until evidence is gathered.",
     "security_implications": "Ensure read-only least-privilege credentials when querying additional telemetry.",
     "business_impact": [
-      "Unavailable from technical telemetry \u2014 confirm business criticality, SLA penalty, and user exposure with service owner."
+      "Unavailable from technical telemetry — confirm business criticality, SLA penalty, and user exposure with service owner."
     ],
     "assumptions": [
       "Remediation will be reviewed and manually executed by an authorized engineer outside TraceRoot AI.",
       "Staging/canary verification will precede production rollout where applicable.",
-      "Diagnosis relied partially or wholly on bundle/demo telemetry without live production confirmation."
+      "Verify the simulated findings with production telemetry before planning a change."
     ],
     "unavailable_information": [
       "Additional independent metric, log, or trace observations across the incident window.",
@@ -162,70 +548,41 @@
     ]
   },
   "validation_plan": [
-    "Capture read-only snapshot of current configuration/version for unknown-service.",
-    "Verify read-only baseline metrics and error logs for unknown-service immediately prior to change.",
-    "Verify unknown-service readiness and liveness health endpoints return HTTP 200 OK.",
-    "Error rate (HTTP 4xx/5xx or failed job count)",
-    "Error rate returns within 2x baseline for >= 15 consecutive minutes."
+    "Verify component identity and the incident time window.",
+    "Compare affected and healthy traffic for the same period.",
+    "A second source corroborates the mechanism before any change is considered."
   ],
   "validation_details": {
     "pre_remediation_checks": [
-      "Capture read-only snapshot of current configuration/version for unknown-service.",
-      "Verify read-only baseline metrics and error logs for unknown-service immediately prior to change."
+      "Verify component identity and the incident time window."
     ],
-    "expected_result": "unknown-service error rate returns to baseline and normal processing resumes without regressions.",
-    "test_cases": [
-      "Run staging/dry-run validation of proposed change for unknown before production apply.",
-      "Verify edge cases (null fields / rate-limit headers / schema compatibility / memory headroom)."
-    ],
+    "expected_result": "Confirm or rule out the suspected fault using independent records.",
+    "test_cases": [],
     "health_checks": [
-      "Verify unknown-service readiness and liveness health endpoints return HTTP 200 OK.",
-      "Confirm downstream dependent services report healthy intake."
+      "Compare affected and healthy traffic for the same period."
     ],
-    "metrics_to_monitor": [
-      "Error rate (HTTP 4xx/5xx or failed job count)",
-      "Throughput / successful records per minute",
-      "p95 latency and resource utilization (memory/connections)"
-    ],
-    "log_conditions_to_verify": [
-      "Absence of recurring timeout / 403 / 429 / 503 / OOMKilled / compilation errors in service logs.",
-      "Clean completion of next scheduled or test execution cycle."
-    ],
+    "metrics_to_monitor": [],
+    "log_conditions_to_verify": [],
     "acceptance_criteria": [
-      "Error rate returns within 2x baseline for >= 15 consecutive minutes.",
-      "Zero new data-quality or schema contract rejections."
+      "A second source corroborates the mechanism before any change is considered."
     ],
-    "post_remediation_verification_steps": [
-      "Observe unknown-service metrics and logs for 15\u201330 minutes after human-applied change.",
-      "Confirm downstream consumers clear any accumulated backlog cleanly."
-    ]
+    "post_remediation_verification_steps": []
   },
   "rollback_plan": [
-    "Trigger: Error rate on unknown-service increases or fails to recover within 10 minutes of change.",
-    "Trigger: New regressions appear in downstream consumers or resource exhaustion recurs.",
-    "Restore: Unavailable in retrieved evidence \u2014 operator must export current config/commit hash prior to applying change.",
-    "Restore previous configuration or code revision for unknown-service.",
-    "Perform controlled reload/rollout if required by deployment target."
+    "Trigger: New evidence contradicts the working hypothesis.",
+    "Restore: No change proposed.",
+    "Withdraw the hypothesis and repeat read-only investigation."
   ],
   "rollback_details": {
     "trigger_conditions": [
-      "Error rate on unknown-service increases or fails to recover within 10 minutes of change.",
-      "New regressions appear in downstream consumers or resource exhaustion recurs."
+      "New evidence contradicts the working hypothesis."
     ],
-    "previous_version_or_config": "Unavailable in retrieved evidence \u2014 operator must export current config/commit hash prior to applying change.",
+    "previous_version_or_config": "No change proposed.",
     "rollback_steps": [
-      "Restore previous configuration or code revision for unknown-service.",
-      "Perform controlled reload/rollout if required by deployment target.",
-      "Pause replay/backfill tasks until baseline stability is confirmed."
+      "Withdraw the hypothesis and repeat read-only investigation."
     ],
-    "rollback_risks": [
-      "Reverting may re-expose the original failure mode until an alternate fix is prepared.",
-      "Partial batches processed during the change window may require idempotency checks."
-    ],
-    "post_rollback_validation": [
-      "Verify unknown-service returns to pre-change state with no new failure modes.",
-      "Monitor health checks, logs, and queue depth for 15 minutes."
-    ]
+    "rollback_risks": [],
+    "post_rollback_validation": []
   },
   "execution_status": "NOT_EXECUTED",
   "approval": {

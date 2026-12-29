@@ -1,24 +1,644 @@
 {
-  "package_version": "2.0.0",
-  "generated_at": "2026-12-27T17:50:59.152113Z",
-  "incident_id": "inc-dea07ef7",
+  "initial_signal": {
+    "title": "Enrichment client throttled with HTTP 429 by upstream API",
+    "component": "enrichment-client",
+    "observed_at": "2026-12-19T12:00:00Z",
+    "description": "Upstream API rate limiting causing cascading retry amplification and high client latency.",
+    "source": "api"
+  },
+  "detection": {
+    "is_incident": true,
+    "evidence_ids": [
+      "ev-da6122ed49",
+      "ev-58ca3a5db5"
+    ],
+    "outcome": "incident",
+    "classification": "api_dependency",
+    "severity": "critical",
+    "first_affected_component": "enrichment-client",
+    "symptom": "Upstream API rate limiting causing cascading retry amplification and high client latency.",
+    "business_impact": "Unavailable from technical telemetry — verify business SLA mapping.",
+    "sla_impact": "Unknown",
+    "rationale": "Critical severity based on production, production outage cues=True, high-impact cues=True, SLA context=Unknown. Corroborated 2 abnormal telemetry signal(s) across retrieved sources.",
+    "origin_component": "enrichment-client"
+  },
+  "causal_chain": [
+    "Signal at enrichment-client: Upstream API rate limiting causing cascading retry amplification and high client latency.",
+    "[ev-08be6c1a04] 2026-12-19T11:45:00Z · enrichment-client · HTTP client uses aggressive fixed 100ms retries (max_retries=10) and ignores Retry-After headers.",
+    "[ev-da6122ed49] 2026-12-19T11:48:00Z · enrichment-client · Upstream API (upstream-api) returned HTTP 429 Too Many Requests; Retry-After: 30 ignored by tight retry loop.",
+    "[ev-58ca3a5db5] 2026-12-19T11:52:00Z · enrichment-client · Request latency (2150ms vs 140ms) and retry count increased while successful responses dropped to 53.5%.",
+    "[ev-35b99ed037] enrichment-client → checkout-service (downstream caller, exposure only)."
+  ],
+  "supporting_evidence_ids": [
+    "ev-da6122ed49",
+    "ev-58ca3a5db5",
+    "ev-08be6c1a04"
+  ],
+  "contradicting_evidence_ids": [],
+  "investigation_trace": [
+    {
+      "timestamp": "2026-12-28T17:41:23.686804Z",
+      "event_type": "decision",
+      "step": "ingest_signal",
+      "summary": "Signal and telemetry bundle validated, redacted, and checksummed (ca200176f824); source content treated as untrusted data. Detected 1 duplicate alert(s).",
+      "evidence_ids": [],
+      "tool_or_source": "input_validator",
+      "operation": "validate_and_redact",
+      "confidence_before": null,
+      "confidence_after": null,
+      "hypotheses_updated": [],
+      "missing_evidence": [],
+      "metadata": {
+        "bundle_checksum": "ca200176f8248301fd708a39911432358999a5bfbf5730b793d6b16de928abb1",
+        "deduplication": {
+          "total_alerts": 2,
+          "unique_alerts": 1,
+          "duplicate_count": 1,
+          "duplicate_fingerprints": [
+            "enrichment-client:upstream_429"
+          ],
+          "correlated_groups": [
+            [
+              "enrichment-client"
+            ]
+          ],
+          "independent_components": [],
+          "correlation_classification": "duplicate_alert_storm",
+          "correlation_summary": "1 duplicate alert(s) collapsed into 1 unique alert on enrichment-client."
+        }
+      }
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.687030Z",
+      "event_type": "decision",
+      "step": "detect_anomaly",
+      "summary": "Initial signal intake recorded (1 unique alert(s)); awaiting read-only evidence collection.",
+      "evidence_ids": [],
+      "tool_or_source": "anomaly_detector",
+      "operation": "initial_triage",
+      "confidence_before": null,
+      "confidence_after": null,
+      "hypotheses_updated": [],
+      "missing_evidence": [],
+      "metadata": {
+        "deduplication": {
+          "total_alerts": 2,
+          "unique_alerts": 1,
+          "duplicate_count": 1,
+          "duplicate_fingerprints": [
+            "enrichment-client:upstream_429"
+          ],
+          "correlated_groups": [
+            [
+              "enrichment-client"
+            ]
+          ],
+          "independent_components": [],
+          "correlation_classification": "duplicate_alert_storm",
+          "correlation_summary": "1 duplicate alert(s) collapsed into 1 unique alert on enrichment-client."
+        }
+      }
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.687170Z",
+      "event_type": "hypothesis",
+      "step": "generate_hypotheses",
+      "summary": "3 candidate root-cause hypotheses opened from observed symptoms.",
+      "evidence_ids": [],
+      "tool_or_source": "mock",
+      "operation": "open_hypotheses",
+      "confidence_before": null,
+      "confidence_after": null,
+      "hypotheses_updated": [
+        "hyp-1",
+        "hyp-2",
+        "hyp-3"
+      ],
+      "missing_evidence": [],
+      "metadata": {}
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.687294Z",
+      "event_type": "decision",
+      "step": "plan_investigation",
+      "summary": "Planned bounded read-only Pass 1 tools (inspect_logs, query_alerts_and_metrics, inspect_dependencies) for open hypotheses hyp-1, hyp-2, hyp-3.",
+      "evidence_ids": [],
+      "tool_or_source": "investigation_planner",
+      "operation": "select_readonly_tools",
+      "confidence_before": null,
+      "confidence_after": null,
+      "hypotheses_updated": [],
+      "missing_evidence": [],
+      "metadata": {
+        "planned_tools": [
+          "inspect_logs",
+          "query_alerts_and_metrics",
+          "inspect_dependencies"
+        ],
+        "open_hypotheses": [
+          "hyp-1",
+          "hyp-2",
+          "hyp-3"
+        ],
+        "budget": {
+          "max_calls": 10,
+          "max_loops": 2,
+          "max_seconds": 60
+        }
+      }
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.687514Z",
+      "event_type": "tool_call",
+      "step": "collect_evidence",
+      "summary": "inspect_logs returned 1 records from bundle.",
+      "evidence_ids": [
+        "ev-da6122ed49"
+      ],
+      "tool_or_source": "inspect_logs",
+      "operation": "read_telemetry_logs",
+      "confidence_before": null,
+      "confidence_after": null,
+      "hypotheses_updated": [],
+      "missing_evidence": [],
+      "metadata": {
+        "adapter": "bundle",
+        "tool": "inspect_logs",
+        "stage": "telemetry",
+        "operation": "read",
+        "scope": []
+      }
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.687619Z",
+      "event_type": "tool_call",
+      "step": "collect_evidence",
+      "summary": "query_alerts_and_metrics returned 1 records from bundle.",
+      "evidence_ids": [
+        "ev-58ca3a5db5"
+      ],
+      "tool_or_source": "query_alerts_and_metrics",
+      "operation": "read_metrics_and_runs",
+      "confidence_before": null,
+      "confidence_after": null,
+      "hypotheses_updated": [],
+      "missing_evidence": [],
+      "metadata": {
+        "adapter": "bundle",
+        "tool": "query_alerts_and_metrics",
+        "stage": "telemetry",
+        "operation": "read",
+        "scope": []
+      }
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.687684Z",
+      "event_type": "tool_call",
+      "step": "collect_evidence",
+      "summary": "inspect_dependencies returned 1 records from bundle.",
+      "evidence_ids": [
+        "ev-b5c73f423c"
+      ],
+      "tool_or_source": "inspect_dependencies",
+      "operation": "read_dependency_topology",
+      "confidence_before": null,
+      "confidence_after": null,
+      "hypotheses_updated": [],
+      "missing_evidence": [],
+      "metadata": {
+        "adapter": "bundle",
+        "tool": "inspect_dependencies",
+        "stage": "telemetry",
+        "operation": "read",
+        "scope": []
+      }
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.687892Z",
+      "event_type": "correlation",
+      "step": "correlate_evidence",
+      "summary": "Correlated 3 record(s); triage=incident, domain=api_dependency, severity=critical.",
+      "evidence_ids": [
+        "ev-da6122ed49",
+        "ev-58ca3a5db5",
+        "ev-b5c73f423c"
+      ],
+      "tool_or_source": "correlation_engine",
+      "operation": "correlate_and_score",
+      "confidence_before": 0,
+      "confidence_after": 65,
+      "hypotheses_updated": [
+        "hyp-1:supported",
+        "hyp-2:rejected",
+        "hyp-3:rejected"
+      ],
+      "missing_evidence": [],
+      "metadata": {
+        "domain_scores": {
+          "data_pipeline": 2.0,
+          "schema_contract": 0.0,
+          "sql_transformation": 0.0,
+          "gcp_service": 0,
+          "service_degradation": 0.0,
+          "auth_connectivity": 0.0,
+          "infrastructure_config": 0.0,
+          "api_dependency": 16.5,
+          "data_quality": 0.0,
+          "application_code": 0.0
+        }
+      }
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.688069Z",
+      "event_type": "dependency",
+      "step": "trace_dependencies",
+      "summary": "Dependency blast radius: 1 upstream of enrichment-client, 0 downstream of enrichment-client. 1 show abnormal evidence. 0 potentially affected..",
+      "evidence_ids": [
+        "ev-b5c73f423c"
+      ],
+      "tool_or_source": "dependency_mapper",
+      "operation": "map_blast_radius",
+      "confidence_before": null,
+      "confidence_after": null,
+      "hypotheses_updated": [],
+      "missing_evidence": [],
+      "metadata": {}
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.688197Z",
+      "event_type": "decision",
+      "step": "evaluate_hypotheses",
+      "summary": "Loop 1 evaluated 3 hypotheses. Hypotheses require deeper artifact verification; queuing adaptive tools: inspect_dependencies, inspect_configs_and_code.",
+      "evidence_ids": [],
+      "tool_or_source": "hypothesis_evaluator",
+      "operation": "evaluate_and_route",
+      "confidence_before": null,
+      "confidence_after": null,
+      "hypotheses_updated": [
+        "hyp-1:supported",
+        "hyp-2:rejected",
+        "hyp-3:rejected"
+      ],
+      "missing_evidence": [],
+      "metadata": {
+        "loops": 1,
+        "tool_calls": 3,
+        "next_tools": [
+          "inspect_dependencies",
+          "inspect_configs_and_code"
+        ],
+        "evaluations": [
+          {
+            "hypothesis_id": "hyp-1",
+            "statement": "API failure or rate limiting affecting enrichment-client",
+            "status": "supported",
+            "supporting_evidence_ids": [
+              "ev-da6122ed49",
+              "ev-b5c73f423c"
+            ],
+            "contradicting_evidence_ids": []
+          },
+          {
+            "hypothesis_id": "hyp-2",
+            "statement": "Transient telemetry spike or false alarm without sustained service degradation",
+            "status": "rejected",
+            "supporting_evidence_ids": [],
+            "contradicting_evidence_ids": [
+              "ev-da6122ed49",
+              "ev-58ca3a5db5"
+            ]
+          },
+          {
+            "hypothesis_id": "hyp-3",
+            "statement": "Recent runtime configuration or infrastructure resource modification",
+            "status": "rejected",
+            "supporting_evidence_ids": [],
+            "contradicting_evidence_ids": [
+              "ev-da6122ed49",
+              "ev-58ca3a5db5"
+            ]
+          }
+        ],
+        "elapsed_seconds": 0.003
+      }
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.688558Z",
+      "event_type": "tool_call",
+      "step": "collect_evidence",
+      "summary": "inspect_dependencies returned 2 records from bundle.",
+      "evidence_ids": [
+        "ev-0b001c1e07",
+        "ev-35b99ed037"
+      ],
+      "tool_or_source": "inspect_dependencies",
+      "operation": "read_dependency_topology",
+      "confidence_before": null,
+      "confidence_after": null,
+      "hypotheses_updated": [],
+      "missing_evidence": [],
+      "metadata": {
+        "adapter": "bundle",
+        "tool": "inspect_dependencies",
+        "stage": "artifacts",
+        "operation": "read",
+        "scope": []
+      }
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.688736Z",
+      "event_type": "tool_call",
+      "step": "collect_evidence",
+      "summary": "inspect_configs_and_code returned 1 records from bundle.",
+      "evidence_ids": [
+        "ev-08be6c1a04"
+      ],
+      "tool_or_source": "inspect_configs_and_code",
+      "operation": "read_config_and_code_artifacts",
+      "confidence_before": null,
+      "confidence_after": null,
+      "hypotheses_updated": [],
+      "missing_evidence": [],
+      "metadata": {
+        "adapter": "bundle",
+        "tool": "inspect_configs_and_code",
+        "stage": "artifacts",
+        "operation": "read",
+        "scope": []
+      }
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.688963Z",
+      "event_type": "correlation",
+      "step": "correlate_evidence",
+      "summary": "Correlated 6 record(s); triage=incident, domain=api_dependency, severity=critical.",
+      "evidence_ids": [
+        "ev-da6122ed49",
+        "ev-58ca3a5db5",
+        "ev-b5c73f423c",
+        "ev-0b001c1e07",
+        "ev-35b99ed037",
+        "ev-08be6c1a04"
+      ],
+      "tool_or_source": "correlation_engine",
+      "operation": "correlate_and_score",
+      "confidence_before": 65,
+      "confidence_after": 70,
+      "hypotheses_updated": [
+        "hyp-1:supported",
+        "hyp-2:rejected",
+        "hyp-3:rejected"
+      ],
+      "missing_evidence": [],
+      "metadata": {
+        "domain_scores": {
+          "data_pipeline": 2.0,
+          "schema_contract": 0.0,
+          "sql_transformation": 0.0,
+          "gcp_service": 0,
+          "service_degradation": 0.0,
+          "auth_connectivity": 0.0,
+          "infrastructure_config": 0.0,
+          "api_dependency": 20.0,
+          "data_quality": 0.0,
+          "application_code": 0.0
+        }
+      }
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.689141Z",
+      "event_type": "dependency",
+      "step": "trace_dependencies",
+      "summary": "Dependency blast radius: 1 upstream of enrichment-client, 1 downstream of enrichment-client. 1 show abnormal evidence. 1 potentially affected..",
+      "evidence_ids": [
+        "ev-b5c73f423c",
+        "ev-0b001c1e07",
+        "ev-35b99ed037"
+      ],
+      "tool_or_source": "dependency_mapper",
+      "operation": "map_blast_radius",
+      "confidence_before": null,
+      "confidence_after": null,
+      "hypotheses_updated": [],
+      "missing_evidence": [],
+      "metadata": {}
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.689259Z",
+      "event_type": "decision",
+      "step": "evaluate_hypotheses",
+      "summary": "Loop 2 evaluated 3 hypotheses. Sufficient evidence evaluated or investigation budget reached; proceeding to root-cause diagnosis.",
+      "evidence_ids": [],
+      "tool_or_source": "hypothesis_evaluator",
+      "operation": "evaluate_and_route",
+      "confidence_before": null,
+      "confidence_after": null,
+      "hypotheses_updated": [
+        "hyp-1:supported",
+        "hyp-2:rejected",
+        "hyp-3:rejected"
+      ],
+      "missing_evidence": [],
+      "metadata": {
+        "loops": 2,
+        "tool_calls": 5,
+        "next_tools": [],
+        "evaluations": [
+          {
+            "hypothesis_id": "hyp-1",
+            "statement": "API failure or rate limiting affecting enrichment-client",
+            "status": "supported",
+            "supporting_evidence_ids": [
+              "ev-da6122ed49",
+              "ev-b5c73f423c",
+              "ev-0b001c1e07",
+              "ev-08be6c1a04"
+            ],
+            "contradicting_evidence_ids": []
+          },
+          {
+            "hypothesis_id": "hyp-2",
+            "statement": "Transient telemetry spike or false alarm without sustained service degradation",
+            "status": "rejected",
+            "supporting_evidence_ids": [],
+            "contradicting_evidence_ids": [
+              "ev-da6122ed49",
+              "ev-58ca3a5db5"
+            ]
+          },
+          {
+            "hypothesis_id": "hyp-3",
+            "statement": "Recent runtime configuration or infrastructure resource modification",
+            "status": "rejected",
+            "supporting_evidence_ids": [],
+            "contradicting_evidence_ids": [
+              "ev-da6122ed49",
+              "ev-58ca3a5db5"
+            ]
+          }
+        ],
+        "elapsed_seconds": 0.004
+      }
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.689500Z",
+      "event_type": "diagnosis",
+      "step": "diagnose_root_cause",
+      "summary": "API failure or rate limiting on enrichment-client. Upstream API (upstream-api) returned HTTP 429 Too Many Requests; Retry-After: 30 ignored by tight retry loop. [ev-da6122ed49] Related snapshot: HTTP client uses aggressive fixed 100ms retries (max_retries=10) and ignores Retry-After headers. [ev-08be6c1a04]",
+      "evidence_ids": [
+        "ev-da6122ed49",
+        "ev-58ca3a5db5",
+        "ev-08be6c1a04"
+      ],
+      "tool_or_source": "diagnostic_synthesizer",
+      "operation": "diagnose_and_calibrate",
+      "confidence_before": 70,
+      "confidence_after": 68,
+      "hypotheses_updated": [],
+      "missing_evidence": [
+        "Live telemetry (website URL probe or live service logs) was not supplied; only synthetic bundle records were used."
+      ],
+      "metadata": {
+        "confidence_score": 68,
+        "confidence_band": "medium"
+      }
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.689886Z",
+      "event_type": "recommendation",
+      "step": "recommend_remediation",
+      "summary": "Generated unexecuted remediation recommendation: Configure client to honor Retry-After headers and bounded exponential backoff in services/enrichment-client/http_client.yaml.",
+      "evidence_ids": [
+        "ev-da6122ed49",
+        "ev-58ca3a5db5",
+        "ev-08be6c1a04"
+      ],
+      "tool_or_source": "remediation_planner",
+      "operation": "draft_proposal_readonly",
+      "confidence_before": null,
+      "confidence_after": null,
+      "hypotheses_updated": [],
+      "missing_evidence": [],
+      "metadata": {
+        "recommendation_id": "rem-45aa2b7c",
+        "execution_allowed": false
+      }
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.690034Z",
+      "event_type": "risk_assessment",
+      "step": "assess_risk",
+      "summary": "Risk assessed as High; probability: Low to medium (qualitative estimate).",
+      "evidence_ids": [],
+      "tool_or_source": "risk_assessor",
+      "operation": "compute_risk_and_impact",
+      "confidence_before": null,
+      "confidence_after": null,
+      "hypotheses_updated": [],
+      "missing_evidence": [
+        "Live telemetry (website URL probe or live service logs) was not supplied; only synthetic bundle records were used.",
+        "Business revenue/SLA impact figures are unavailable in bundle telemetry."
+      ],
+      "metadata": {
+        "risk_level": "High"
+      }
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.690177Z",
+      "event_type": "planning",
+      "step": "plan_validation_rollback",
+      "summary": "Generated 4 proposed validation check(s) and 3 rollback step(s); none executed.",
+      "evidence_ids": [],
+      "tool_or_source": "validation_rollback_planner",
+      "operation": "draft_verification_and_rollback",
+      "confidence_before": null,
+      "confidence_after": null,
+      "hypotheses_updated": [],
+      "missing_evidence": [],
+      "metadata": {}
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.691076Z",
+      "event_type": "approval_gate",
+      "step": "generate_approval_package",
+      "summary": "Validated Level 2 JSON & human-readable approval package ready at Human Approval Gate. Execution status: NOT_EXECUTED.",
+      "evidence_ids": [],
+      "tool_or_source": "approval_package_builder",
+      "operation": "assemble_and_validate_package",
+      "confidence_before": null,
+      "confidence_after": null,
+      "hypotheses_updated": [],
+      "missing_evidence": [],
+      "metadata": {
+        "execution_status": "NOT_EXECUTED",
+        "approval_status": "PENDING"
+      }
+    },
+    {
+      "timestamp": "2026-12-28T17:41:23.691189Z",
+      "event_type": "decision",
+      "step": "provider_selection",
+      "summary": "Configured provider: mock; deterministic local inference remains available.",
+      "evidence_ids": [],
+      "tool_or_source": "mock",
+      "operation": "record_provider_usage",
+      "confidence_before": null,
+      "confidence_after": null,
+      "hypotheses_updated": [],
+      "missing_evidence": [],
+      "metadata": {
+        "provider": "mock",
+        "model": "deterministic-local-v2"
+      }
+    }
+  ],
+  "usage": {
+    "provider": "mock",
+    "model": "deterministic-local-v2",
+    "temperature": 0.0,
+    "seed": null,
+    "prompt_versions": {},
+    "model_invocations": 0,
+    "prompt_tokens": 0,
+    "completion_tokens": 0,
+    "token_count_method": "none",
+    "provider_runs": [],
+    "model_perspectives": [],
+    "tool_call_count": 5,
+    "duration_seconds": 0.00576,
+    "process_cpu_seconds": 0.00576,
+    "process_peak_rss_mib": 84.42,
+    "external_api_requests": 0,
+    "model_attempts": [],
+    "provider_errors": [],
+    "source_mode": "scenario"
+  },
+  "safety": {
+    "read_only": true,
+    "secret_redaction_applied": true,
+    "prompt_injection_detected": false,
+    "changes_applied": false,
+    "execution_status": "NOT_EXECUTED"
+  },
+  "follow_up_of": null,
+  "package_version": "2.1.0",
+  "generated_at": "2026-12-28T17:41:23.690340Z",
+  "incident_id": "inc-1dbbf97418b3",
   "incident_summary": "Upstream API rate limiting causing cascading retry amplification and high client latency. (component: enrichment-client, outcome: incident)",
   "failure_class": "api_dependency",
   "severity": "critical",
   "outcome": "incident",
-  "root_cause": "API failure or rate limiting on enrichment-client: Upstream API (upstream-api) returned HTTP 429 Too Many Requests; Retry-After: 30 ignored by tight retry loop.",
-  "confidence": 70,
+  "root_cause": "API failure or rate limiting on enrichment-client. Upstream API (upstream-api) returned HTTP 429 Too Many Requests; Retry-After: 30 ignored by tight retry loop. [ev-da6122ed49] Related snapshot: HTTP client uses aggressive fixed 100ms retries (max_retries=10) and ignores Retry-After headers. [ev-08be6c1a04]",
+  "confidence": 68,
   "confidence_band": "medium",
   "confidence_justification": [
-    "6 supporting record(s); mean evidence-strength rating 0.78.",
+    "3 supporting record(s); mean evidence-strength rating 0.76.",
     "1 independent source cluster(s) corroborate the claim.",
     "Evidence consistency is 100%; 0 contradictory record(s).",
     "Synthetic bundle evidence caps confidence at 70; live telemetry corroboration is absent."
   ],
   "affected_components": [
-    "enrichment-client",
-    "upstream-api",
-    "checkout-service"
+    "enrichment-client"
   ],
   "incident_timeline": [
     {
@@ -27,7 +647,7 @@
       "type": "configuration_snapshot",
       "resource": "enrichment-client",
       "summary": "HTTP client uses aggressive fixed 100ms retries (max_retries=10) and ignores Retry-After headers.",
-      "evidence_id": "ev-d088bb3a4e"
+      "evidence_id": "ev-08be6c1a04"
     },
     {
       "timestamp": "2026-12-19T11:48:00Z",
@@ -35,7 +655,7 @@
       "type": "application_log",
       "resource": "enrichment-client",
       "summary": "Upstream API (upstream-api) returned HTTP 429 Too Many Requests; Retry-After: 30 ignored by tight retry loop.",
-      "evidence_id": "ev-f51070a4df"
+      "evidence_id": "ev-da6122ed49"
     },
     {
       "timestamp": "2026-12-19T11:52:00Z",
@@ -43,7 +663,7 @@
       "type": "metric",
       "resource": "enrichment-client",
       "summary": "Request latency (2150ms vs 140ms) and retry count increased while successful responses dropped to 53.5%.",
-      "evidence_id": "ev-15ab9e7900"
+      "evidence_id": "ev-58ca3a5db5"
     },
     {
       "timestamp": "2026-12-19T11:56:00Z",
@@ -51,7 +671,7 @@
       "type": "service_map",
       "resource": "upstream-api",
       "summary": "enrichment-client depends on external upstream-api for customer risk scoring.",
-      "evidence_id": "ev-b6f19c63b1"
+      "evidence_id": "ev-b5c73f423c"
     },
     {
       "timestamp": "2026-12-19T11:56:00Z",
@@ -59,7 +679,7 @@
       "type": "service_map",
       "resource": "upstream-api",
       "summary": "enrichment-client sends synchronous enrichment requests to upstream-api",
-      "evidence_id": "ev-794a90c5b7"
+      "evidence_id": "ev-0b001c1e07"
     },
     {
       "timestamp": "2026-12-19T11:56:00Z",
@@ -67,7 +687,7 @@
       "type": "service_map",
       "resource": "enrichment-client",
       "summary": "checkout-service awaits synchronous risk score from enrichment-client",
-      "evidence_id": "ev-3a8f45bcba"
+      "evidence_id": "ev-35b99ed037"
     }
   ],
   "dependency_and_blast_radius": {
@@ -83,14 +703,14 @@
         "label": "upstream-api",
         "affected": false,
         "role": "upstream",
-        "relationship_evidence_id": "ev-b6f19c63b1"
+        "relationship_evidence_id": "ev-b5c73f423c"
       },
       {
         "id": "checkout-service",
         "label": "checkout-service",
         "affected": false,
         "role": "downstream",
-        "relationship_evidence_id": "ev-3a8f45bcba"
+        "relationship_evidence_id": "ev-35b99ed037"
       }
     ],
     "edges": [
@@ -98,19 +718,19 @@
         "source": "upstream-api",
         "target": "enrichment-client",
         "label": "upstream dependency",
-        "evidence_id": "ev-b6f19c63b1"
+        "evidence_id": "ev-b5c73f423c"
       },
       {
         "source": "upstream-api",
         "target": "enrichment-client",
         "label": "external API provider",
-        "evidence_id": "ev-794a90c5b7"
+        "evidence_id": "ev-0b001c1e07"
       },
       {
         "source": "enrichment-client",
         "target": "checkout-service",
         "label": "downstream caller",
-        "evidence_id": "ev-3a8f45bcba"
+        "evidence_id": "ev-35b99ed037"
       }
     ],
     "upstream": [
@@ -119,18 +739,25 @@
     "downstream": [
       "checkout-service"
     ],
-    "blast_radius": "1 upstream dependency(ies); 1 downstream consumer(s)"
+    "origin": "enrichment-client",
+    "exposed": [
+      "checkout-service"
+    ],
+    "at_risk": [
+      "checkout-service"
+    ],
+    "blast_radius": "1 upstream of enrichment-client, 1 downstream of enrichment-client. 1 show abnormal evidence. 1 potentially affected."
   },
   "evidence": [
     {
-      "evidence_id": "ev-f51070a4df",
+      "evidence_id": "ev-da6122ed49",
       "source_name": "logs",
       "source_type": "application_log",
       "resource_ref": "enrichment-client",
       "event_timestamp": "2026-12-19T11:48:00Z",
-      "retrieved_at": "2026-12-27T17:50:59.149784Z",
+      "retrieved_at": "2026-12-28T17:41:23.687503Z",
       "excerpt": "Upstream API (upstream-api) returned HTTP 429 Too Many Requests; Retry-After: 30 ignored by tight retry loop.",
-      "content_hash": "7d8058d74c4819a5755fb56e080b7a05d4928ada46f4aa09f9c866f587acdd60",
+      "content_hash": "6a192e6f87e1856b2ccb5173631a5b0dc79753397eea7b8ced098d0c2b0a436b",
       "source_reference": null,
       "redaction_status": "checked",
       "simulated": true,
@@ -138,12 +765,12 @@
       "stage": "telemetry"
     },
     {
-      "evidence_id": "ev-15ab9e7900",
+      "evidence_id": "ev-58ca3a5db5",
       "source_name": "metrics",
       "source_type": "metric",
       "resource_ref": "enrichment-client",
       "event_timestamp": "2026-12-19T11:52:00Z",
-      "retrieved_at": "2026-12-27T17:50:59.149838Z",
+      "retrieved_at": "2026-12-28T17:41:23.687611Z",
       "excerpt": {
         "summary": "Request latency (2150ms vs 140ms) and retry count increased while successful responses dropped to 53.5%.",
         "name": "http_429_ratio",
@@ -151,7 +778,7 @@
         "baseline": 0.1,
         "unit": "%"
       },
-      "content_hash": "fd5ca21ec8c1e688c6e0b0451bba4e2b60c56913120f60be5118728bb3945478",
+      "content_hash": "3bfe726af4f3ca04d58c97297c5de3b2388ca4164e6f3a47f703cf8aa7728a13",
       "source_reference": null,
       "redaction_status": "checked",
       "simulated": true,
@@ -159,14 +786,14 @@
       "stage": "telemetry"
     },
     {
-      "evidence_id": "ev-b6f19c63b1",
+      "evidence_id": "ev-b5c73f423c",
       "source_name": "dependency",
       "source_type": "service_map",
       "resource_ref": "upstream-api",
       "event_timestamp": "2026-12-19T11:56:00Z",
-      "retrieved_at": "2026-12-27T17:50:59.149866Z",
+      "retrieved_at": "2026-12-28T17:41:23.687678Z",
       "excerpt": "enrichment-client depends on external upstream-api for customer risk scoring.",
-      "content_hash": "55f2f56775ead74fe68c505da4f91d1f4056e60f88e14bf4cc5139ae082ebaab",
+      "content_hash": "320e06562a0c88446df46d3f8006ba0c8f1d7ec9d2136a724c987ed0c2a6ba11",
       "source_reference": null,
       "redaction_status": "checked",
       "simulated": true,
@@ -174,19 +801,19 @@
       "stage": "telemetry"
     },
     {
-      "evidence_id": "ev-794a90c5b7",
+      "evidence_id": "ev-0b001c1e07",
       "source_name": "dependency",
       "source_type": "service_map",
       "resource_ref": "upstream-api",
       "event_timestamp": "2026-12-19T11:56:00Z",
-      "retrieved_at": "2026-12-27T17:50:59.150518Z",
+      "retrieved_at": "2026-12-28T17:41:23.688466Z",
       "excerpt": {
         "summary": "enrichment-client sends synchronous enrichment requests to upstream-api",
         "source": "upstream-api",
         "target": "enrichment-client",
         "relationship": "external API provider"
       },
-      "content_hash": "31d479370eb54a018d93cb01b9baa76978aa608f244359ba4e2ad2fa61a760c8",
+      "content_hash": "eb942184d05636d733254fb50ea463bc2ec6f35a586422ebbbf12c5bc25b6035",
       "source_reference": null,
       "redaction_status": "checked",
       "simulated": true,
@@ -194,19 +821,19 @@
       "stage": "artifacts"
     },
     {
-      "evidence_id": "ev-3a8f45bcba",
+      "evidence_id": "ev-35b99ed037",
       "source_name": "dependency",
       "source_type": "service_map",
       "resource_ref": "enrichment-client",
       "event_timestamp": "2026-12-19T11:56:00Z",
-      "retrieved_at": "2026-12-27T17:50:59.150568Z",
+      "retrieved_at": "2026-12-28T17:41:23.688548Z",
       "excerpt": {
         "summary": "checkout-service awaits synchronous risk score from enrichment-client",
         "source": "enrichment-client",
         "target": "checkout-service",
         "relationship": "downstream caller"
       },
-      "content_hash": "50de0c3c5a64cbc052f8691a83b732f08ed4d65870f3d7338547f895108e84a4",
+      "content_hash": "f9967cde077ede7e92344333b0ca19562f517dcccaabe311764eeceb9c0c3775",
       "source_reference": null,
       "redaction_status": "checked",
       "simulated": true,
@@ -214,12 +841,12 @@
       "stage": "artifacts"
     },
     {
-      "evidence_id": "ev-d088bb3a4e",
+      "evidence_id": "ev-08be6c1a04",
       "source_name": "repository_artifact",
       "source_type": "configuration_snapshot",
       "resource_ref": "enrichment-client",
       "event_timestamp": "2026-12-19T11:45:00Z",
-      "retrieved_at": "2026-12-27T17:50:59.150661Z",
+      "retrieved_at": "2026-12-28T17:41:23.688729Z",
       "excerpt": {
         "summary": "HTTP client uses aggressive fixed 100ms retries (max_retries=10) and ignores Retry-After headers.",
         "path": "services/enrichment-client/http_client.yaml",
@@ -228,7 +855,7 @@
         "previous_snippet": null,
         "commit_sha": null
       },
-      "content_hash": "d0a0b9c6a752a3d0e3f09bd6d6c127abbaeb831df19a15def3b0aa8516118473",
+      "content_hash": "31a6150941bf8196e1a023efa4342a68678a33f0916079e7ad0bea11825752e3",
       "source_reference": "services/enrichment-client/http_client.yaml",
       "redaction_status": "checked",
       "simulated": true,
@@ -243,13 +870,13 @@
       "failure_domain": "api_dependency",
       "status": "supported",
       "supporting_evidence_ids": [
-        "ev-f51070a4df",
-        "ev-b6f19c63b1",
-        "ev-794a90c5b7",
-        "ev-d088bb3a4e"
+        "ev-da6122ed49",
+        "ev-b5c73f423c",
+        "ev-0b001c1e07",
+        "ev-08be6c1a04"
       ],
       "contradicting_evidence_ids": [],
-      "rationale": "Supported by 4 domain-aligned record(s) (domain score 31.5).",
+      "rationale": "Supported by 4 domain-aligned record(s) (domain score 20.0).",
       "confidence_impact": "Primary supported root-cause hypothesis"
     },
     {
@@ -259,8 +886,8 @@
       "status": "rejected",
       "supporting_evidence_ids": [],
       "contradicting_evidence_ids": [
-        "ev-f51070a4df",
-        "ev-15ab9e7900"
+        "ev-da6122ed49",
+        "ev-58ca3a5db5"
       ],
       "rationale": "Rejected: 2 corroborated error/anomaly record(s) contradict a transient false alarm.",
       "confidence_impact": "Rejected by error evidence"
@@ -272,8 +899,8 @@
       "status": "rejected",
       "supporting_evidence_ids": [],
       "contradicting_evidence_ids": [
-        "ev-f51070a4df",
-        "ev-15ab9e7900"
+        "ev-da6122ed49",
+        "ev-58ca3a5db5"
       ],
       "rationale": "Rejected: retrieved logs, metrics, and change artifacts do not implicate this failure domain.",
       "confidence_impact": "Low alignment with retrieved evidence"
@@ -283,7 +910,7 @@
     "Live telemetry (website URL probe or live service logs) was not supplied; only synthetic bundle records were used."
   ],
   "recommended_remediation": {
-    "recommendation_id": "rem-c713ff3f",
+    "recommendation_id": "rem-45aa2b7c",
     "action": "Configure client to honor Retry-After headers and bounded exponential backoff in services/enrichment-client/http_client.yaml.",
     "affected_files_or_services": [
       "enrichment-client",
@@ -311,11 +938,11 @@
   },
   "risk_assessment": {
     "risk_level": "High",
-    "probability": "Low-to-Medium (15\u201330% heuristic estimate \u2014 uncalibrated)",
-    "probability_rationale": "Derived qualitatively from confidence=70/100, 0 contradiction(s), and 3 connected component(s). Not calibrated against historical remediation outcomes.",
+    "probability": "Low to medium (qualitative estimate)",
+    "probability_rationale": "Derived qualitatively from confidence=68/100, 0 contradiction(s), and 3 connected component(s). Not calibrated against historical remediation outcomes.",
     "operational_impact": [
       "Primary affected service: enrichment-client.",
-      "Blast radius scope: 1 upstream dependency(ies); 1 downstream consumer(s).",
+      "Blast radius scope: 1 upstream of enrichment-client, 1 downstream of enrichment-client. 1 show abnormal evidence. 1 potentially affected..",
       "Recommended change target(s): enrichment-client, services/enrichment-client/http_client.yaml."
     ],
     "affected_services_and_dependencies": [
@@ -327,12 +954,12 @@
     "data_loss_or_integrity_risks": "Low direct data-loss risk; verify in-flight request draining during any operator restart.",
     "security_implications": "No credential elevation proposed; maintain existing secret redaction and least-privilege access.",
     "business_impact": [
-      "Unavailable from technical telemetry \u2014 confirm business criticality, SLA penalty, and user exposure with service owner."
+      "Unavailable from technical telemetry — confirm business criticality, SLA penalty, and user exposure with service owner."
     ],
     "assumptions": [
       "Remediation will be reviewed and manually executed by an authorized engineer outside TraceRoot AI.",
       "Staging/canary verification will precede production rollout where applicable.",
-      "Diagnosis relied partially or wholly on bundle/demo telemetry without live production confirmation."
+      "Verify the simulated findings with production telemetry before planning a change."
     ],
     "unavailable_information": [
       "Live telemetry (website URL probe or live service logs) was not supplied; only synthetic bundle records were used.",
@@ -374,14 +1001,14 @@
       "Zero new data-quality or schema contract rejections."
     ],
     "post_remediation_verification_steps": [
-      "Observe enrichment-client metrics and logs for 15\u201330 minutes after human-applied change.",
+      "Observe enrichment-client metrics and logs for 15–30 minutes after human-applied change.",
       "Confirm downstream consumers clear any accumulated backlog cleanly."
     ]
   },
   "rollback_plan": [
     "Trigger: Error rate on enrichment-client increases or fails to recover within 10 minutes of change.",
     "Trigger: New regressions appear in downstream consumers or resource exhaustion recurs.",
-    "Restore: Unavailable in retrieved evidence \u2014 operator must export current config/commit hash prior to applying change.",
+    "Restore: Unavailable in retrieved evidence — operator must export current config/commit hash prior to applying change.",
     "Restore previous configuration or code revision for enrichment-client, services/enrichment-client/http_client.yaml.",
     "Perform controlled reload/rollout if required by deployment target."
   ],
@@ -390,7 +1017,7 @@
       "Error rate on enrichment-client increases or fails to recover within 10 minutes of change.",
       "New regressions appear in downstream consumers or resource exhaustion recurs."
     ],
-    "previous_version_or_config": "Unavailable in retrieved evidence \u2014 operator must export current config/commit hash prior to applying change.",
+    "previous_version_or_config": "Unavailable in retrieved evidence — operator must export current config/commit hash prior to applying change.",
     "rollback_steps": [
       "Restore previous configuration or code revision for enrichment-client, services/enrichment-client/http_client.yaml.",
       "Perform controlled reload/rollout if required by deployment target.",

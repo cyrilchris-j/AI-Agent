@@ -1,0 +1,4 @@
+[
+  {"timestamp":"2026-12-27T08:29:30Z","name":"freshness_minutes","resource":"dispatch-board","value":42,"baseline":10,"summary":"Refresh age 42 min exceeds the 15 min freshness SLA."},
+  {"timestamp":"2026-12-27T08:02:00Z","name":"published_partitions","resource":"lane-rollup","value":0,"baseline":1,"summary":"Completed partitions fell to 0."}
+]
