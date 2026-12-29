@@ -14,13 +14,9 @@ Given an abnormal operational signal, structured telemetry bundle, raw server lo
 
 ## Screenshots
 
-> Add or replace your two dashboard screenshots in `docs/screenshots/` (for example `01-overview.png` and `07-scenario-lab.png`) and keep or update the paths below:
-
 | Overview Dashboard | Scenario Lab & Live Read-Only Analyzer |
 |---|---|
 | ![TraceRoot AI Overview](docs/screenshots/01-overview.png) | ![TraceRoot AI Scenario Lab](docs/screenshots/07-scenario-lab.png) |
-
-Additional UI captures are available in [docs/screenshots/](docs/screenshots/).
 
 ---
 
